@@ -125,7 +125,7 @@ export function PublicLayout() {
             </div>
 
             <div className="footer-col">
-              <h4>Producto</h4>
+              <h2>Producto</h2>
               <ul>
                 <li>
                   <Link to="/funcionalidades">Funcionalidades</Link>
@@ -143,7 +143,7 @@ export function PublicLayout() {
             </div>
 
             <div className="footer-col">
-              <h4>Cuenta</h4>
+              <h2>Cuenta</h2>
               <ul>
                 <li>
                   <Link to="/registro">Crear cuenta</Link>
@@ -161,7 +161,7 @@ export function PublicLayout() {
             </div>
 
             <div className="footer-col">
-              <h4>Legal</h4>
+              <h2>Legal</h2>
               <ul>
                 <li>
                   <Link to="/terminos">Términos de servicio</Link>

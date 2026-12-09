@@ -1,4 +1,5 @@
 import type { Db } from '../db';
+import { placeholders } from '../db';
 import { newId } from '../lib/crypto';
 import { nextSequence } from './sequences';
 import type { ClientReference } from '../../shared/types';
@@ -171,34 +172,81 @@ export interface ClientStatsRow {
 }
 
 export async function getClientStats(db: Db, orgId: string, clientId: string, today: string): Promise<ClientStatsRow> {
-  const loans = await db.first<{ activeLoans: number; outstandingCents: number; overdueCents: number }>(
-    `SELECT
-       COALESCE(SUM(CASE WHEN l.status = 'active' THEN 1 ELSE 0 END), 0) AS activeLoans,
-       COALESCE(SUM(CASE WHEN l.status = 'active' THEN
-         i.principal_cents + i.interest_cents + i.fee_cents - i.paid_principal_cents - i.paid_interest_cents - i.paid_fee_cents
-       ELSE 0 END), 0) AS outstandingCents,
-       COALESCE(SUM(CASE WHEN l.status = 'active' AND i.due_date < ? AND i.status IN ('pending', 'partial', 'overdue') THEN
-         i.principal_cents + i.interest_cents + i.fee_cents - i.paid_principal_cents - i.paid_interest_cents - i.paid_fee_cents
-       ELSE 0 END), 0) AS overdueCents
-     FROM loans l
-     LEFT JOIN installments i ON i.loan_id = l.id AND i.version = l.schedule_version
-     WHERE l.org_id = ? AND l.client_id = ? AND l.deleted_at IS NULL AND l.status <> 'cancelled'`,
-    [today, orgId, clientId],
-  );
+  const stats = await getClientStatsBulk(db, orgId, [clientId], today);
+  return stats.get(clientId) ?? emptyClientStats();
+}
 
-  const payments = await db.first<{ totalPaidCents: number; lastPaymentAt: string | null }>(
-    `SELECT COALESCE(SUM(amount_cents), 0) AS totalPaidCents, MAX(paid_at) AS lastPaymentAt
-       FROM payments WHERE org_id = ? AND client_id = ? AND status = 'confirmed'`,
-    [orgId, clientId],
-  );
+function emptyClientStats(): ClientStatsRow {
+  return { activeLoans: 0, outstandingCents: 0, overdueCents: 0, totalPaidCents: 0, lastPaymentAt: null };
+}
 
-  return {
-    activeLoans: Number(loans?.activeLoans ?? 0),
-    outstandingCents: Number(loans?.outstandingCents ?? 0),
-    overdueCents: Number(loans?.overdueCents ?? 0),
-    totalPaidCents: Number(payments?.totalPaidCents ?? 0),
-    lastPaymentAt: payments?.lastPaymentAt ?? null,
-  };
+/**
+ * Estadísticas de varios clientes en dos consultas agregadas (evita N+1 en
+ * listados y exportaciones). D1 admite como máximo 100 parámetros por consulta.
+ */
+export async function getClientStatsBulk(
+  db: Db,
+  orgId: string,
+  clientIds: string[],
+  today: string,
+): Promise<Map<string, ClientStatsRow>> {
+  const result = new Map<string, ClientStatsRow>();
+  if (clientIds.length === 0) return result;
+
+  for (const id of clientIds) result.set(id, emptyClientStats());
+
+  for (let index = 0; index < clientIds.length; index += 90) {
+    const chunk = clientIds.slice(index, index + 90);
+
+    const loanRows = await db.all<{
+      client_id: string;
+      activeLoans: number;
+      outstandingCents: number;
+      overdueCents: number;
+    }>(
+      `SELECT l.client_id,
+         COALESCE(SUM(CASE WHEN l.status = 'active' THEN 1 ELSE 0 END), 0) AS activeLoans,
+         COALESCE(SUM(CASE WHEN l.status = 'active' THEN
+           i.principal_cents + i.interest_cents + i.fee_cents + i.late_fee_accrued_cents
+             - i.paid_principal_cents - i.paid_interest_cents - i.paid_fee_cents - i.paid_late_fee_cents
+         ELSE 0 END), 0) AS outstandingCents,
+         COALESCE(SUM(CASE WHEN l.status = 'active' AND i.due_date < ? AND i.status IN ('pending', 'partial', 'overdue') THEN
+           i.principal_cents + i.interest_cents + i.fee_cents + i.late_fee_accrued_cents
+             - i.paid_principal_cents - i.paid_interest_cents - i.paid_fee_cents - i.paid_late_fee_cents
+         ELSE 0 END), 0) AS overdueCents
+       FROM loans l
+       LEFT JOIN installments i ON i.loan_id = l.id AND i.version = l.schedule_version
+       WHERE l.org_id = ? AND l.client_id IN (${placeholders(chunk.length)})
+         AND l.deleted_at IS NULL AND l.status <> 'cancelled'
+       GROUP BY l.client_id`,
+      [today, orgId, ...chunk],
+    );
+
+    for (const row of loanRows) {
+      const stats = result.get(row.client_id);
+      if (!stats) continue;
+      stats.activeLoans = Number(row.activeLoans);
+      stats.outstandingCents = Number(row.outstandingCents);
+      stats.overdueCents = Number(row.overdueCents);
+    }
+
+    const paymentRows = await db.all<{ client_id: string; totalPaidCents: number; lastPaymentAt: string | null }>(
+      `SELECT client_id, COALESCE(SUM(amount_cents), 0) AS totalPaidCents, MAX(paid_at) AS lastPaymentAt
+         FROM payments
+        WHERE org_id = ? AND client_id IN (${placeholders(chunk.length)}) AND status = 'confirmed'
+        GROUP BY client_id`,
+      [orgId, ...chunk],
+    );
+
+    for (const row of paymentRows) {
+      const stats = result.get(row.client_id);
+      if (!stats) continue;
+      stats.totalPaidCents = Number(row.totalPaidCents);
+      stats.lastPaymentAt = row.lastPaymentAt ?? null;
+    }
+  }
+
+  return result;
 }
 
 // ---------------------------------------------------------------------------

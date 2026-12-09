@@ -109,22 +109,22 @@ export function AppLayout() {
       {
         label: 'Operación',
         items: [
-          { to: '/app', label: 'Panel', icon: LayoutDashboard, permission: null, end: true },
-          { to: '/app/clientes', label: 'Clientes', icon: Users, permission: PERMISSIONS.clientsRead },
-          { to: '/app/prestamos', label: 'Préstamos', icon: Wallet, permission: PERMISSIONS.loansRead },
-          { to: '/app/simulador', label: 'Simulador', icon: Calculator, permission: PERMISSIONS.loansRead },
-          { to: '/app/cuotas', label: 'Cuotas', icon: CalendarClock, permission: PERMISSIONS.loansRead },
-          { to: '/app/pagos', label: 'Pagos', icon: BadgeDollarSign, permission: PERMISSIONS.paymentsRead },
-          { to: '/app/cobros', label: 'Cobros', icon: ListChecks, permission: PERMISSIONS.collectionsRead },
-          { to: '/app/caja', label: 'Caja', icon: Landmark, permission: PERMISSIONS.cashRead },
-          { to: '/app/reportes', label: 'Reportes', icon: BarChart3, permission: PERMISSIONS.reportsRead },
+          { to: '/app', label: 'Panel', icon: LayoutDashboard, permission: null, module: null, end: true },
+          { to: '/app/clientes', label: 'Clientes', icon: Users, permission: PERMISSIONS.clientsRead, module: null },
+          { to: '/app/prestamos', label: 'Préstamos', icon: Wallet, permission: PERMISSIONS.loansRead, module: null },
+          { to: '/app/simulador', label: 'Simulador', icon: Calculator, permission: PERMISSIONS.loansRead, module: null },
+          { to: '/app/cuotas', label: 'Cuotas', icon: CalendarClock, permission: PERMISSIONS.loansRead, module: null },
+          { to: '/app/pagos', label: 'Pagos', icon: BadgeDollarSign, permission: PERMISSIONS.paymentsRead, module: null },
+          { to: '/app/cobros', label: 'Cobros', icon: ListChecks, permission: PERMISSIONS.collectionsRead, module: 'collections' },
+          { to: '/app/caja', label: 'Caja', icon: Landmark, permission: PERMISSIONS.cashRead, module: 'cash' },
+          { to: '/app/reportes', label: 'Reportes', icon: BarChart3, permission: PERMISSIONS.reportsRead, module: 'reports' },
         ],
       },
       {
         label: 'Negocio',
         items: [
-          { to: '/app/configuracion', label: 'Configuración', icon: Settings, permission: PERMISSIONS.orgRead },
-          { to: '/app/suscripcion', label: 'Suscripción', icon: CreditCard, permission: PERMISSIONS.billingRead },
+          { to: '/app/configuracion', label: 'Configuración', icon: Settings, permission: PERMISSIONS.orgRead, module: null },
+          { to: '/app/suscripcion', label: 'Suscripción', icon: CreditCard, permission: PERMISSIONS.billingRead, module: null },
         ],
       },
     ],
@@ -206,7 +206,8 @@ export function AppLayout() {
             <div key={section.label}>
               <div className="sidebar-section">{section.label}</div>
               {section.items
-                .filter((item) => !item.permission || hasPermission(item.permission))
+                .filter((item) => (!item.permission || hasPermission(item.permission))
+                  && (!item.module || (activeMembership?.modules ?? []).includes(item.module)))
                 .map((item) => (
                   <NavLink
                     key={item.to}

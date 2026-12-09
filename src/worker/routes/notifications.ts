@@ -50,12 +50,11 @@ notificationRoutes.get('/', async (c) => {
 
 notificationRoutes.post('/:id/read', async (c) => {
   const db = dbFrom(c.env.DB);
-  await db.run(`UPDATE notifications SET status = 'read', read_at = ? WHERE id = ? AND (user_id = ? OR org_id = ?)`, [
-    Date.now(),
-    c.req.param('id'),
-    c.get('userId'),
-    c.get('orgId'),
-  ]);
+  await db.run(
+    `UPDATE notifications SET status = 'read', read_at = ?
+      WHERE id = ? AND (user_id = ? OR (user_id IS NULL AND org_id = ?))`,
+    [Date.now(), c.req.param('id'), c.get('userId'), c.get('orgId')],
+  );
   return c.json({ ok: true });
 });
 

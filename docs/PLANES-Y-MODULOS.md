@@ -6,7 +6,7 @@
 
 | Plan | Mensual | Anual | Ahorro anual | Notas |
 | --- | --- | --- | --- | --- |
-| **Gratis** | $0 | — | — | Una sola vez por negocio, **15 días**. No se puede volver a elegir. |
+| **Gratis** | $0 | — | — | Una sola vez por negocio, **14 días**. No se puede volver a elegir. |
 | **Starter** | $9.90 | $99 | 2 meses | Entrada para prestamista individual |
 | **Professional** | $24.90 | $249 | 2 meses | Cobradores y caja |
 | **Business** | $49.90 | $499 | 2 meses | Equipos y sucursales |
@@ -30,7 +30,7 @@ Estos límites **sí se validan en el backend**: al superarlos la API responde `
 
 ## 3. Módulos del producto
 
-Los módulos están disponibles en los cuatro planes; lo que cambia son los límites anteriores y las capacidades comerciales del plan.
+Los módulos core están disponibles en todos los planes; Caja, Cobros y reportes avanzados se habilitan por `plan_modules` y el backend los bloquea con `module_not_in_plan` si el plan no los incluye. Lo que cambia además son los límites de la sección 2.
 
 | Módulo | Qué hace |
 | --- | --- |
@@ -55,15 +55,15 @@ Texto comercial guardado en `plans.features_json` (editable en /admin/planes):
 | --- | --- |
 | **Gratis** | Acceso a módulos principales · 1 usuario · hasta 25 préstamos activos · soporte por correo |
 | **Starter** | Clientes y préstamos · control de cuotas y pagos · reportes básicos · 1 usuario · soporte por correo |
-| **Professional** | Todo lo de Starter · hasta 5 usuarios · gestión de cobradores · caja y arqueos · reportes avanzados · exportaciones |
-| **Business** | Todo lo de Professional · hasta 15 usuarios · roles personalizados · sucursales · mayor almacenamiento · soporte prioritario |
+| **Professional** | Todo lo de Starter · hasta 5 usuarios · gestión de cobradores · caja y arqueos · reportes de cartera · exportaciones |
+| **Business** | Todo lo de Professional · hasta 15 usuarios · hasta 25 cobradores · mayor almacenamiento · soporte prioritario |
 
-> Ojo: `features_json` es texto de marketing. Lo que el backend aplica son los límites de la sección 2. «Roles personalizados» y «sucursales» deben contrastarse con el código antes de prometerlos como módulos separados.
+> Ojo: `features_json` es texto de marketing. Lo que el backend aplica son los módulos y límites. «Roles personalizados» y «sucursales» no están implementados y no deben prometerse.
 
 ## 5. Cómo se paga
 
 ```
-Gratis (una vez, 15 días)
+Gratis (una vez, 14 días)
         │
         ▼
 Solicitud de plan  ──►  pendiente  ──►  el administrador verifica el pago

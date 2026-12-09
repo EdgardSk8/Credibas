@@ -2,13 +2,12 @@ import { Hono } from 'hono';
 import { dbFrom } from '../db';
 import { AppError } from '../lib/errors';
 import { parseBody } from '../middleware/core';
-import { requireAuth, requireOrg, requirePermission } from '../middleware/guards';
+import { requireAuth, requireModule, requireOrg, requirePermission } from '../middleware/guards';
 import { PERMISSIONS } from '../../shared/rbac';
 import { cashMovementSchema, closeCashRegisterSchema, openCashRegisterSchema } from '../../shared/validation';
 import {
   addMovement,
   closeRegister,
-  computeRegisterBalance,
   getOpenRegister,
   getRegister,
   listMovements,
@@ -23,7 +22,7 @@ import type { AppEnv } from '../types';
 
 export const cashRoutes = new Hono<AppEnv>();
 
-cashRoutes.use('*', requireAuth, requireOrg);
+cashRoutes.use('*', requireAuth, requireOrg, requireModule('cash'));
 
 cashRoutes.get('/registers', requirePermission(PERMISSIONS.cashRead), async (c) => {
   const db = dbFrom(c.env.DB);
@@ -53,16 +52,24 @@ cashRoutes.post('/registers/open', requirePermission(PERMISSIONS.cashClose), asy
   const existing = await getOpenRegister(db, orgId);
   if (existing) throw AppError.conflict('Ya existe una caja abierta. Ciérrala antes de abrir otra.');
 
-  const registerId = await openRegister(
-    db,
-    {
-      orgId,
-      userId: c.get('userId') as string,
-      openingBalanceCents: input.openingBalanceCents,
-      notes: input.notes,
-    },
-    Date.now(),
-  );
+  let registerId: string;
+  try {
+    registerId = await openRegister(
+      db,
+      {
+        orgId,
+        userId: c.get('userId') as string,
+        openingBalanceCents: input.openingBalanceCents,
+        notes: input.notes,
+      },
+      Date.now(),
+    );
+  } catch (error) {
+    if (String(error).includes('UNIQUE constraint failed')) {
+      throw AppError.conflict('Ya existe una caja abierta. Ciérrala antes de abrir otra.');
+    }
+    throw error;
+  }
 
   await writeAudit(
     db,
@@ -83,8 +90,7 @@ cashRoutes.post('/registers/:id/close', requirePermission(PERMISSIONS.cashClose)
   if (!register) throw AppError.notFound('Caja no encontrada');
   if (register.status === 'closed') throw AppError.conflict('Esta caja ya está cerrada');
 
-  const expected = await computeRegisterBalance(db, orgId, registerId);
-  await closeRegister(
+  const result = await closeRegister(
     db,
     {
       orgId,
@@ -95,6 +101,7 @@ cashRoutes.post('/registers/:id/close', requirePermission(PERMISSIONS.cashClose)
     },
     Date.now(),
   );
+  if (!result) throw AppError.conflict('Esta caja ya está cerrada');
 
   await writeAudit(
     db,
@@ -104,13 +111,13 @@ cashRoutes.post('/registers/:id/close', requirePermission(PERMISSIONS.cashClose)
       action: 'cash.register_closed',
       entityType: 'cash_register',
       entityId: registerId,
-      before: { expectedBalanceCents: expected },
-      after: { countedBalanceCents: input.countedBalanceCents, differenceCents: input.countedBalanceCents - expected },
+      before: { expectedBalanceCents: result.expectedBalanceCents },
+      after: { countedBalanceCents: input.countedBalanceCents, differenceCents: result.differenceCents },
     },
     Date.now(),
   );
 
-  return c.json({ ok: true, expectedBalanceCents: expected, differenceCents: input.countedBalanceCents - expected });
+  return c.json({ ok: true, expectedBalanceCents: result.expectedBalanceCents, differenceCents: result.differenceCents });
 });
 
 cashRoutes.get('/registers/:id/movements', requirePermission(PERMISSIONS.cashRead), async (c) => {
@@ -145,6 +152,7 @@ cashRoutes.post('/registers/:id/movements', requirePermission(PERMISSIONS.cashWr
     },
     Date.now(),
   );
+  if (!movementId) throw AppError.conflict('La caja está cerrada');
 
   await writeAudit(
     db,

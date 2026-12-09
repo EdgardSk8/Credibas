@@ -10,10 +10,7 @@ const comparisonRows: Array<{ label: string; values: Array<string | boolean> }> 
   { label: 'Préstamos activos', values: ['150', '1,000', '5,000'] },
   { label: 'Cobradores', values: [false, true, true] },
   { label: 'Caja y arqueos', values: [false, true, true] },
-  { label: 'Reportes avanzados', values: [false, true, true] },
   { label: 'Exportaciones CSV', values: [true, true, true] },
-  { label: 'Roles personalizados', values: [false, false, true] },
-  { label: 'Sucursales', values: [false, '2', '5'] },
   { label: 'Soporte prioritario', values: [false, false, true] },
 ];
 
@@ -30,7 +27,7 @@ export function PricingPage() {
               Un plan para cada tamaño de <em>cartera</em>
             </h1>
             <p className="hero-sub">
-              Todos los planes incluyen 15 días de prueba con funcionalidades completas. Sin tarjeta obligatoria para
+              Todos los planes incluyen 14 días de prueba con los módulos principales. Sin tarjeta obligatoria para
               comenzar y sin cargos ocultos.
             </p>
           </div>

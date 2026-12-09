@@ -2,9 +2,9 @@ import { Hono } from 'hono';
 import { dbFrom } from '../db';
 import { AppError } from '../lib/errors';
 import { parseBody } from '../middleware/core';
-import { requireAuth, requireOrg, requirePermission } from '../middleware/guards';
+import { requireAuth, requireModule, requireOrg, requirePermission } from '../middleware/guards';
 import { PERMISSIONS } from '../../shared/rbac';
-import { collectionActivitySchema, collectionAssignmentSchema } from '../../shared/validation';
+import { collectionActivitySchema, collectionAssignmentSchema, collectionAssignmentUpdateSchema } from '../../shared/validation';
 import { addDays, todayInTimezone } from '../../shared/finance/dates';
 import {
   createActivity,
@@ -23,7 +23,7 @@ import type { AppEnv } from '../types';
 
 export const collectionRoutes = new Hono<AppEnv>();
 
-collectionRoutes.use('*', requireAuth, requireOrg);
+collectionRoutes.use('*', requireAuth, requireOrg, requireModule('collections'));
 
 collectionRoutes.get('/assignments', requirePermission(PERMISSIONS.collectionsRead), async (c) => {
   const db = dbFrom(c.env.DB);
@@ -93,7 +93,12 @@ collectionRoutes.post('/assignments', requirePermission(PERMISSIONS.collectionsW
 collectionRoutes.patch('/assignments/:id', requirePermission(PERMISSIONS.collectionsWrite), async (c) => {
   const db = dbFrom(c.env.DB);
   const orgId = c.get('orgId') as string;
-  const body = await c.req.json<{ status?: 'active' | 'paused' | 'closed'; nextContactAt?: string | null; notes?: string | null; collectorMemberId?: string }>();
+  const body = await parseBody(c, collectionAssignmentUpdateSchema);
+
+  if (body.collectorMemberId) {
+    const collector = await findMemberById(db, orgId, body.collectorMemberId);
+    if (!collector) throw AppError.notFound('Cobrador no encontrado');
+  }
 
   await updateAssignment(db, orgId, c.req.param('id'), body, Date.now());
   return c.json({ ok: true });
@@ -132,6 +137,18 @@ collectionRoutes.post('/activities', requirePermission(PERMISSIONS.collectionsWr
 
   const client = await getClient(db, orgId, input.clientId);
   if (!client) throw AppError.notFound('Cliente no encontrado');
+
+  if (input.loanId) {
+    const loan = await getLoan(db, orgId, input.loanId, todayInTimezone(c.get('orgTimezone')));
+    if (!loan) throw AppError.notFound('Préstamo no encontrado');
+  }
+  if (input.assignmentId) {
+    const assignment = await db.first<{ id: string }>(
+      `SELECT id FROM collection_assignments WHERE org_id = ? AND id = ?`,
+      [orgId, input.assignmentId],
+    );
+    if (!assignment) throw AppError.notFound('Asignación no encontrada');
+  }
 
   const activityId = await createActivity(
     db,

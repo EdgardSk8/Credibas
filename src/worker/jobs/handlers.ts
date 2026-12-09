@@ -12,6 +12,23 @@ import { calculateLateFeeCents } from '../../shared/finance/late-fees';
 import { addDays, todayInTimezone } from '../../shared/finance/dates';
 import { newId } from '../lib/crypto';
 import type { JobMessage } from './types';
+import type { Db } from '../db';
+
+const AUDIT_RETENTION_DAYS = 365;
+const NOTIFICATION_RETENTION_DAYS = 90;
+
+/** Retención operativa: la auditoría se conserva un año; los avisos, 90 días. */
+async function purgeOperationalData(db: Db, now: number): Promise<void> {
+  await db.run(`DELETE FROM audit_logs WHERE created_at < ?`, [now - AUDIT_RETENTION_DAYS * 86_400_000]);
+  await db.run(
+    `DELETE FROM notifications
+      WHERE created_at < ? AND status IN ('sent', 'read', 'failed')`,
+    [now - NOTIFICATION_RETENTION_DAYS * 86_400_000],
+  );
+  await db.run(`DELETE FROM usage_counters WHERE period < ?`, [
+    new Date(now - 400 * 86_400_000).toISOString().slice(0, 7),
+  ]);
+}
 
 export async function handleQueue(env: Env, batch: MessageBatch<JobMessage>): Promise<void> {
   for (const message of batch.messages) {
@@ -65,6 +82,7 @@ async function processJob(env: Env, job: JobMessage): Promise<void> {
       await purgeExpiredTokens(db, now);
       await deleteExpiredSessions(db, now);
       await purgeRateLimits(db, now - 24 * 60 * 60 * 1000);
+      await purgeOperationalData(db, now);
       return;
     }
 
@@ -75,8 +93,7 @@ async function processJob(env: Env, job: JobMessage): Promise<void> {
   }
 }
 
-async function accrueLateFeesForOrg(env: Env, orgId: string, asOfDate: string, now: number): Promise<void> {
-  const db = dbFrom(env.DB);
+async function accrueLateFeesForOrg(env: Env, orgId: string, asOfDate: string, now: number): Promise<void> {  const db = dbFrom(env.DB);
   const rows = await db.all<{
     id: string;
     total_cents: number;

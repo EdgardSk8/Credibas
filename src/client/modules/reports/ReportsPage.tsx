@@ -9,6 +9,7 @@ import { dateShort, money, todayDateOnly } from '../../lib/format';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../components/ui/Toasts';
 import { PERMISSIONS } from '@shared/rbac';
+import { PricingLimitsReport } from './PricingLimitsReport';
 import type { Currency } from '@shared/finance/types';
 
 interface PortfolioReport {
@@ -125,7 +126,7 @@ export function ReportsPage() {
       <PageHeader
         icon={<BarChart3 size={16} />}
         title="Reportes"
-        description="Cartera, morosidad, pagos y flujo de caja con datos reales del negocio."
+        description="Cartera, morosidad, pagos, flujo de caja, precios y límites."
         actions={
           <>
             <select className="select" value={currency} onChange={(event) => setCurrency(event.target.value as Currency)} aria-label="Moneda">
@@ -345,6 +346,8 @@ export function ReportsPage() {
           )}
         </section>
       </div>
+
+      {hasPermission(PERMISSIONS.billingRead) && <PricingLimitsReport />}
     </>
   );
 }

@@ -1,4 +1,4 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
   DEFAULT_IMAGE,
@@ -95,6 +95,29 @@ ${urls}
 `;
 }
 
+function buildRobots() {
+  return `User-agent: *
+Allow: /
+Disallow: /app
+Disallow: /admin
+Disallow: /api
+
+Sitemap: ${absoluteUrl('/sitemap.xml')}
+`;
+}
+
+/** RFC 9116: contacto de seguridad con expiración a un año del build. */
+function buildSecurityTxt() {
+  const expires = new Date(Date.now() + 365 * 86_400_000).toISOString().replace(/\.\d{3}Z$/, 'Z');
+  const contact = process.env.SECURITY_CONTACT?.trim() || 'mailto:tellezsoftware@gmail.com';
+  return `Contact: ${contact}
+Expires: ${expires}
+Preferred-Languages: es, en
+Canonical: ${absoluteUrl('/.well-known/security.txt')}
+Policy: ${absoluteUrl('/terminos')}
+`;
+}
+
 /**
  * Genera un HTML inicial por ruta pública con metadatos propios.
  *
@@ -125,7 +148,13 @@ export function seoShells() {
       }
 
       await writeFile(path.join(outDir, 'sitemap.xml'), buildSitemap());
-      console.log(`[seo] ${PUBLIC_ROUTES.length} documentos HTML + sitemap.xml generados en ${outDir}`);
+      await writeFile(path.join(outDir, 'robots.txt'), buildRobots());
+
+      const wellKnownDir = path.join(outDir, '.well-known');
+      await mkdir(wellKnownDir, { recursive: true });
+      await writeFile(path.join(wellKnownDir, 'security.txt'), buildSecurityTxt());
+
+      console.log(`[seo] ${PUBLIC_ROUTES.length} documentos HTML + sitemap.xml + robots.txt + security.txt generados en ${outDir}`);
     },
   };
 }

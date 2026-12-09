@@ -30,7 +30,7 @@ const FALLBACK_PLANS: PlanSummary[] = [
     isActive: true,
     isPublic: true,
     sortOrder: 20,
-    features: ['Todo lo de Starter', 'Hasta 5 usuarios', 'Gestión de cobradores', 'Caja y arqueos', 'Reportes avanzados', 'Exportaciones'],
+    features: ['Todo lo de Starter', 'Hasta 5 usuarios', 'Gestión de cobradores', 'Caja y arqueos', 'Reportes de cartera', 'Exportaciones'],
     limits: { users: 5, clients: 2000, active_loans: 1000 },
   },
   {
@@ -45,7 +45,7 @@ const FALLBACK_PLANS: PlanSummary[] = [
     isActive: true,
     isPublic: true,
     sortOrder: 30,
-    features: ['Todo lo de Professional', 'Hasta 15 usuarios', 'Roles personalizados', 'Sucursales', 'Mayor almacenamiento', 'Soporte prioritario'],
+    features: ['Todo lo de Professional', 'Hasta 15 usuarios', 'Hasta 25 cobradores', 'Mayor almacenamiento', 'Soporte prioritario'],
     limits: { users: 15, clients: 10000, active_loans: 5000 },
   },
 ];

@@ -1,6 +1,85 @@
 import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react';
-import { useId, useState } from 'react';
-import { Eye, EyeOff } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Eye, EyeOff, Info } from 'lucide-react';
+
+export function FieldHint({ text, label }: { text: string; label?: string }) {
+  const [open, setOpen] = useState(false);
+  const [position, setPosition] = useState<{ top: number; left: number; below: boolean } | null>(null);
+  const wrapRef = useRef<HTMLSpanElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const tooltipId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+
+    const place = () => {
+      const rect = buttonRef.current?.getBoundingClientRect();
+      if (!rect) return;
+
+      const width = Math.min(240, window.innerWidth - 24);
+      const left = Math.min(
+        Math.max(rect.left + rect.width / 2 - width / 2, 12),
+        window.innerWidth - width - 12,
+      );
+      const below = rect.top < 96;
+      setPosition({ top: below ? rect.bottom + 8 : rect.top - 8, left, below });
+    };
+
+    place();
+    window.addEventListener('scroll', place, true);
+    window.addEventListener('resize', place);
+
+    const onPointerDown = (event: MouseEvent) => {
+      if (!wrapRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('scroll', place, true);
+      window.removeEventListener('resize', place);
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
+
+  return (
+    <span className="field-hint-wrap" ref={wrapRef}>
+      <button
+        ref={buttonRef}
+        type="button"
+        className="field-hint-button"
+        aria-label={label ? `Más información sobre ${label}` : 'Más información'}
+        aria-expanded={open}
+        aria-describedby={open ? tooltipId : undefined}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <Info size={12} aria-hidden="true" />
+      </button>
+      {open &&
+        position &&
+        createPortal(
+          <span
+            className={`field-hint-popover${position.below ? ' is-below' : ''}`}
+            id={tooltipId}
+            role="tooltip"
+            style={{
+              top: position.top,
+              left: position.left,
+              transform: position.below ? undefined : 'translateY(-100%)',
+            }}
+          >
+            {text}
+          </span>,
+          document.body,
+        )}
+    </span>
+  );
+}
 
 interface FieldProps {
   label?: string;
@@ -15,13 +94,22 @@ export function Field({ label, hint, error, required, children, className = '' }
   const id = useId();
   return (
     <div className={`field ${className}`}>
-      {label && (
-        <label className="field-label" htmlFor={id}>
-          {label} {required && <span className="req">*</span>}
-        </label>
+      {(label || (hint && !error)) && (
+        <span className="field-label-row">
+          {label && (
+            <label className="field-label" htmlFor={id}>
+              {label} {required && <span className="req">*</span>}
+            </label>
+          )}
+          {hint && !error && <FieldHint text={hint} label={label} />}
+        </span>
       )}
       {children(id)}
-      {error ? <span className="field-error">{error}</span> : hint ? <span className="field-hint">{hint}</span> : null}
+      {error && (
+        <span className="field-error" id={`${id}-error`}>
+          {error}
+        </span>
+      )}
     </div>
   );
 }
@@ -38,7 +126,7 @@ export function Input({ label, hint, error, suffix, fieldClassName, ...rest }: I
   return (
     <Field label={label} hint={hint} error={error} required={rest.required} className={fieldClassName}>
       {(id) => (
-        <div className={suffix ? 'input-group' : undefined}>
+        <div className={suffix ? 'input-group' : 'field-control'}>
           <input
             id={id}
             className="input"

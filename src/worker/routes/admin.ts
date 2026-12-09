@@ -11,6 +11,7 @@ import {
   moduleCatalogSchema,
   addonCatalogSchema,
   subscriptionQuoteSchema,
+  platformSettingsSchema,
 } from '../../shared/validation';
 import {
   getAdminOverview,
@@ -24,7 +25,7 @@ import {
 } from '../repositories/admin';
 import {
   activateSubscriptionForPeriod,
-  confirmBillingPayment,
+  confirmBillingAttempt,
   createInvoice,
   getBillingPayment,
   getPlanByKey,
@@ -514,15 +515,19 @@ adminRoutes.post('/billing-payments/:id/confirm', async (c) => {
   const subscription = await getSubscription(db, payment.org_id);
   if (!subscription) throw AppError.conflict('La organización no tiene suscripción');
 
-  await confirmBillingPayment(db, { orgId: payment.org_id, billingPaymentId: payment.id, userId: c.get('userId') as string }, now);
-
-  if (payment.invoice_id) {
-    await markInvoicePaid(db, payment.org_id, payment.invoice_id, now);
-  }
-
-  await activateSubscriptionForPeriod(
+  await confirmBillingAttempt(
     db,
-    { orgId: payment.org_id, planId: subscription.plan.id, billingCycle: subscription.billing_cycle, graceDays: subscription.plan.grace_days },
+    {
+      orgId: payment.org_id,
+      billingPaymentId: payment.id,
+      invoiceId: payment.invoice_id,
+      planId: subscription.plan.id,
+      billingCycle: subscription.billing_cycle,
+      graceDays: subscription.plan.grace_days,
+      periodStart: Math.max(subscription.current_period_end, now),
+      providerRef: payment.provider_ref,
+      raw: null,
+    },
     now,
   );
 
@@ -622,6 +627,8 @@ adminRoutes.post('/subscription-requests/:id/approve', async (c) => {
   await resolveSubscriptionRequest(db, { id: request.id, status: 'approved', resolvedBy: userId }, now);
 
   if (amountCents > 0) {
+    const activated = await getSubscription(db, request.org_id);
+    const cycleDays = request.billing_cycle === 'yearly' ? 365 : 30;
     const invoiceId = await createInvoice(
       db,
       {
@@ -630,6 +637,8 @@ adminRoutes.post('/subscription-requests/:id/approve', async (c) => {
         amountCents,
         currency: plan.currency,
         dueInDays: 0,
+        periodStart: activated?.current_period_start ?? now,
+        periodEnd: activated?.current_period_end ?? now + cycleDays * 86_400_000,
         notes: `Plan ${plan.name} (${request.billing_cycle}) aprobado por el administrador`,
       },
       now,
@@ -728,6 +737,11 @@ adminRoutes.post('/organizations/:id/invoice', async (c) => {
       amountCents: amount,
       currency: subscription.plan.currency,
       dueInDays: 7,
+      periodStart: now,
+      periodEnd:
+        subscription.current_period_end > now
+          ? subscription.current_period_end
+          : now + (subscription.billing_cycle === 'yearly' ? 365 : 30) * 86_400_000,
       notes: `Suscripción ${subscription.plan.name} (${subscription.billing_cycle})`,
     },
     now,
@@ -829,8 +843,7 @@ adminRoutes.get('/settings', async (c) => {
 
 adminRoutes.patch('/settings', async (c) => {
   const db = dbFrom(c.env.DB);
-  const body = await c.req.json<{ defaults?: Record<string, unknown> }>();
-  if (!body.defaults || typeof body.defaults !== 'object') throw AppError.badRequest('Configuración inválida');
+  const body = await parseBody(c, platformSettingsSchema);
 
   await setPlatformSetting(db, 'platform.defaults', body.defaults, c.get('userId'), Date.now());
   await writeAudit(

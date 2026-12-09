@@ -20,7 +20,7 @@ export function AuthShell({ title, subtitle, children, footer }: AuthShellProps)
 
         <div className="auth-aside-copy">
           <span className="eyebrow">Credibas</span>
-          <h2>Tu cartera, con números que puedes defender.</h2>
+          <p className="auth-aside-title">Tu cartera, con números que puedes defender.</p>
           <p>
             Controla préstamos, cuotas y cobros en un solo lugar. Cada operación queda registrada, cada pago deja rastro
             y cada reporte se calcula con datos reales.

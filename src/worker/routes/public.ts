@@ -10,6 +10,7 @@ import { getPlanLimits, listPublicPlans } from '../repositories/subscriptions';
 import { sendEmail } from '../services/mailer';
 import { verifyTurnstile } from '../services/turnstile';
 import { publicContactSchema } from '../../shared/validation';
+import { escapeHtml, sanitizeHeader } from '../lib/html';
 import { mapPlan } from './mappers';
 import type { AppEnv } from '../types';
 
@@ -33,6 +34,8 @@ publicRoutes.get('/config', (c) =>
 /** Organización que se muestra en la demo pública (sembrada por `npm run db:seed:demo`). */
 const DEMO_ORG_SLUG = 'financiera-demo';
 const DEMO_SESSION_TTL_MS = 8 * 60 * 60 * 1000;
+const DEMO_SESSIONS_PER_WINDOW = 10;
+const DEMO_WINDOW_MS = 10 * 60 * 1000;
 
 /**
  * Abre una sesión de demo sin credenciales. Es de solo lectura: el middleware
@@ -43,7 +46,7 @@ publicRoutes.post('/demo', async (c) => {
   const db = dbFrom(c.env.DB);
   const now = Date.now();
 
-  const limit = await hitRateLimit(db, `demo:${c.get('clientIp')}`, 20, 10 * 60 * 1000, now);
+  const limit = await hitRateLimit(db, `demo:${c.get('clientIp')}`, DEMO_SESSIONS_PER_WINDOW, DEMO_WINDOW_MS, now);
   if (!limit.allowed) {
     throw new AppError('rate_limited', 429, 'Demasiadas solicitudes. Intenta de nuevo en unos minutos.');
   }
@@ -116,12 +119,17 @@ publicRoutes.post('/contact', async (c) => {
   const limit = await hitRateLimit(db, `contact:${c.get('clientIp')}`, 3, 60 * 60 * 1000, now);
   if (!limit.allowed) throw AppError.tooMany('Ya recibimos tu mensaje. Te respondemos pronto.');
 
+  const safeName = escapeHtml(input.name);
+  const safeEmail = escapeHtml(input.email);
+  const safeCompany = escapeHtml(input.company ?? '-');
+  const safeMessage = escapeHtml(input.message).replace(/\n/g, '<br />');
+
   const to = c.env.EMAIL_FROM ?? 'tellezsoftware@gmail.com';
   await sendEmail(c.env, {
     to,
-    subject: `Contacto desde Credibas · ${input.name}`,
+    subject: sanitizeHeader(`Contacto desde Credibas · ${input.name}`),
     text: `Nombre: ${input.name}\nCorreo: ${input.email}\nNegocio: ${input.company ?? '-'}\n\n${input.message}`,
-    html: `<p><strong>Nombre:</strong> ${input.name}</p><p><strong>Correo:</strong> ${input.email}</p><p><strong>Negocio:</strong> ${input.company ?? '-'}</p><p>${input.message.replace(/\n/g, '<br />')}</p>`,
+    html: `<p><strong>Nombre:</strong> ${safeName}</p><p><strong>Correo:</strong> ${safeEmail}</p><p><strong>Negocio:</strong> ${safeCompany}</p><p>${safeMessage}</p>`,
   });
 
   return c.json({ ok: true, message: 'Mensaje recibido. Te responderemos en menos de 24 horas hábiles.' });

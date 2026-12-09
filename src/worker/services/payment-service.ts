@@ -13,13 +13,14 @@ import type { PaymentInput } from '../../shared/validation';
 import { createScheduleVersion, getLoan, listInstallments, type InstallmentRow, type LoanListRow } from '../repositories/loans';
 import {
   createPaymentWithAllocations,
+  findPaymentByIdempotencyKey,
   getPayment,
   listPaymentAllocations,
   reversePayment as reversePaymentRecord,
   type AllocationWrite,
 } from '../repositories/payments';
 import { getOrgSetting } from '../repositories/organizations';
-import { addMovement, getOpenRegister } from '../repositories/cash';
+import { getOpenRegister } from '../repositories/cash';
 import { writeAudit } from '../repositories/audit';
 import { getClient } from '../repositories/clients';
 import { assertSubscriptionWritable } from './limits';
@@ -85,6 +86,20 @@ export async function registerPayment(
   assertSubscriptionWritable(context.subscriptionStatus);
 
   const today = todayInTimezone(context.orgTimezone);
+
+  if (input.idempotencyKey) {
+    const existing = await findPaymentByIdempotencyKey(db, context.orgId, input.idempotencyKey);
+    if (existing) {
+      const currentLoan = await getLoan(db, context.orgId, existing.loan_id, today);
+      return {
+        paymentId: existing.id,
+        appliedCents: existing.amount_cents,
+        loanSettled: currentLoan?.status === 'settled',
+        reamortizedVersion: null,
+      };
+    }
+  }
+
   const loan = await getLoan(db, context.orgId, input.loanId, today);
   if (!loan) throw AppError.notFound('El préstamo no existe en esta organización');
   if (loan.status === 'settled') throw AppError.conflict('Este préstamo ya está liquidado');
@@ -169,6 +184,11 @@ export async function registerPayment(
   );
   if (applied <= 0) throw AppError.badRequest('El pago no tiene componentes aplicables');
 
+  const cashRegister =
+    input.method === 'cash' && loan.currency === context.orgCurrency
+      ? await getOpenRegister(db, context.orgId)
+      : null;
+
   const paymentId = await createPaymentWithAllocations(
     db,
     {
@@ -183,31 +203,21 @@ export async function registerPayment(
       notes: input.notes,
       userId: context.userId,
       allocations,
+      idempotencyKey: input.idempotencyKey ?? null,
+      cashMovement: cashRegister
+        ? {
+            registerId: cashRegister.id,
+            direction: 'in',
+            category: input.mode === 'capital' ? 'capital' : 'cuota',
+            currency: loan.currency,
+            sourceType: 'payment',
+            description: `Pago de ${loan.client_name} · ${loan.code}`,
+            userId: context.userId,
+          }
+        : null,
     },
     now,
   );
-
-  if (input.method === 'cash' && loan.currency === context.orgCurrency) {
-    const register = await getOpenRegister(db, context.orgId);
-    if (register) {
-      await addMovement(
-        db,
-        {
-          orgId: context.orgId,
-          registerId: register.id,
-          direction: 'in',
-          category: input.mode === 'capital' ? 'capital' : 'cuota',
-          amountCents: applied,
-          currency: loan.currency,
-          sourceType: 'payment',
-          sourceId: paymentId,
-          description: `Pago de ${loan.client_name} · ${loan.code}`,
-          userId: context.userId,
-        },
-        now,
-      );
-    }
-  }
 
   let reamortizedVersion: number | null = null;
 
@@ -321,34 +331,32 @@ export async function reversePaymentService(
   if (payment.status === 'reversed') throw AppError.conflict('Este pago ya fue revertido');
 
   const allocations = await listPaymentAllocations(db, context.orgId, paymentId);
+  const cashRegister =
+    payment.method === 'cash' && payment.currency === context.orgCurrency
+      ? await getOpenRegister(db, context.orgId)
+      : null;
 
   await reversePaymentRecord(
     db,
-    { orgId: context.orgId, paymentId, loanId: payment.loan_id, reason, userId: context.userId },
+    {
+      orgId: context.orgId,
+      paymentId,
+      loanId: payment.loan_id,
+      reason,
+      userId: context.userId,
+      cashMovement: cashRegister
+        ? {
+            registerId: cashRegister.id,
+            category: 'ajuste',
+            amountCents: payment.amount_cents,
+            currency: payment.currency,
+            description: `Reversión de pago ${payment.loan_code}`,
+            userId: context.userId,
+          }
+        : null,
+    },
     now,
   );
-
-  if (payment.method === 'cash' && payment.currency === context.orgCurrency) {
-    const register = await getOpenRegister(db, context.orgId);
-    if (register) {
-      await addMovement(
-        db,
-        {
-          orgId: context.orgId,
-          registerId: register.id,
-          direction: 'out',
-          category: 'ajuste',
-          amountCents: payment.amount_cents,
-          currency: payment.currency,
-          sourceType: 'adjustment',
-          sourceId: paymentId,
-          description: `Reversión de pago ${payment.loan_code}`,
-          userId: context.userId,
-        },
-        now,
-      );
-    }
-  }
 
   await writeAudit(
     db,

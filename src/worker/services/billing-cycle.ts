@@ -3,17 +3,15 @@ import { dbFrom } from '../db';
 import type { Env } from '../env';
 import { writeAudit } from '../repositories/audit';
 import {
-  activateSubscriptionForPeriod,
+  confirmBillingAttempt,
   createInvoice,
   findInvoiceForPeriod,
-  markInvoicePaid,
   recordSubscriptionEvent,
 } from '../repositories/subscriptions';
 import {
   createAttempt,
   latestAttemptForInvoice,
   markAttemptFailed,
-  markAttemptSucceeded,
 } from '../repositories/billing-attempts';
 import { getActivePaymentMethod } from '../repositories/payment-methods';
 import { loadPlanCatalog } from './pricing';
@@ -199,31 +197,33 @@ async function processSubscription(
       method: { id: method.id, token: method.provider_token_ref, brand: method.brand, last4: method.last4 },
     });
   } catch (error) {
-    if (error instanceof PaymentProviderUnavailable) {
-      await markAttemptFailed(db, attempt.id, {
-        errorCode: error.code,
-        errorMessage: error.message,
-        nextRetryAt: null,
-        raw: null,
-      });
-      return 'failed';
-    }
+    const nextRetryAt = now + retryDelayDays(attemptNo) * DAY_MS;
+    const keepRetrying = row.grace_ends_at !== null && nextRetryAt < row.grace_ends_at;
+    await markAttemptFailed(db, attempt.id, {
+      errorCode: error instanceof PaymentProviderUnavailable ? error.code : 'provider_error',
+      errorMessage: error instanceof Error ? error.message : 'Error del proveedor de pagos',
+      nextRetryAt: keepRetrying ? nextRetryAt : null,
+      raw: null,
+    });
+    if (error instanceof PaymentProviderUnavailable) return 'failed';
     throw error;
   }
 
   if (charge.status === 'pending') return 'skipped';
 
   if (charge.status === 'succeeded') {
-    await markAttemptSucceeded(db, attempt.id, charge.providerRef ?? idempotencyKey, charge.raw ?? null, now);
-    await markInvoicePaid(db, row.org_id, invoiceId, now);
-    await activateSubscriptionForPeriod(
+    await confirmBillingAttempt(
       db,
       {
         orgId: row.org_id,
+        billingPaymentId: attempt.id,
+        invoiceId,
         planId: row.plan_id,
         billingCycle: row.billing_cycle,
         graceDays: row.grace_days,
         periodStart,
+        providerRef: charge.providerRef ?? idempotencyKey,
+        raw: charge.raw ?? null,
       },
       now,
     );

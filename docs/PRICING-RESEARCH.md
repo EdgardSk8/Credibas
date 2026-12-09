@@ -28,7 +28,7 @@
 
 - El descuento anual de Credibas (~2 meses gratis, 16.7 %) coincide con el de Prestafolio ($100/$250/$500).
 - Los tres precios actuales, que eran una hipótesis, quedan **respaldados por comparables públicos** de LatAm.
-- El plan gratis de Credibas dura 15 días; el mercado usa 30 días de prueba (LoanTabs, Lendbox) o *freemium* permanente (Prestafolio: 8 clientes / 4 préstamos).
+- El plan gratis de Credibas dura 14 días; el mercado usa 30 días de prueba (LoanTabs, Lendbox) o *freemium* permanente (Prestafolio: 8 clientes / 4 préstamos).
 
 ## 4. Recomendación
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
@@ -14,6 +14,7 @@ interface ModalProps {
 
 export function Modal({ open, onClose, title, subtitle, children, footer, size = 'md' }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
+  const descriptionId = useId();
 
   useEffect(() => {
     if (!open) return;
@@ -56,17 +57,22 @@ export function Modal({ open, onClose, title, subtitle, children, footer, size =
         role="dialog"
         aria-modal="true"
         aria-label={title}
+        aria-describedby={subtitle ? descriptionId : undefined}
       >
         <div className="modal-header">
-          <div>
-            <h2 className="modal-title">{title}</h2>
-            {subtitle && <p className="card-subtitle">{subtitle}</p>}
-          </div>
+          <h2 className="modal-title">{title}</h2>
           <button type="button" className="icon-button" onClick={onClose} aria-label="Cerrar">
             <X size={18} />
           </button>
         </div>
-        <div className="modal-body">{children}</div>
+        <div className="modal-body">
+          {subtitle && (
+            <p className="modal-description" id={descriptionId}>
+              {subtitle}
+            </p>
+          )}
+          {children}
+        </div>
         {footer && <div className="modal-footer">{footer}</div>}
       </div>
     </div>,

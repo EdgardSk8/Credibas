@@ -425,6 +425,129 @@ export async function activateSubscriptionForPeriod(
   );
 }
 
+export interface BillingConfirmationInput {
+  orgId: string;
+  billingPaymentId: string;
+  invoiceId: string | null;
+  planId: string;
+  billingCycle: 'monthly' | 'yearly';
+  graceDays?: number;
+  periodStart?: number;
+  providerRef?: string | null;
+  raw?: unknown;
+}
+
+function subscriptionPeriodStatements(input: BillingConfirmationInput, now: number) {
+  const periodMs = input.billingCycle === 'yearly' ? 365 * DAY_MS : 30 * DAY_MS;
+  const periodStart = input.periodStart ?? now;
+  const periodEnd = periodStart + periodMs;
+  return {
+    periodStart,
+    periodEnd,
+    statement: {
+      sql: `UPDATE subscriptions
+              SET plan_id = ?, billing_cycle = ?, status = 'active', current_period_start = ?, current_period_end = ?,
+                  grace_ends_at = ?, cancel_at_period_end = 0, canceled_at = NULL, updated_at = ?
+            WHERE org_id = ?`,
+      params: [
+        input.planId,
+        input.billingCycle,
+        periodStart,
+        periodEnd,
+        periodEnd + Math.max(0, input.graceDays ?? 0) * DAY_MS,
+        now,
+        input.orgId,
+      ] as Array<string | number | null>,
+    },
+  };
+}
+
+/**
+ * Confirma un intento existente, marca la factura y activa el período en un
+ * único batch. Evita que un cobro quede confirmado sin extender la suscripción.
+ */
+export async function confirmBillingAttempt(
+  db: Db,
+  input: BillingConfirmationInput,
+  now: number,
+): Promise<void> {
+  const period = subscriptionPeriodStatements(input, now);
+  const statements: Array<{ sql: string; params: Array<string | number | null> }> = [
+    {
+      sql: `UPDATE billing_payments
+              SET status = 'confirmed', provider_ref = COALESCE(?, provider_ref),
+                  raw_json = COALESCE(?, raw_json), error_code = NULL, error_message = NULL,
+                  next_retry_at = NULL, confirmed_at = ?
+            WHERE org_id = ? AND id = ? AND status = 'pending'`,
+      params: [
+        input.providerRef ?? null,
+        input.raw ? JSON.stringify(input.raw) : null,
+        now,
+        input.orgId,
+        input.billingPaymentId,
+      ],
+    },
+  ];
+
+  if (input.invoiceId) {
+    statements.push({
+      sql: `UPDATE invoices SET status = 'paid', paid_at = ?
+             WHERE org_id = ? AND id = ? AND status <> 'void'`,
+      params: [now, input.orgId, input.invoiceId],
+    });
+  }
+
+  statements.push(period.statement);
+  await db.batch(statements);
+}
+
+/** Crea el pago del webhook y aplica factura/período de forma atómica. */
+export async function createConfirmedBillingPayment(
+  db: Db,
+  input: Omit<BillingConfirmationInput, 'billingPaymentId'> & {
+    provider: string;
+    amountCents: number;
+    currency: string;
+    proofR2Key?: string | null;
+  },
+  now: number,
+): Promise<string> {
+  const id = newId('bpy');
+  const period = subscriptionPeriodStatements({ ...input, billingPaymentId: id }, now);
+  const statements: Array<{ sql: string; params: Array<string | number | null> }> = [
+    {
+      sql: `INSERT INTO billing_payments (id, org_id, invoice_id, provider, provider_ref, amount_cents, currency,
+              status, proof_r2_key, raw_json, confirmed_by, confirmed_at, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 'confirmed', ?, ?, NULL, ?, ?)`,
+      params: [
+        id,
+        input.orgId,
+        input.invoiceId,
+        input.provider,
+        input.providerRef ?? null,
+        input.amountCents,
+        input.currency,
+        input.proofR2Key ?? null,
+        input.raw ? JSON.stringify(input.raw) : null,
+        now,
+        now,
+      ],
+    },
+  ];
+
+  if (input.invoiceId) {
+    statements.push({
+      sql: `UPDATE invoices SET status = 'paid', paid_at = ?
+             WHERE org_id = ? AND id = ? AND status <> 'void'`,
+      params: [now, input.orgId, input.invoiceId],
+    });
+  }
+
+  statements.push(period.statement);
+  await db.batch(statements);
+  return id;
+}
+
 /** Suscripción efectiva: una suscripción vencida con período de gracia vencido queda expirada. */
 export async function refreshExpiredSubscriptions(db: Db, now: number): Promise<number> {
   const result = await db.run(

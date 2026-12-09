@@ -117,6 +117,18 @@ export async function listPayments(
   return { items, total };
 }
 
+export async function findPaymentByIdempotencyKey(
+  db: Db,
+  orgId: string,
+  idempotencyKey: string,
+): Promise<Pick<PaymentRow, 'id' | 'loan_id' | 'amount_cents' | 'status'> | null> {
+  return db.first<Pick<PaymentRow, 'id' | 'loan_id' | 'amount_cents' | 'status'>>(
+    `SELECT id, loan_id, amount_cents, status FROM payments
+      WHERE org_id = ? AND idempotency_key = ?`,
+    [orgId, idempotencyKey],
+  );
+}
+
 export async function getPayment(db: Db, orgId: string, paymentId: string): Promise<PaymentListRow | null> {
   return db.first<PaymentListRow>(
     `SELECT p.id, p.org_id, p.client_id, p.loan_id, p.amount_cents, p.currency, p.method, p.reference, p.paid_at,
@@ -167,16 +179,31 @@ export async function createPaymentWithAllocations(
     notes: string | null;
     userId: string;
     allocations: AllocationWrite[];
+    idempotencyKey?: string | null;
+    cashMovement?: {
+      registerId: string;
+      direction: 'in' | 'out';
+      category: string;
+      currency: 'NIO' | 'USD';
+      sourceType: 'payment' | 'adjustment';
+      description: string | null;
+      userId: string;
+    } | null;
   },
   now: number,
 ): Promise<string> {
+  if (input.idempotencyKey) {
+    const existing = await findPaymentByIdempotencyKey(db, input.orgId, input.idempotencyKey);
+    if (existing) return existing.id;
+  }
+
   const paymentId = newId('pay');
   const statements: Array<{ sql: string; params: Array<string | number | null> }> = [];
 
   statements.push({
     sql: `INSERT INTO payments (id, org_id, client_id, loan_id, amount_cents, currency, method, reference, paid_at,
-            status, notes, created_by, created_at, reversed_at, reversed_by, reversal_reason)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'confirmed', ?, ?, ?, NULL, NULL, NULL)`,
+            status, notes, created_by, created_at, reversed_at, reversed_by, reversal_reason, idempotency_key)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'confirmed', ?, ?, ?, NULL, NULL, NULL, ?)`,
     params: [
       paymentId,
       input.orgId,
@@ -190,8 +217,37 @@ export async function createPaymentWithAllocations(
       input.notes,
       input.userId,
       now,
+      input.idempotencyKey ?? null,
     ],
   });
+
+  if (input.cashMovement) {
+    statements.push({
+      sql: `INSERT INTO cash_movements (id, org_id, register_id, direction, category, amount_cents, currency,
+              source_type, source_id, description, created_by, created_at)
+            SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+             WHERE EXISTS (
+               SELECT 1 FROM cash_registers
+                WHERE id = ? AND org_id = ? AND status = 'open'
+             )`,
+      params: [
+        newId('mov'),
+        input.orgId,
+        input.cashMovement.registerId,
+        input.cashMovement.direction,
+        input.cashMovement.category,
+        input.amountCents,
+        input.cashMovement.currency,
+        input.cashMovement.sourceType,
+        paymentId,
+        input.cashMovement.description,
+        input.cashMovement.userId,
+        now,
+        input.cashMovement.registerId,
+        input.orgId,
+      ],
+    });
+  }
 
   for (const allocation of input.allocations) {
     statements.push({
@@ -284,7 +340,21 @@ function installmentApplyStatement(
  */
 export async function reversePayment(
   db: Db,
-  input: { orgId: string; paymentId: string; loanId: string; reason: string; userId: string },
+  input: {
+    orgId: string;
+    paymentId: string;
+    loanId: string;
+    reason: string;
+    userId: string;
+    cashMovement?: {
+      registerId: string;
+      category: string;
+      amountCents: number;
+      currency: 'NIO' | 'USD';
+      description: string | null;
+      userId: string;
+    } | null;
+  },
   now: number,
 ): Promise<void> {
   const allocations = await listPaymentAllocations(db, input.orgId, input.paymentId);
@@ -323,6 +393,32 @@ export async function reversePayment(
         now,
         input.orgId,
         allocation.installment_id,
+      ],
+    });
+  }
+
+  if (input.cashMovement) {
+    statements.push({
+      sql: `INSERT INTO cash_movements (id, org_id, register_id, direction, category, amount_cents, currency,
+              source_type, source_id, description, created_by, created_at)
+            SELECT ?, ?, ?, 'out', ?, ?, ?, 'adjustment', ?, ?, ?, ?
+             WHERE EXISTS (
+               SELECT 1 FROM cash_registers
+                WHERE id = ? AND org_id = ? AND status = 'open'
+             )`,
+      params: [
+        newId('mov'),
+        input.orgId,
+        input.cashMovement.registerId,
+        input.cashMovement.category,
+        input.cashMovement.amountCents,
+        input.cashMovement.currency,
+        input.paymentId,
+        input.cashMovement.description,
+        input.cashMovement.userId,
+        now,
+        input.cashMovement.registerId,
+        input.orgId,
       ],
     });
   }

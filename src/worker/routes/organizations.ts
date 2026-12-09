@@ -7,7 +7,7 @@ import { requireAuth, requireOrg, requirePermission, requireVerifiedEmail } from
 import { PERMISSIONS, ROLE_LABELS } from '../../shared/rbac';
 import { createOrganizationSchema, inviteMemberSchema, organizationSettingsSchema, updateMemberSchema } from '../../shared/validation';
 import { createUserOrganization, sendInvitationEmail } from '../services/auth-service';
-import { getLimitState } from '../services/limits';
+import { assertCanAdd, getLimitState } from '../services/limits';
 import {
   getOrgSetting,
   getOrgById,
@@ -203,6 +203,7 @@ organizationRoutes.post('/members/invite', requireAuth, requireOrg, requirePermi
 
   const role = await findRoleByKey(db, orgId, input.roleKey);
   if (!role) throw AppError.badRequest('Rol inválido');
+  if (input.roleKey === 'collector') await assertCanAdd(db, orgId, 'collectors');
 
   const existing = await db.first<{ id: string }>(
     `SELECT m.id FROM organization_members m JOIN users u ON u.id = m.user_id

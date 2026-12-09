@@ -1,6 +1,6 @@
 # Despliegue
 
-> Este documento describe el procedimiento completo. El repositorio está listo para desplegar, pero **los recursos reales de Cloudflare todavía no han sido creados** (los IDs en `wrangler.jsonc` son marcadores).
+> Este documento describe el procedimiento completo. Los IDs de producción están configurados en `wrangler.jsonc`; **staging debe usar recursos D1/R2/Queues separados** y nunca reutilizar la base de producción. Ver [STAGING.md](STAGING.md).
 
 ## 1. Requisitos
 
@@ -108,8 +108,9 @@ Secretos requeridos en GitHub:
 - Proyecto Pages: `credibas`, rama de producción: `preview`. Cada push a `preview` reconstruye el sitio automáticamente; `main` queda reservado para el Worker de producción.
 - Build: `npm run build`, salida `dist/client`, Node 22.
 - API: `functions/api/[[route]].ts` reutiliza la misma app Hono del Worker.
-- Bindings: D1 `credibas-db` (la base de producción) y R2 `credibas-files`. Pages no soporta Queues ni Cron; `enqueueJob` omite los envíos a cola en ese entorno.
-- Variables y secretos: los mismos del Worker, con `APP_URL=https://credibas.pages.dev`. Se administran en el dashboard de Pages (Settings → Variables and Secrets).
+- Bindings: **D1 y R2 de staging**, nunca `credibas-db` ni `credibas-files` de producción. Pages no soporta Queues ni Cron; `enqueueJob` omite los envíos a cola en ese entorno.
+- Variables y secretos: `APP_ENV=staging`, `EMAIL_PROVIDER=console` o relay de staging, `APP_URL=https://credibas.pages.dev`, Turnstile de prueba. Se administran en el dashboard de Pages (Settings → Variables and Secrets).
+- Si el proyecto Pages no tiene bindings de staging, debe pausarse: el preview no puede compartir la base de producción.
 
 ## 9. Verificación post-despliegue
 

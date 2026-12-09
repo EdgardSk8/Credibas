@@ -28,6 +28,7 @@ export interface MembershipSummary {
   role: RoleKey;
   roleName: string;
   permissions: Permission[];
+  modules: string[];
   subscriptionStatus: string;
 }
 

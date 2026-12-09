@@ -25,6 +25,7 @@ export function NewLoanPage() {
 
   const [values, setValues] = useState<LoanFormValues>(() => defaultLoanForm(currency));
   const [clientId, setClientId] = useState(preselectedClient);
+  const [idempotencyKey] = useState(() => crypto.randomUUID());
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -56,7 +57,7 @@ export function NewLoanPage() {
 
     setSubmitting(true);
     try {
-      const payload = buildLoanPayload(values, clientId, currency);
+      const payload = { ...buildLoanPayload(values, clientId, currency), idempotencyKey };
       const response = await api.post<{ loanId: string }>('/api/loans', payload);
       toast.success('Préstamo creado con su calendario de cuotas.');
       navigate(`/app/prestamos/${response.loanId}`);
@@ -183,7 +184,7 @@ export function NewLoanPage() {
                   </div>
                   <div className="stat">
                     <span className="stat-label">Total a pagar</span>
-                    <span className="stat-value" style={{ fontSize: '1.25rem', color: 'var(--accent)' }}>
+                    <span className="stat-value" style={{ fontSize: '1.25rem', color: 'var(--accent-ink)' }}>
                       {money(preview.schedule.totalToPayCents, currency)}
                     </span>
                   </div>

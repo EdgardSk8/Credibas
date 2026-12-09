@@ -78,7 +78,7 @@ export function SimulatorPage() {
                 </div>
                 <div className="stat">
                   <span className="stat-label">Total a pagar</span>
-                  <span className="stat-value" style={{ fontSize: '1.3rem', color: 'var(--accent)' }}>
+                  <span className="stat-value" style={{ fontSize: '1.3rem', color: 'var(--accent-ink)' }}>
                     {money(preview.schedule.totalToPayCents, currency)}
                   </span>
                 </div>

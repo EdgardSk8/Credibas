@@ -11,6 +11,7 @@ import { getClient } from '../repositories/clients';
 import {
   createLoan,
   createScheduleVersion,
+  findLoanByIdempotencyKey,
   getLoan,
   listInstallments,
   setLoanStatus,
@@ -38,6 +39,11 @@ export async function createLoanForOrganization(
   now: number,
 ): Promise<{ loanId: string }> {
   assertSubscriptionWritable(context.subscriptionStatus);
+
+  if (input.idempotencyKey) {
+    const existing = await findLoanByIdempotencyKey(db, context.orgId, input.idempotencyKey);
+    if (existing) return { loanId: existing.id };
+  }
 
   const client = await getClient(db, context.orgId, input.clientId);
   if (!client) throw AppError.notFound('El cliente no existe en esta organización');
@@ -87,6 +93,7 @@ export async function createLoanForOrganization(
       },
       schedule: schedule.installments,
       scheduleVersionReason: 'Calendario inicial',
+      idempotencyKey: input.idempotencyKey ?? null,
     },
     context.userId,
     now,

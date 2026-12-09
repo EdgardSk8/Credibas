@@ -23,6 +23,7 @@ import {
 } from '../repositories/subscriptions';
 import { getLimitState } from '../services/limits';
 import { loadPlanCatalog } from '../services/pricing';
+import { getSubscriptionConfig } from '../services/subscription-config';
 import { quoteSubscriptionAmount } from '../services/billing-cycle';
 import { describePaymentProvider } from '../services/payments';
 import {
@@ -81,6 +82,13 @@ subscriptionRoutes.get('/current', requirePermission(PERMISSIONS.billingRead), a
       freePlanUsed: await hasUsedFreePlan(db, orgId),
     },
   });
+});
+
+subscriptionRoutes.get('/config', requirePermission(PERMISSIONS.billingRead), async (c) => {
+  const db = dbFrom(c.env.DB);
+  const config = await getSubscriptionConfig(db, c.get('orgId') as string);
+
+  return c.json({ config });
 });
 
 subscriptionRoutes.get('/invoices', requirePermission(PERMISSIONS.billingRead), async (c) => {
@@ -340,7 +348,7 @@ subscriptionRoutes.post('/start-free', requirePermission(PERMISSIONS.billingMana
   const subscription = await getSubscription(db, orgId);
   if (!subscription) throw AppError.notFound('Suscripción no encontrada');
 
-  const days = plan.trial_days || 15;
+  const days = plan.trial_days || 14;
   await startFreeSubscription(db, { orgId, planId: plan.id, days, graceDays: plan.grace_days }, now);
 
   await recordSubscriptionEvent(

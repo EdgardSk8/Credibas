@@ -2,12 +2,10 @@ import { Hono } from 'hono';
 import { dbFrom } from '../db';
 import { AppError } from '../lib/errors';
 import {
-  activateSubscriptionForPeriod,
-  createBillingPayment,
+  createConfirmedBillingPayment,
   findBillingPaymentByProviderRef,
   getInvoice,
   getSubscription,
-  markInvoicePaid,
   recordSubscriptionEvent,
 } from '../repositories/subscriptions';
 import { writeAudit } from '../repositories/audit';
@@ -95,7 +93,12 @@ webhookRoutes.post('/billing/:provider', async (c) => {
   const amount = payload.amountCents ?? invoice?.amount_cents ?? 0;
   const currency = payload.currency ?? invoice?.currency ?? subscription.plan.currency;
 
-  const billingPaymentId = await createBillingPayment(
+  if (amount <= 0) throw AppError.badRequest('El webhook no incluye un monto válido');
+  if (invoice && amount !== invoice.amount_cents) {
+    throw AppError.badRequest('El monto del webhook no coincide con la factura');
+  }
+
+  const billingPaymentId = await createConfirmedBillingPayment(
     db,
     {
       orgId: payload.orgId,
@@ -104,21 +107,11 @@ webhookRoutes.post('/billing/:provider', async (c) => {
       providerRef: payload.providerRef,
       amountCents: amount,
       currency,
-      status: 'confirmed',
-      raw: payload,
-    },
-    now,
-  );
-
-  if (payload.invoiceId) await markInvoicePaid(db, payload.orgId, payload.invoiceId, now);
-
-  await activateSubscriptionForPeriod(
-    db,
-    {
-      orgId: payload.orgId,
       planId: subscription.plan.id,
       billingCycle: subscription.billing_cycle,
       graceDays: subscription.plan.grace_days,
+      periodStart: invoice?.period_start ?? now,
+      raw: payload,
     },
     now,
   );

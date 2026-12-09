@@ -37,8 +37,8 @@
 
   /* Texto */
   --text: #f0f4f2;
-  --text-muted: rgba(var(--ink-rgb), 0.68);
-  --text-faint: rgba(var(--ink-rgb), 0.44);
+  --text-muted: rgba(var(--ink-rgb), 0.72);
+  --text-faint: rgba(var(--ink-rgb), 0.6);
   --text-invert: #101817;
 
   /* Bordes y líneas */

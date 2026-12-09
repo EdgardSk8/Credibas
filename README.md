@@ -110,9 +110,9 @@ En Windows, ejecuta `iniciar-servidor.bat` (doble clic). Levanta Vite en `0.0.0.
 
 Ver [DESPLIEGUE](docs/DEPLOYMENT.md) y [SUSCRIPCIONES](docs/SUBSCRIPTIONS.md) para el detalle. Resumen:
 
-1. Crear recursos reales en Cloudflare (D1, R2, Queues) y reemplazar los IDs de `wrangler.jsonc`.
-2. Configurar secretos (`TURNSTILE_SECRET`, `RESEND_API_KEY` o Email Service, `BILLING_WEBHOOK_SECRET`).
+1. Verificar los recursos reales de Cloudflare y crear D1/R2/Queues **separados** para staging; no reutilizar producción.
+2. Configurar secretos (`TURNSTILE_SECRET`, relay/Resend, `BILLING_WEBHOOK_SECRET`) en cada entorno.
 3. Integrar un proveedor de pagos compatible con Nicaragua y su webhook firmado.
-4. Revisión legal de términos y privacidad.
-5. Conectar el repositorio de GitHub y configurar los entornos de despliegue.
+4. Revisión legal de términos y privacidad, DPA y retención.
+5. Probar restore de D1/R2, 2FA, alertas y pentest antes de clientes reales.
 

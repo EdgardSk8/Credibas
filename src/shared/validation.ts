@@ -122,6 +122,7 @@ export const loanInputSchema = z
     lateFeeDailyBps: z.number().int().min(0).max(1000).default(0),
     graceDays: z.number().int().min(0).max(120).default(0),
     notes: optionalText(2000),
+    idempotencyKey: z.string().trim().min(8).max(120).optional(),
   })
   .superRefine((value, ctx) => {
     if (value.firstDueDate < value.disbursementDate) {
@@ -155,6 +156,7 @@ export const paymentInputSchema = z.object({
   reference: optionalText(120),
   notes: optionalText(1000),
   mode: z.enum(['regular', 'capital']).default('regular'),
+  idempotencyKey: z.string().trim().min(8).max(120).optional(),
 });
 
 export const reversePaymentSchema = z.object({
@@ -327,6 +329,29 @@ export const publicContactSchema = z.object({
   company: optionalText(120),
   message: z.string().trim().min(10, 'Cuéntanos un poco más').max(2000),
   turnstileToken: z.string().optional(),
+});
+
+export const switchOrgSchema = z.object({
+  orgId: idSchema,
+});
+
+export const acceptInvitationSchema = z.object({
+  token: z.string().trim().min(20).max(500),
+});
+
+export const collectionAssignmentUpdateSchema = z.object({
+  status: z.enum(['active', 'paused', 'closed']).optional(),
+  nextContactAt: dateOnlySchema.nullable().optional(),
+  notes: optionalText(1000),
+  collectorMemberId: idSchema.optional(),
+});
+
+export const loanCancelSchema = z.object({
+  reason: z.string().trim().min(5, 'Indica el motivo de la cancelación').max(500),
+});
+
+export const platformSettingsSchema = z.object({
+  defaults: z.record(z.string(), z.unknown()),
 });
 
 export type RegisterInput = z.infer<typeof registerSchema>;

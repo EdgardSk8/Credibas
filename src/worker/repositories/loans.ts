@@ -66,8 +66,8 @@ export interface InstallmentRow {
   updated_at: number;
 }
 
-export const OUTSTANDING_SQL = `(i.principal_cents + i.interest_cents + i.fee_cents
-  - i.paid_principal_cents - i.paid_interest_cents - i.paid_fee_cents)`;
+export const OUTSTANDING_SQL = `(i.principal_cents + i.interest_cents + i.fee_cents + i.late_fee_accrued_cents
+  - i.paid_principal_cents - i.paid_interest_cents - i.paid_fee_cents - i.paid_late_fee_cents)`;
 
 const LOAN_METRICS_SQL = `
   (SELECT COALESCE(SUM(p.amount_cents), 0) FROM payments p
@@ -172,13 +172,30 @@ export async function getLoan(db: Db, orgId: string, loanId: string, today: stri
   );
 }
 
+export async function findLoanByIdempotencyKey(
+  db: Db,
+  orgId: string,
+  idempotencyKey: string,
+): Promise<{ id: string } | null> {
+  return db.first<{ id: string }>(
+    `SELECT id FROM loans WHERE org_id = ? AND idempotency_key = ?`,
+    [orgId, idempotencyKey],
+  );
+}
+
 export interface CreateLoanRecord {
   loan: Omit<LoanRow, 'id' | 'created_at' | 'updated_at' | 'settled_at' | 'deleted_at' | 'schedule_version'>;
   schedule: ScheduledInstallment[];
   scheduleVersionReason: string;
+  idempotencyKey?: string | null;
 }
 
 export async function createLoan(db: Db, orgId: string, record: CreateLoanRecord, userId: string, now: number): Promise<string> {
+  if (record.idempotencyKey) {
+    const existing = await findLoanByIdempotencyKey(db, orgId, record.idempotencyKey);
+    if (existing) return existing.id;
+  }
+
   const loanId = newId('lon');
   const code = await nextSequence(db, orgId, 'loan', 'PRE');
   const loan = record.loan;
@@ -189,8 +206,8 @@ export async function createLoan(db: Db, orgId: string, record: CreateLoanRecord
               interest_rate_bps, interest_type, amortization_method, installment_count, frequency, custom_days,
               disbursement_date, first_due_date, total_interest_cents, total_fee_cents, total_to_pay_cents,
               late_fee_daily_bps, grace_days, schedule_version, status, notes, created_by, created_at, updated_at,
-              settled_at, deleted_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, NULL, NULL)`,
+              settled_at, deleted_at, idempotency_key)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, NULL, NULL, ?)`,
       params: [
         loanId,
         orgId,
@@ -217,6 +234,7 @@ export async function createLoan(db: Db, orgId: string, record: CreateLoanRecord
         userId,
         now,
         now,
+        record.idempotencyKey ?? null,
       ],
     },
     {
@@ -248,7 +266,15 @@ export async function createLoan(db: Db, orgId: string, record: CreateLoanRecord
     });
   }
 
-  await db.batch(statements);
+  try {
+    await db.batch(statements);
+  } catch (error) {
+    if (record.idempotencyKey) {
+      const existing = await findLoanByIdempotencyKey(db, orgId, record.idempotencyKey);
+      if (existing) return existing.id;
+    }
+    throw error;
+  }
   return loanId;
 }
 

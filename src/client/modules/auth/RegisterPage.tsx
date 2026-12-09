@@ -89,7 +89,7 @@ export function RegisterPage() {
             Ingresar código
           </Button>
         </Link>
-        <div className="row" style={{ gap: '0.5rem', color: 'var(--accent)', fontSize: 'var(--text-sm)' }}>
+        <div className="row" style={{ gap: '0.5rem', color: 'var(--accent-ink)', fontSize: 'var(--text-sm)' }}>
           <CheckCircle2 size={16} />
           Confirmar tu correo es obligatorio para ingresar.
         </div>
@@ -100,7 +100,7 @@ export function RegisterPage() {
   return (
     <AuthShell
       title="Crea tu cuenta"
-      subtitle="15 días de prueba. Sin tarjeta obligatoria."
+      subtitle="14 días de prueba. Sin tarjeta obligatoria."
       footer={
         <>
           ¿Ya tienes cuenta? <Link to="/login" className="link">Inicia sesión</Link>

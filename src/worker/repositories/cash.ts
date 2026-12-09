@@ -72,16 +72,40 @@ export async function closeRegister(
   db: Db,
   input: { orgId: string; registerId: string; userId: string; countedBalanceCents: number; notes: string | null },
   now: number,
-): Promise<void> {
-  const expected = await computeRegisterBalance(db, input.orgId, input.registerId);
-  const difference = input.countedBalanceCents - expected;
-  await db.run(
+): Promise<{ expectedBalanceCents: number; differenceCents: number } | null> {
+  const balanceSql = `(SELECT r.opening_balance_cents
+      + COALESCE(SUM(CASE WHEN m.direction = 'in' THEN m.amount_cents ELSE -m.amount_cents END), 0)
+      FROM cash_registers r
+      LEFT JOIN cash_movements m ON m.register_id = r.id AND m.org_id = r.org_id
+     WHERE r.org_id = ? AND r.id = ?
+     GROUP BY r.id)`;
+
+  const row = await db.first<{ expected_balance_cents: number; difference_cents: number }>(
     `UPDATE cash_registers
-        SET status = 'closed', closed_by = ?, closed_at = ?, expected_balance_cents = ?,
-            counted_balance_cents = ?, difference_cents = ?, notes = COALESCE(?, notes)
-      WHERE org_id = ? AND id = ? AND status = 'open'`,
-    [input.userId, now, expected, input.countedBalanceCents, difference, input.notes, input.orgId, input.registerId],
+        SET status = 'closed', closed_by = ?, closed_at = ?, expected_balance_cents = ${balanceSql},
+            counted_balance_cents = ?, difference_cents = ? - ${balanceSql}, notes = COALESCE(?, notes)
+      WHERE org_id = ? AND id = ? AND status = 'open'
+      RETURNING expected_balance_cents, difference_cents`,
+    [
+      input.userId,
+      now,
+      input.orgId,
+      input.registerId,
+      input.countedBalanceCents,
+      input.countedBalanceCents,
+      input.orgId,
+      input.registerId,
+      input.notes,
+      input.orgId,
+      input.registerId,
+    ],
   );
+
+  if (!row) return null;
+  return {
+    expectedBalanceCents: Number(row.expected_balance_cents),
+    differenceCents: Number(row.difference_cents),
+  };
 }
 
 export async function addMovement(
@@ -99,12 +123,16 @@ export async function addMovement(
     userId: string;
   },
   now: number,
-): Promise<string> {
+): Promise<string | null> {
   const id = newId('mov');
-  await db.run(
+  const result = await db.run(
     `INSERT INTO cash_movements (id, org_id, register_id, direction, category, amount_cents, currency, source_type,
        source_id, description, created_by, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+      WHERE EXISTS (
+        SELECT 1 FROM cash_registers
+         WHERE id = ? AND org_id = ? AND status = 'open'
+      )`,
     [
       id,
       input.orgId,
@@ -118,9 +146,11 @@ export async function addMovement(
       input.description,
       input.userId,
       now,
+      input.registerId,
+      input.orgId,
     ],
   );
-  return id;
+  return (result.meta.changes ?? 0) > 0 ? id : null;
 }
 
 export interface RegisterSummaryRow extends CashRegisterRow {

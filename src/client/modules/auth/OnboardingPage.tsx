@@ -73,7 +73,7 @@ export function OnboardingPage() {
 
         <div className="auth-aside-copy">
           <span className="eyebrow">Último paso</span>
-          <h2>Configura tu negocio y empieza a operar.</h2>
+          <p className="auth-aside-title">Configura tu negocio y empieza a operar.</p>
           <p>
             Tu negocio es un espacio independiente: clientes, préstamos, pagos y usuarios solo existen dentro de esta
             organización.
@@ -96,7 +96,7 @@ export function OnboardingPage() {
               <i>
                 <Check size={11} />
               </i>
-              <span>15 días de prueba con límites iniciales.</span>
+              <span>14 días de prueba con límites iniciales.</span>
             </div>
           </div>
         </div>
@@ -164,7 +164,7 @@ export function OnboardingPage() {
               <div className="alert alert-accent">
                 <Sparkles size={17} />
                 <span>
-                  Empezarás en el plan de prueba por 15 días: hasta 1 usuario, 50 clientes y 25 préstamos activos.
+                  Empezarás en el plan de prueba por 14 días: hasta 1 usuario, 50 clientes y 25 préstamos activos.
                 </span>
               </div>
 

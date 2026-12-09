@@ -897,7 +897,13 @@
   }
 }
 
-.auth-aside-copy h2 {
+.auth-aside-copy .auth-aside-title {
+  font-family: var(--font-display);
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  color: var(--text);
   font-size: clamp(1.8rem, 3vw, 2.5rem);
 }
 
@@ -1052,6 +1058,11 @@
   gap: 0.3rem;
 }
 
+.kpi-meta-success {
+  color: var(--success);
+  font-weight: 650;
+}
+
 .kpi.is-accent {
   border-color: var(--border-accent);
   background:
@@ -1076,6 +1087,11 @@
 .dash-list {
   display: grid;
   gap: 2px;
+  max-height: 330px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 6px;
+  margin-right: -6px;
 }
 
 .dash-row {
@@ -1122,6 +1138,47 @@
   font-size: 10px;
   font-weight: 500;
   color: var(--text-faint);
+}
+
+.card-upcoming {
+  padding: var(--space-4);
+}
+
+.card-upcoming .card-header {
+  margin-bottom: var(--space-2);
+}
+
+.card-upcoming .card-title {
+  font-size: var(--text-sm);
+}
+
+.app-shell .card-upcoming .card-title {
+  font-size: var(--text-sm);
+}
+
+.card-upcoming .card-title .icon-chip {
+  width: 20px;
+  height: 20px;
+}
+
+.card-upcoming .card-subtitle {
+  font-size: 11px;
+}
+
+.card-upcoming .dash-row {
+  padding: 0.45rem 0.4rem;
+}
+
+.card-upcoming .dash-row-main strong {
+  font-size: var(--text-xs);
+}
+
+.card-upcoming .dash-row-main span {
+  font-size: 11px;
+}
+
+.card-upcoming .dash-row-amount {
+  font-size: var(--text-xs);
 }
 
 .activity-list {

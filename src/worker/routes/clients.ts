@@ -6,7 +6,8 @@ import { paginated, parseBody, parseQuery } from '../middleware/core';
 import { requireAuth, requireOrg, requirePermission } from '../middleware/guards';
 import { PERMISSIONS } from '../../shared/rbac';
 import { clientInputSchema, paginationSchema } from '../../shared/validation';
-import { assertCanAdd, assertSubscriptionWritable, getLimitState } from '../services/limits';
+import { assertCanAdd, assertSubscriptionWritable, consumeExportQuota, getLimitState } from '../services/limits';
+import { sniffFileType } from '../lib/file-type';
 import {
   countClients,
   createClient,
@@ -15,6 +16,7 @@ import {
   getClient,
   getClientDocument,
   getClientStats,
+  getClientStatsBulk,
   listClientDocuments,
   listClients,
   softDeleteClient,
@@ -57,12 +59,11 @@ clientRoutes.get('/', requirePermission(PERMISSIONS.clientsRead), async (c) => {
     direction: query.direction,
   });
 
-  const enriched = await Promise.all(
-    items.map(async (row) => ({
-      ...mapClient(row),
-      stats: await getClientStats(db, orgId, row.id, today),
-    })),
-  );
+  const statsByClient = await getClientStatsBulk(db, orgId, items.map((row) => row.id), today);
+  const enriched = items.map((row) => ({
+    ...mapClient(row),
+    stats: statsByClient.get(row.id) ?? { activeLoans: 0, outstandingCents: 0, overdueCents: 0, totalPaidCents: 0, lastPaymentAt: null },
+  }));
 
   return c.json(paginated(enriched, query.page, query.pageSize, total));
 });
@@ -109,17 +110,21 @@ clientRoutes.get('/export.csv', requirePermission(PERMISSIONS.reportsExport), as
   const db = dbFrom(c.env.DB);
   const orgId = c.get('orgId') as string;
   const today = todayInTimezone(c.get('orgTimezone'));
+  const now = Date.now();
+
+  await consumeExportQuota(db, orgId, c.get('orgTimezone'));
 
   const { items } = await listClients(db, orgId, {
     page: 1,
-    pageSize: 10_000,
+    pageSize: 5_000,
     direction: 'asc',
     sort: 'name',
   });
 
+  const statsByClient = await getClientStatsBulk(db, orgId, items.map((row) => row.id), today);
   const rows: Array<Array<string | number | null>> = [];
   for (const row of items) {
-    const stats = await getClientStats(db, orgId, row.id, today);
+    const stats = statsByClient.get(row.id) ?? { activeLoans: 0, outstandingCents: 0, overdueCents: 0, totalPaidCents: 0, lastPaymentAt: null };
     rows.push([
       row.code,
       row.full_name,
@@ -136,7 +141,7 @@ clientRoutes.get('/export.csv', requirePermission(PERMISSIONS.reportsExport), as
   await writeAudit(
     db,
     { orgId, actorUserId: c.get('userId'), action: 'client.exported', entityType: 'client', entityId: null, ip: c.get('clientIp') },
-    Date.now(),
+    now,
   );
 
   const csv = toCsv(
@@ -216,12 +221,16 @@ clientRoutes.delete('/:id', requirePermission(PERMISSIONS.clientsDelete), async 
   const client = await getClient(db, orgId, clientId);
   if (!client) throw AppError.notFound('Cliente no encontrado');
 
-  const activeLoans = await db.count(
-    `SELECT COUNT(*) AS total FROM loans WHERE org_id = ? AND client_id = ? AND status = 'active' AND deleted_at IS NULL`,
+  const openLoans = await db.count(
+    `SELECT COUNT(*) AS total FROM loans
+      WHERE org_id = ? AND client_id = ? AND deleted_at IS NULL
+        AND status NOT IN ('settled', 'cancelled')`,
     [orgId, clientId],
   );
-  if (activeLoans > 0) {
-    throw AppError.conflict('El cliente tiene préstamos activos. Liquídalos o cancélalos antes de eliminarlo.');
+  if (openLoans > 0) {
+    throw AppError.conflict(
+      'El cliente tiene préstamos sin liquidar. Liquídalos o cancélalos antes de eliminarlo.',
+    );
   }
 
   await softDeleteClient(db, orgId, clientId, Date.now());
@@ -266,6 +275,11 @@ clientRoutes.post('/:id/documents', requirePermission(PERMISSIONS.clientsDocumen
   if (file.size > MAX_FILE_BYTES) throw AppError.badRequest('El archivo supera el máximo de 10 MB');
   if (!ALLOWED_CONTENT_TYPES.has(file.type)) {
     throw AppError.badRequest('Formato no permitido. Usa PDF, JPG, PNG, WEBP o DOCX.');
+  }
+
+  const header = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+  if (sniffFileType(header) !== file.type) {
+    throw AppError.badRequest('El contenido del archivo no corresponde al formato declarado');
   }
 
   const limits = await getLimitState(db, orgId);

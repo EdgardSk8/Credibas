@@ -174,7 +174,7 @@ export function CashPage() {
             </div>
             <div className="kpi">
               <span className="kpi-label">Ingresos</span>
-              <span className="kpi-value" style={{ color: 'var(--accent)' }}>{money(register.incomeCents, currency)}</span>
+              <span className="kpi-value" style={{ color: 'var(--accent-ink)' }}>{money(register.incomeCents, currency)}</span>
               <span className="kpi-meta">
                 <ArrowDownLeft size={13} /> Cobros y abonos
               </span>
@@ -239,7 +239,7 @@ export function CashPage() {
                         </td>
                         <td>{cashCategory[movement.category] ?? movement.category}</td>
                         <td style={{ fontSize: 12 }}>{movement.description ?? '—'}</td>
-                        <td className="text-right numeric" style={{ color: movement.direction === 'in' ? 'var(--accent)' : 'var(--danger)' }}>
+                        <td className="text-right numeric" style={{ color: movement.direction === 'in' ? 'var(--accent-ink)' : 'var(--danger)' }}>
                           {movement.direction === 'in' ? '+' : '−'} {money(movement.amountCents, movement.currency)}
                         </td>
                         <td style={{ fontSize: 12 }}>{movement.createdByName ?? '—'}</td>

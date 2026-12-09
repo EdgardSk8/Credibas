@@ -24,54 +24,62 @@ export async function getDashboardTotals(
   from: string,
   to: string,
   today: string,
+  currency: 'NIO' | 'USD',
 ): Promise<DashboardTotalsRow> {
   const row = await db.first<DashboardTotalsRow>(
     `SELECT
       (SELECT COALESCE(SUM(l.principal_cents), 0) FROM loans l
-        WHERE l.org_id = ? AND l.deleted_at IS NULL AND l.status <> 'cancelled'
+        WHERE l.org_id = ? AND l.currency = ? AND l.deleted_at IS NULL AND l.status <> 'cancelled'
           AND l.disbursement_date BETWEEN ? AND ?) AS capital_disbursed_cents,
-      (SELECT COALESCE(SUM(p.principal_cents + p.interest_cents + p.fee_cents + p.late_fee_cents), 0)
-         FROM payment_allocations p WHERE p.org_id = ?) AS capital_recovered_cents,
+      (SELECT COALESCE(SUM(a.principal_cents + a.interest_cents + a.fee_cents + a.late_fee_cents), 0)
+         FROM payment_allocations a
+         JOIN payments p ON p.id = a.payment_id
+        WHERE a.org_id = ? AND p.currency = ? AND p.status = 'confirmed'
+          AND p.paid_at BETWEEN ? AND ?) AS capital_recovered_cents,
       (SELECT COALESCE(SUM(${OUTSTANDING_SQL}), 0) FROM installments i
          JOIN loans l ON l.id = i.loan_id
-        WHERE i.org_id = ? AND i.version = l.schedule_version AND l.status = 'active'
+        WHERE i.org_id = ? AND l.currency = ? AND i.version = l.schedule_version AND l.status = 'active'
           AND l.deleted_at IS NULL AND i.status IN ${OPEN_INSTALLMENT_STATUSES}) AS portfolio_outstanding_cents,
       (SELECT COALESCE(SUM(${OUTSTANDING_SQL}), 0) FROM installments i
          JOIN loans l ON l.id = i.loan_id
-        WHERE i.org_id = ? AND i.version = l.schedule_version AND l.status = 'active'
+        WHERE i.org_id = ? AND l.currency = ? AND i.version = l.schedule_version AND l.status = 'active'
           AND l.deleted_at IS NULL AND i.status IN ${OPEN_INSTALLMENT_STATUSES} AND i.due_date < ?) AS overdue_amount_cents,
       (SELECT COUNT(*) FROM installments i
          JOIN loans l ON l.id = i.loan_id
-        WHERE i.org_id = ? AND i.version = l.schedule_version AND l.status = 'active'
+        WHERE i.org_id = ? AND l.currency = ? AND i.version = l.schedule_version AND l.status = 'active'
           AND l.deleted_at IS NULL AND i.status IN ${OPEN_INSTALLMENT_STATUSES} AND i.due_date < ?) AS overdue_installments,
-      (SELECT COUNT(*) FROM loans l WHERE l.org_id = ? AND l.status = 'active' AND l.deleted_at IS NULL) AS active_loans,
-      (SELECT COUNT(*) FROM loans l WHERE l.org_id = ? AND l.status = 'settled' AND l.deleted_at IS NULL
+      (SELECT COUNT(*) FROM loans l WHERE l.org_id = ? AND l.currency = ? AND l.status = 'active' AND l.deleted_at IS NULL) AS active_loans,
+      (SELECT COUNT(*) FROM loans l WHERE l.org_id = ? AND l.currency = ? AND l.status = 'settled' AND l.deleted_at IS NULL
         AND l.settled_at IS NOT NULL AND l.settled_at BETWEEN ? AND ?) AS settled_loans,
-      (SELECT COUNT(*) FROM clients c WHERE c.org_id = ? AND c.deleted_at IS NULL) AS clients,
+      (SELECT COUNT(*) FROM clients c WHERE c.org_id = ? AND c.deleted_at IS NULL
+        AND EXISTS (SELECT 1 FROM loans l WHERE l.org_id = c.org_id AND l.client_id = c.id
+          AND l.currency = ? AND l.deleted_at IS NULL)) AS clients,
       (SELECT COALESCE(SUM(${OUTSTANDING_SQL}), 0) FROM installments i
          JOIN loans l ON l.id = i.loan_id
-        WHERE i.org_id = ? AND i.version = l.schedule_version AND l.status = 'active'
-          AND i.due_date = ? AND i.status IN ${OPEN_INSTALLMENT_STATUSES}) AS expected_today_cents,
+        WHERE i.org_id = ? AND l.currency = ? AND i.version = l.schedule_version AND l.status = 'active'
+          AND l.deleted_at IS NULL AND i.due_date = ? AND i.status IN ${OPEN_INSTALLMENT_STATUSES}) AS expected_today_cents,
       (SELECT COALESCE(SUM(p.amount_cents), 0) FROM payments p
-        WHERE p.org_id = ? AND p.status = 'confirmed' AND p.paid_at = ?) AS collected_today_cents,
+        WHERE p.org_id = ? AND p.currency = ? AND p.status = 'confirmed' AND p.paid_at = ?) AS collected_today_cents,
       (SELECT COALESCE(SUM(l.total_interest_cents), 0) FROM loans l
-        WHERE l.org_id = ? AND l.deleted_at IS NULL AND l.disbursement_date BETWEEN ? AND ?) AS interest_generated_cents,
+        WHERE l.org_id = ? AND l.currency = ? AND l.deleted_at IS NULL
+          AND l.disbursement_date BETWEEN ? AND ?) AS interest_generated_cents,
       (SELECT COALESCE(SUM(a.interest_cents), 0) FROM payment_allocations a
          JOIN payments p ON p.id = a.payment_id
-        WHERE a.org_id = ? AND p.status = 'confirmed' AND p.paid_at BETWEEN ? AND ?) AS interest_collected_cents`,
+        WHERE a.org_id = ? AND p.currency = ? AND p.status = 'confirmed'
+          AND p.paid_at BETWEEN ? AND ?) AS interest_collected_cents`,
     [
-      orgId, from, to,
-      orgId,
-      orgId,
-      orgId, today,
-      orgId, today,
-      orgId,
-      orgId, Date.parse(`${from}T00:00:00Z`), Date.parse(`${to}T23:59:59Z`),
-      orgId,
-      orgId, today,
-      orgId, today,
-      orgId, from, to,
-      orgId, from, to,
+      orgId, currency, from, to,
+      orgId, currency, from, to,
+      orgId, currency,
+      orgId, currency, today,
+      orgId, currency, today,
+      orgId, currency,
+      orgId, currency, Date.parse(`${from}T00:00:00Z`), Date.parse(`${to}T23:59:59Z`),
+      orgId, currency,
+      orgId, currency, today,
+      orgId, currency, today,
+      orgId, currency, from, to,
+      orgId, currency, from, to,
     ],
   );
 
@@ -103,7 +111,13 @@ export interface UpcomingRow {
   currency: 'NIO' | 'USD';
 }
 
-export async function getUpcomingInstallments(db: Db, orgId: string, today: string, limit = 8): Promise<UpcomingRow[]> {
+export async function getUpcomingInstallments(
+  db: Db,
+  orgId: string,
+  today: string,
+  limit = 8,
+  currency: 'NIO' | 'USD' = 'NIO',
+): Promise<UpcomingRow[]> {
   return db.all<UpcomingRow>(
     `SELECT i.id AS installment_id, l.id AS loan_id, l.code AS loan_code, c.full_name AS client_name,
             i.due_date, i.total_cents, ${OUTSTANDING_SQL} AS outstanding_cents,
@@ -111,28 +125,33 @@ export async function getUpcomingInstallments(db: Db, orgId: string, today: stri
        FROM installments i
        JOIN loans l ON l.id = i.loan_id
        JOIN clients c ON c.id = l.client_id
-      WHERE i.org_id = ? AND i.version = l.schedule_version AND l.status = 'active'
+      WHERE i.org_id = ? AND l.currency = ? AND i.version = l.schedule_version AND l.status = 'active'
         AND l.deleted_at IS NULL AND i.status IN ${OPEN_INSTALLMENT_STATUSES}
       ORDER BY i.due_date ASC
       LIMIT ?`,
-    [today, orgId, limit],
+    [today, orgId, currency, limit],
   );
 }
 
-export async function getMonthlySeries(db: Db, orgId: string, months: number) {
+export async function getMonthlySeries(
+  db: Db,
+  orgId: string,
+  months: number,
+  currency: 'NIO' | 'USD' = 'NIO',
+) {
   const disbursed = await db.all<{ month: string; total: number }>(
     `SELECT substr(disbursement_date, 1, 7) AS month, COALESCE(SUM(principal_cents), 0) AS total
        FROM loans
-      WHERE org_id = ? AND deleted_at IS NULL AND status <> 'cancelled'
+      WHERE org_id = ? AND currency = ? AND deleted_at IS NULL AND status <> 'cancelled'
       GROUP BY substr(disbursement_date, 1, 7) ORDER BY substr(disbursement_date, 1, 7) DESC LIMIT ?`,
-    [orgId, months],
+    [orgId, currency, months],
   );
   const collected = await db.all<{ month: string; total: number }>(
     `SELECT substr(paid_at, 1, 7) AS month, COALESCE(SUM(amount_cents), 0) AS total
        FROM payments
-      WHERE org_id = ? AND status = 'confirmed'
+      WHERE org_id = ? AND currency = ? AND status = 'confirmed'
       GROUP BY substr(paid_at, 1, 7) ORDER BY substr(paid_at, 1, 7) DESC LIMIT ?`,
-    [orgId, months],
+    [orgId, currency, months],
   );
 
   const map = new Map<string, { month: string; disbursedCents: number; collectedCents: number }>();
@@ -148,7 +167,12 @@ export async function getMonthlySeries(db: Db, orgId: string, months: number) {
   return [...map.values()].sort((a, b) => (a.month < b.month ? -1 : 1));
 }
 
-export async function getRecentActivity(db: Db, orgId: string, limit = 10) {
+export async function getRecentActivity(
+  db: Db,
+  orgId: string,
+  limit = 10,
+  currency: 'NIO' | 'USD' = 'NIO',
+) {
   return db.all<{ id: string; type: string; title: string; amount_cents: number | null; created_at: number; actor_name: string | null }>(
     `SELECT * FROM (
        SELECT p.id AS id, 'payment' AS type, 'Pago recibido · ' || l.code AS title,
@@ -156,21 +180,23 @@ export async function getRecentActivity(db: Db, orgId: string, limit = 10) {
          FROM payments p
          JOIN loans l ON l.id = p.loan_id
          LEFT JOIN users u ON u.id = p.created_by
-        WHERE p.org_id = ? AND p.status = 'confirmed'
+        WHERE p.org_id = ? AND p.currency = ? AND p.status = 'confirmed'
        UNION ALL
        SELECT l.id, 'loan', 'Préstamo desembolsado · ' || l.code, l.principal_cents, l.created_at, u.full_name
          FROM loans l
          LEFT JOIN users u ON u.id = l.created_by
-        WHERE l.org_id = ? AND l.deleted_at IS NULL
+        WHERE l.org_id = ? AND l.currency = ? AND l.deleted_at IS NULL
        UNION ALL
        SELECT c.id, 'client', 'Cliente registrado · ' || c.full_name, NULL, c.created_at, u.full_name
          FROM clients c
          LEFT JOIN users u ON u.id = c.created_by
         WHERE c.org_id = ? AND c.deleted_at IS NULL
+          AND EXISTS (SELECT 1 FROM loans l2 WHERE l2.org_id = c.org_id AND l2.client_id = c.id
+            AND l2.currency = ? AND l2.deleted_at IS NULL)
      ) AS activity
      ORDER BY activity.created_at DESC
      LIMIT ?`,
-    [orgId, orgId, orgId, limit],
+    [orgId, currency, orgId, currency, orgId, currency, limit],
   );
 }
 
@@ -191,7 +217,12 @@ export interface PortfolioReport {
   currency: 'NIO' | 'USD';
 }
 
-export async function getPortfolioReport(db: Db, orgId: string, currency: 'NIO' | 'USD'): Promise<PortfolioReport> {
+export async function getPortfolioReport(
+  db: Db,
+  orgId: string,
+  currency: 'NIO' | 'USD',
+  today: string = new Date().toISOString().slice(0, 10),
+): Promise<PortfolioReport> {
   const row = await db.first<{
     totalPrincipalCents: number;
     totalRecoveredCents: number;
@@ -221,12 +252,12 @@ export async function getPortfolioReport(db: Db, orgId: string, currency: 'NIO' 
          JOIN loans l ON l.id = i.loan_id
         WHERE i.org_id = ? AND l.currency = ? AND i.version = l.schedule_version
           AND l.status = 'active' AND l.deleted_at IS NULL AND i.status IN ${OPEN_INSTALLMENT_STATUSES}
-          AND i.due_date < date('now')) AS overdueCents,
+          AND i.due_date < ?) AS overdueCents,
       (SELECT COUNT(*) FROM loans WHERE org_id = ? AND currency = ? AND status = 'active' AND deleted_at IS NULL) AS activeLoans,
       (SELECT COUNT(*) FROM loans WHERE org_id = ? AND currency = ? AND status = 'settled' AND deleted_at IS NULL) AS settledLoans,
       (SELECT COUNT(DISTINCT l.id) FROM loans l JOIN installments i ON i.loan_id = l.id
         WHERE l.org_id = ? AND l.currency = ? AND l.status = 'active' AND l.deleted_at IS NULL
-          AND i.version = l.schedule_version AND i.due_date < date('now')
+          AND i.version = l.schedule_version AND i.due_date < ?
           AND i.status IN ${OPEN_INSTALLMENT_STATUSES}) AS overdueLoans`,
     [
       orgId, currency,
@@ -234,10 +265,10 @@ export async function getPortfolioReport(db: Db, orgId: string, currency: 'NIO' 
       orgId, currency,
       orgId, currency,
       orgId, currency,
+      orgId, currency, today,
       orgId, currency,
       orgId, currency,
-      orgId, currency,
-      orgId, currency,
+      orgId, currency, today,
     ],
   );
 
@@ -265,13 +296,18 @@ export interface AgingBucket {
   amountCents: number;
 }
 
-export async function getAgingReport(db: Db, orgId: string, currency: 'NIO' | 'USD'): Promise<AgingBucket[]> {
+export async function getAgingReport(
+  db: Db,
+  orgId: string,
+  currency: 'NIO' | 'USD',
+  today: string = new Date().toISOString().slice(0, 10),
+): Promise<AgingBucket[]> {
   const rows = await db.all<{ bucket: string; count: number; amountCents: number }>(
     `SELECT
        CASE
-         WHEN julianday(date('now')) - julianday(i.due_date) BETWEEN 0 AND 30 THEN '1-30'
-         WHEN julianday(date('now')) - julianday(i.due_date) BETWEEN 31 AND 60 THEN '31-60'
-         WHEN julianday(date('now')) - julianday(i.due_date) BETWEEN 61 AND 90 THEN '61-90'
+         WHEN julianday(?) - julianday(i.due_date) BETWEEN 0 AND 30 THEN '1-30'
+         WHEN julianday(?) - julianday(i.due_date) BETWEEN 31 AND 60 THEN '31-60'
+         WHEN julianday(?) - julianday(i.due_date) BETWEEN 61 AND 90 THEN '61-90'
          ELSE '90+'
        END AS bucket,
        COUNT(*) AS count,
@@ -280,9 +316,9 @@ export async function getAgingReport(db: Db, orgId: string, currency: 'NIO' | 'U
      JOIN loans l ON l.id = i.loan_id
     WHERE i.org_id = ? AND l.currency = ? AND i.version = l.schedule_version
       AND l.status = 'active' AND l.deleted_at IS NULL
-      AND i.status IN ${OPEN_INSTALLMENT_STATUSES} AND i.due_date < date('now')
+      AND i.status IN ${OPEN_INSTALLMENT_STATUSES} AND i.due_date < ?
     GROUP BY bucket`,
-    [orgId, currency],
+    [today, today, today, orgId, currency, today],
   );
 
   const order = ['1-30', '31-60', '61-90', '90+'];
@@ -292,25 +328,37 @@ export async function getAgingReport(db: Db, orgId: string, currency: 'NIO' | 'U
   });
 }
 
-export async function getPaymentsByPeriod(db: Db, orgId: string, from: string, to: string) {
+export async function getPaymentsByPeriod(
+  db: Db,
+  orgId: string,
+  from: string,
+  to: string,
+  currency: 'NIO' | 'USD' = 'NIO',
+) {
   return db.all<{ period: string; count: number; totalCents: number }>(
     `SELECT substr(paid_at, 1, 10) AS period, COUNT(*) AS count, COALESCE(SUM(amount_cents), 0) AS totalCents
        FROM payments
-      WHERE org_id = ? AND status = 'confirmed' AND paid_at BETWEEN ? AND ?
+      WHERE org_id = ? AND currency = ? AND status = 'confirmed' AND paid_at BETWEEN ? AND ?
       GROUP BY substr(paid_at, 1, 10) ORDER BY substr(paid_at, 1, 10) ASC`,
-    [orgId, from, to],
+    [orgId, currency, from, to],
   );
 }
 
-export async function getCashflowReport(db: Db, orgId: string, from: string, to: string) {
+export async function getCashflowReport(
+  db: Db,
+  orgId: string,
+  from: string,
+  to: string,
+  currency: 'NIO' | 'USD' = 'NIO',
+) {
   return db.all<{ period: string; incomeCents: number; expenseCents: number }>(
     `SELECT substr(date(created_at / 1000, 'unixepoch'), 1, 10) AS period,
             COALESCE(SUM(CASE WHEN direction = 'in' THEN amount_cents ELSE 0 END), 0) AS incomeCents,
             COALESCE(SUM(CASE WHEN direction = 'out' THEN amount_cents ELSE 0 END), 0) AS expenseCents
        FROM cash_movements
-      WHERE org_id = ? AND date(created_at / 1000, 'unixepoch') BETWEEN ? AND ?
+      WHERE org_id = ? AND currency = ? AND date(created_at / 1000, 'unixepoch') BETWEEN ? AND ?
       GROUP BY substr(date(created_at / 1000, 'unixepoch'), 1, 10)
       ORDER BY substr(date(created_at / 1000, 'unixepoch'), 1, 10) ASC`,
-    [orgId, from, to],
+    [orgId, currency, from, to],
   );
 }

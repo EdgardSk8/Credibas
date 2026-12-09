@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Banknote, Info } from 'lucide-react';
 import { Modal } from '../../components/ui/Modal';
 import { Button } from '../../components/ui/Button';
-import { Input, Select } from '../../components/ui/Field';
+import { Input, Select, FieldHint } from '../../components/ui/Field';
 import { api, buildQuery, errorMessage } from '../../lib/api';
 import { money, todayDateOnly } from '../../lib/format';
 import { useAuth } from '../../hooks/useAuth';
@@ -33,10 +33,12 @@ export function PaymentModal({ open, onClose, onSaved, loanId, loanLabel, sugges
   const [reference, setReference] = useState('');
   const [notes, setNotes] = useState('');
   const [mode, setMode] = useState<'regular' | 'capital'>('regular');
+  const [idempotencyKey, setIdempotencyKey] = useState('');
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!open) return;
+    setIdempotencyKey(crypto.randomUUID());
     setSelectedLoanId(loanId ?? '');
     setAmount(suggestedAmountCents && suggestedAmountCents > 0 ? (suggestedAmountCents / 100).toFixed(2) : '');
     setMethod('cash');
@@ -78,6 +80,7 @@ export function PaymentModal({ open, onClose, onSaved, loanId, loanLabel, sugges
         reference: reference.trim() || null,
         notes: notes.trim() || null,
         mode,
+        idempotencyKey,
       });
       toast.success(mode === 'capital' ? 'Abono a capital registrado.' : 'Pago registrado y aplicado.');
       await queryClient.invalidateQueries();
@@ -151,44 +154,37 @@ export function PaymentModal({ open, onClose, onSaved, loanId, loanLabel, sugges
               { value: 'other', label: 'Otro' },
             ]}
           />
-          <Input
-            label="Tipo de pago"
-            value={mode === 'regular' ? 'Pago de cuota' : 'Abono a capital'}
-            readOnly
-            onChange={() => undefined}
-            hint={mode === 'regular' ? 'Se aplica mora → interés → capital → comisión' : 'Reduce capital y reamortiza el saldo'}
-          />
-        </div>
-
-        <div className="row" style={{ gap: '0.4rem' }}>
-          <button
-            type="button"
-            className="tab"
-            aria-selected={mode === 'regular'}
-            style={{
-              height: 32,
-              border: '1px solid var(--border)',
-              borderRadius: 'var(--radius-sm)',
-              background: mode === 'regular' ? 'var(--surface-3)' : 'transparent',
-            }}
-            onClick={() => setMode('regular')}
-          >
-            Pago de cuota
-          </button>
-          <button
-            type="button"
-            className="tab"
-            aria-selected={mode === 'capital'}
-            style={{
-              height: 32,
-              border: '1px solid var(--border)',
-              borderRadius: 'var(--radius-sm)',
-              background: mode === 'capital' ? 'var(--surface-3)' : 'transparent',
-            }}
-            onClick={() => setMode('capital')}
-          >
-            Abono a capital
-          </button>
+          <div className="field">
+            <span className="field-label-row">
+              <span className="field-label">Tipo de pago</span>
+              <FieldHint
+                text={
+                  mode === 'regular'
+                    ? 'Mora → interés → capital → comisión'
+                    : 'Reduce capital y reamortiza el saldo'
+                }
+                label="Tipo de pago"
+              />
+            </span>
+            <div className="segmented" role="group" aria-label="Tipo de pago">
+              <button
+                type="button"
+                className="tab"
+                aria-pressed={mode === 'regular'}
+                onClick={() => setMode('regular')}
+              >
+                Pago de cuota
+              </button>
+              <button
+                type="button"
+                className="tab"
+                aria-pressed={mode === 'capital'}
+                onClick={() => setMode('capital')}
+              >
+                Abono a capital
+              </button>
+            </div>
+          </div>
         </div>
 
         <Input

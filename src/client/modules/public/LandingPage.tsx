@@ -128,7 +128,7 @@ export function LandingPage() {
             </div>
             <div className="hero-trust">
               <span>
-                <Check size={14} /> 15 días de prueba
+                <Check size={14} /> 14 días de prueba
               </span>
               <span>
                 <Check size={14} /> Sin tarjeta obligatoria
@@ -193,6 +193,7 @@ export function LandingPage() {
       </section>
 
       <section className="container" style={{ paddingBlock: 'clamp(2.5rem, 5vw, 4rem)' }}>
+        <h2 className="visually-hidden">Por qué elegir Credibas</h2>
         <div className="bento" id="beneficios">
           <article className="bento-item bento-span-7 bento-feature">
             <div className="bento-icon">
@@ -426,7 +427,7 @@ export function LandingPage() {
                 </div>
                 <div>
                   <div className="stat-label">Total a pagar</div>
-                  <div className="numeric" style={{ fontWeight: 600, color: 'var(--accent)' }}>C$ 67,920</div>
+                  <div className="numeric" style={{ fontWeight: 600, color: 'var(--accent-ink)' }}>C$ 67,920</div>
                 </div>
                 <div>
                   <div className="stat-label">Saldo final</div>

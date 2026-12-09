@@ -9,6 +9,8 @@ import { paginationSchema } from '../../shared/validation';
 import { getPayment, listPaymentAllocations, listPayments } from '../repositories/payments';
 import { getInstallment } from '../repositories/loans';
 import { registerPayment, reversePaymentService } from '../services/payment-service';
+import { consumeExportQuota } from '../services/limits';
+import { writeAudit } from '../repositories/audit';
 import { mapPayment, toCsv } from './mappers';
 import { buildLoanContext } from './helpers';
 import { formatMoney } from '../../shared/finance/money';
@@ -44,14 +46,22 @@ paymentRoutes.post('/', requirePermission(PERMISSIONS.paymentsWrite), async (c) 
   const context = await buildLoanContext(c);
   const input = await parseBody(c, paymentInputSchema);
 
+  if (input.paidAt > todayInTimezone(c.get('orgTimezone'))) {
+    throw AppError.badRequest('La fecha del pago no puede ser futura');
+  }
+
   const result = await registerPayment(c.env, db, context, input, Date.now());
   return c.json({ ok: true, ...result }, 201);
 });
 
 paymentRoutes.get('/export.csv', requirePermission(PERMISSIONS.reportsExport), async (c) => {
   const db = dbFrom(c.env.DB);
+  const orgId = c.get('orgId') as string;
   const today = todayInTimezone(c.get('orgTimezone'));
-  const { items } = await listPayments(db, c.get('orgId') as string, { page: 1, pageSize: 10_000 });
+
+  await consumeExportQuota(db, orgId, c.get('orgTimezone'));
+
+  const { items } = await listPayments(db, orgId, { page: 1, pageSize: 5_000 });
 
   const rows = items.map((item) => [
     item.paid_at,
@@ -65,6 +75,12 @@ paymentRoutes.get('/export.csv', requirePermission(PERMISSIONS.reportsExport), a
   ]);
 
   const csv = toCsv(['Fecha', 'Préstamo', 'Cliente', 'Monto', 'Método', 'Referencia', 'Estado', 'Registrado por'], rows);
+
+  await writeAudit(
+    db,
+    { orgId, actorUserId: c.get('userId'), action: 'payment.exported', entityType: 'payment', entityId: null, ip: c.get('clientIp') },
+    Date.now(),
+  );
 
   return new Response(csv, {
     headers: {

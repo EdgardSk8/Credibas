@@ -42,7 +42,7 @@ INSERT INTO plans (
 ) VALUES
   (
     'plan_trial', 'trial', 'Prueba',
-    'Evaluacion completa por 15 dias con limites reducidos.',
+    'Evaluacion completa por 14 dias con limites reducidos.',
     0, 0, 'USD', 14, 7, 1, 0, 0,
     '["Acceso a modulos principales","1 usuario","Hasta 25 prestamos activos","Soporte por correo"]',
     CAST(strftime('%s', 'now') AS INTEGER) * 1000,
@@ -60,7 +60,7 @@ INSERT INTO plans (
     'plan_professional', 'professional', 'Professional',
     'Para negocios con cobradores y varias rutas de cobro.',
     2490, 24900, 'USD', 14, 7, 1, 1, 20,
-    '["Todo lo de Starter","Hasta 5 usuarios","Gestion de cobradores","Caja y arqueos","Reportes avanzados","Exportaciones"]',
+    '["Todo lo de Starter","Hasta 5 usuarios","Gestion de cobradores","Caja y arqueos","Reportes de cartera","Exportaciones"]',
     CAST(strftime('%s', 'now') AS INTEGER) * 1000,
     CAST(strftime('%s', 'now') as INTEGER) * 1000
   ),
@@ -68,7 +68,7 @@ INSERT INTO plans (
     'plan_business', 'business', 'Business',
     'Para financieras con cartera alta y equipos completos.',
     4990, 49900, 'USD', 14, 7, 1, 1, 30,
-    '["Todo lo de Professional","Hasta 15 usuarios","Roles personalizados","Sucursales","Mayor almacenamiento","Soporte prioritario"]',
+    '["Todo lo de Professional","Hasta 15 usuarios","Hasta 25 cobradores","Mayor almacenamiento","Soporte prioritario"]',
     CAST(strftime('%s', 'now') AS INTEGER) * 1000,
     CAST(strftime('%s', 'now') AS INTEGER) * 1000
   );

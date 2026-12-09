@@ -96,7 +96,10 @@ export function DashboardPage() {
           <span className="kpi-value">{money(totals.portfolioOutstandingCents, currency)}</span>
           <span className="kpi-meta">
             <Wallet size={13} />
-            {totals.activeLoans} préstamo(s) activo(s)
+            <span>
+              {totals.activeLoans} {totals.activeLoans === 1 ? 'préstamo' : 'préstamos'}{' '}
+              <span className="kpi-meta-success">{totals.activeLoans === 1 ? 'activo' : 'activos'}</span>
+            </span>
           </span>
         </div>
         <div className="kpi">
@@ -184,7 +187,7 @@ export function DashboardPage() {
             )}
           </section>
 
-          <section className="card">
+          <section className="card card-upcoming">
             <div className="card-header">
               <div>
                 <div className="card-title">

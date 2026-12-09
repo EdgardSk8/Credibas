@@ -1,5 +1,8 @@
 import { createMiddleware } from 'hono/factory';
 import { AppError } from '../lib/errors';
+import { dbFrom } from '../db';
+import { getActiveModuleKeys, assertSubscriptionWritable } from '../services/limits';
+import { getSubscription } from '../repositories/subscriptions';
 import type { Permission } from '../../shared/rbac';
 import type { AppEnv } from '../types';
 
@@ -23,6 +26,21 @@ export const requireOrg = createMiddleware<AppEnv>(async (c, next) => {
   await next();
 });
 
+export function requireModule(moduleKey: string) {
+  return createMiddleware<AppEnv>(async (c, next) => {
+    if (!c.get('orgId')) throw new AppError('organization_required', 409, 'Crea o selecciona un negocio para continuar');
+    const modules = await getActiveModuleKeys(dbFrom(c.env.DB), c.get('orgId') as string);
+    if (!modules.has(moduleKey)) {
+      throw new AppError(
+        'module_not_in_plan',
+        403,
+        'Tu plan no incluye este módulo. Actualiza tu plan para usarlo.',
+      );
+    }
+    await next();
+  });
+}
+
 export function requirePermission(permission: Permission) {
   return createMiddleware<AppEnv>(async (c, next) => {
     if (!c.get('userId')) throw AppError.unauthorized();
@@ -39,6 +57,39 @@ export const requirePlatformAdmin = createMiddleware<AppEnv>(async (c, next) => 
   // La demo pública nunca entra al panel de plataforma.
   if (c.get('isDemo')) throw AppError.notFound('No encontramos esta página');
   if (!c.get('isPlatformAdmin')) throw AppError.notFound('No encontramos esta página');
+  await next();
+});
+
+/**
+ * Una suscripción expirada o cancelada deja la cuenta en solo lectura. Se
+ * aplica a toda escritura autenticada; quedan fuera únicamente las rutas que
+ * permiten pagar, reactivar o crear un negocio nuevo.
+ */
+const WRITE_EXEMPT_PREFIXES = ['/api/auth/', '/api/public/', '/api/webhooks/', '/api/admin/', '/api/subscriptions/'];
+
+export const requireWritableSubscription = createMiddleware<AppEnv>(async (c, next) => {
+  if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(c.req.method.toUpperCase())) {
+    await next();
+    return;
+  }
+  if (!c.get('userId') || !c.get('orgId')) {
+    await next();
+    return;
+  }
+
+  const path = new URL(c.req.url).pathname;
+  if (path === '/api/organizations') {
+    await next();
+    return;
+  }
+  if (WRITE_EXEMPT_PREFIXES.some((prefix) => path.startsWith(prefix))) {
+    await next();
+    return;
+  }
+
+  const db = dbFrom(c.env.DB);
+  const subscription = await getSubscription(db, c.get('orgId') as string);
+  assertSubscriptionWritable(subscription?.status ?? 'expired');
   await next();
 });
 

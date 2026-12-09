@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import type { Context } from 'hono';
 import { dbFrom } from '../db';
-import { requireAuth, requireOrg, requirePermission } from '../middleware/guards';
+import { requireAuth, requireModule, requireOrg, requirePermission } from '../middleware/guards';
 import { PERMISSIONS } from '../../shared/rbac';
 import { todayInTimezone } from '../../shared/finance/dates';
 import {
@@ -15,11 +15,19 @@ import {
   getUpcomingInstallments,
 } from '../repositories/reports';
 import { buildXlsx, safeFileName, type XlsxCell } from '../lib/xlsx';
+import { consumeExportQuota, getHistoryDays } from '../services/limits';
+import { writeAudit } from '../repositories/audit';
+import { addDays } from '../../shared/finance/dates';
 import type { AppEnv } from '../types';
 
 export const reportRoutes = new Hono<AppEnv>();
 
 reportRoutes.use('*', requireAuth, requireOrg);
+reportRoutes.use('/portfolio', requireModule('reports'));
+reportRoutes.use('/aging', requireModule('reports'));
+reportRoutes.use('/payments', requireModule('reports'));
+reportRoutes.use('/cashflow', requireModule('reports'));
+reportRoutes.use('/export/*', requireModule('reports'));
 
 function resolveRange(c: Context<AppEnv>, defaultDays = 30) {
   const url = new URL(c.req.url);
@@ -30,16 +38,39 @@ function resolveRange(c: Context<AppEnv>, defaultDays = 30) {
   return { from, to, today };
 }
 
+/**
+ * Recorta el rango consultado al historial incluido en el plan. El plan define
+ * cuántos días hacia atrás puede mirar el negocio; el resto sigue guardado.
+ */
+async function resolveHistoryRange(c: Context<AppEnv>, defaultDays = 30) {
+  const range = resolveRange(c, defaultDays);
+  const historyDays = await getHistoryDays(dbFrom(c.env.DB), c.get('orgId') as string);
+  if (historyDays === null) return range;
+  const earliest = addDays(range.today, -historyDays);
+  return { ...range, from: range.from < earliest ? earliest : range.from };
+}
+
+function monthsWithinHistory(historyDays: number | null, fallback = 6): number {
+  if (historyDays === null) return fallback;
+  return Math.max(1, Math.min(fallback, Math.ceil(historyDays / 30)));
+}
+
+function resolveCurrency(c: Context<AppEnv>): 'NIO' | 'USD' {
+  const requested = (new URL(c.req.url).searchParams.get('currency') ?? c.get('orgCurrency') ?? 'NIO').toUpperCase();
+  return requested === 'USD' ? 'USD' : 'NIO';
+}
+
 reportRoutes.get('/dashboard', requirePermission(PERMISSIONS.reportsRead), async (c) => {
   const db = dbFrom(c.env.DB);
   const orgId = c.get('orgId') as string;
-  const currency = c.get('orgCurrency') ?? 'NIO';
-  const { from, to, today } = resolveRange(c, 30);
+  const currency = resolveCurrency(c);
+  const { from, to, today } = await resolveHistoryRange(c, 30);
+  const historyDays = await getHistoryDays(db, orgId);
 
-  const totals = await getDashboardTotals(db, orgId, from, to, today);
-  const upcoming = await getUpcomingInstallments(db, orgId, today, 8);
-  const monthly = await getMonthlySeries(db, orgId, 6);
-  const activity = await getRecentActivity(db, orgId, 10);
+  const totals = await getDashboardTotals(db, orgId, from, to, today, currency);
+  const upcoming = await getUpcomingInstallments(db, orgId, today, 8, currency);
+  const monthly = await getMonthlySeries(db, orgId, monthsWithinHistory(historyDays), currency);
+  const activity = await getRecentActivity(db, orgId, 10, currency);
 
   return c.json({
     period: { from, to },
@@ -79,30 +110,34 @@ reportRoutes.get('/dashboard', requirePermission(PERMISSIONS.reportsRead), async
 
 reportRoutes.get('/portfolio', requirePermission(PERMISSIONS.reportsRead), async (c) => {
   const db = dbFrom(c.env.DB);
-  const currency = (new URL(c.req.url).searchParams.get('currency') ?? c.get('orgCurrency') ?? 'NIO') as 'NIO' | 'USD';
-  const report = await getPortfolioReport(db, c.get('orgId') as string, currency);
+  const currency = resolveCurrency(c);
+  const { today } = resolveRange(c);
+  const report = await getPortfolioReport(db, c.get('orgId') as string, currency, today);
   return c.json(report);
 });
 
 reportRoutes.get('/aging', requirePermission(PERMISSIONS.reportsRead), async (c) => {
   const db = dbFrom(c.env.DB);
-  const currency = (new URL(c.req.url).searchParams.get('currency') ?? c.get('orgCurrency') ?? 'NIO') as 'NIO' | 'USD';
-  const buckets = await getAgingReport(db, c.get('orgId') as string, currency);
+  const currency = resolveCurrency(c);
+  const { today } = resolveRange(c);
+  const buckets = await getAgingReport(db, c.get('orgId') as string, currency, today);
   return c.json({ currency, buckets });
 });
 
 reportRoutes.get('/payments', requirePermission(PERMISSIONS.reportsRead), async (c) => {
   const db = dbFrom(c.env.DB);
-  const { from, to } = resolveRange(c, 30);
-  const series = await getPaymentsByPeriod(db, c.get('orgId') as string, from, to);
-  return c.json({ from, to, series });
+  const { from, to } = await resolveHistoryRange(c, 30);
+  const currency = resolveCurrency(c);
+  const series = await getPaymentsByPeriod(db, c.get('orgId') as string, from, to, currency);
+  return c.json({ from, to, currency, series });
 });
 
 reportRoutes.get('/cashflow', requirePermission(PERMISSIONS.reportsRead), async (c) => {
   const db = dbFrom(c.env.DB);
-  const { from, to } = resolveRange(c, 30);
-  const series = await getCashflowReport(db, c.get('orgId') as string, from, to);
-  return c.json({ from, to, series });
+  const { from, to } = await resolveHistoryRange(c, 30);
+  const currency = resolveCurrency(c);
+  const series = await getCashflowReport(db, c.get('orgId') as string, from, to, currency);
+  return c.json({ from, to, currency, series });
 });
 
 reportRoutes.get('/export/portfolio.xlsx', requirePermission(PERMISSIONS.reportsExport), async (c) => {
@@ -113,8 +148,10 @@ reportRoutes.get('/export/portfolio.xlsx', requirePermission(PERMISSIONS.reports
   const currency: 'NIO' | 'USD' = requested === 'USD' ? 'USD' : 'NIO';
   const { today } = resolveRange(c);
 
-  const report = await getPortfolioReport(db, orgId, currency);
-  const aging = await getAgingReport(db, orgId, currency);
+  await consumeExportQuota(db, orgId, c.get('orgTimezone'));
+
+  const report = await getPortfolioReport(db, orgId, currency, today);
+  const aging = await getAgingReport(db, orgId, currency, today);
 
   const money = (cents: number) => cents / 100;
   const moneyCell = (cents: number) => ({ value: money(cents), format: 'money' as const, align: 'right' as const, border: true });
@@ -187,6 +224,13 @@ reportRoutes.get('/export/portfolio.xlsx', requirePermission(PERMISSIONS.reports
   );
 
   const fileName = `Cartera - ${safeFileName(orgName)} - ${today}.xlsx`;
+
+  await writeAudit(
+    db,
+    { orgId, actorUserId: c.get('userId'), action: 'report.exported', entityType: 'report', entityId: null, after: { report: 'portfolio', currency }, ip: c.get('clientIp') },
+    Date.now(),
+  );
+
   return new Response(workbook as unknown as BodyInit, {
     headers: {
       'content-type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

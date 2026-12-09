@@ -15,6 +15,7 @@ import {
   setSessionOrg,
 } from '../repositories/sessions';
 import { getMembershipContext, listMembershipsForUser } from '../repositories/organizations';
+import { getActiveModuleKeys } from '../services/limits';
 import { findUserById } from '../repositories/users';
 import { acceptInvitation, findInvitationByTokenHash } from '../repositories/members';
 import { writeAudit } from '../repositories/audit';
@@ -35,6 +36,8 @@ import {
   resendVerificationSchema,
   resetPasswordSchema,
   verifyEmailCodeSchema,
+  switchOrgSchema,
+  acceptInvitationSchema,
 } from '../../shared/validation';
 import type { MeResponse, MembershipSummary } from '../../shared/types';
 import type { AppEnv } from '../types';
@@ -59,6 +62,7 @@ export async function buildMeResponse(c: Context<AppEnv>): Promise<MeResponse | 
 
   const memberships = await listMembershipsForUser(db, userId);
   const activeOrgId = c.get('orgId');
+  const activeModules = activeOrgId ? [...(await getActiveModuleKeys(db, activeOrgId))] : [];
 
   const mapped: MembershipSummary[] = memberships.map((item) => ({
     orgId: item.orgId,
@@ -70,6 +74,7 @@ export async function buildMeResponse(c: Context<AppEnv>): Promise<MeResponse | 
     role: item.roleKey as MembershipSummary['role'],
     roleName: item.roleName,
     permissions: item.orgId === activeOrgId ? ((c.get('permissions') ?? []) as MembershipSummary['permissions']) : [],
+    modules: item.orgId === activeOrgId ? activeModules : [],
     subscriptionStatus: item.subscriptionStatus,
   }));
 
@@ -130,7 +135,9 @@ authRoutes.post('/logout', async (c) => {
 
 authRoutes.get('/me', async (c) => {
   const me = await buildMeResponse(c);
-  if (!me) throw AppError.unauthorized();
+  // "¿Quién soy?" sin sesión es una respuesta válida, no un error: así el sitio
+  // público no registra 401 en la consola del navegador.
+  if (!me) return c.json({ user: null });
   return c.json(me);
 });
 
@@ -211,8 +218,7 @@ authRoutes.post('/sessions/revoke-others', requireAuth, async (c) => {
 
 authRoutes.post('/switch-org', requireAuth, requireVerifiedEmail, async (c) => {
   const db = dbFrom(c.env.DB);
-  const body = await c.req.json<{ orgId?: string }>();
-  if (!body.orgId) throw AppError.badRequest('Falta la organización');
+  const body = await parseBody(c, switchOrgSchema);
 
   const context = await getMembershipContext(db, c.get('userId') as string, body.orgId);
   if (!context) throw AppError.notFound('No perteneces a esa organización');
@@ -233,8 +239,7 @@ authRoutes.get('/invitations/:token', async (c) => {
 
 authRoutes.post('/accept-invitation', requireAuth, requireVerifiedEmail, async (c) => {
   const db = dbFrom(c.env.DB);
-  const body = await c.req.json<{ token?: string }>();
-  if (!body.token) throw AppError.badRequest('Falta el token de la invitación');
+  const body = await parseBody(c, acceptInvitationSchema);
 
   const invitation = await findInvitationByTokenHash(db, await hashToken(body.token));
   if (!invitation || invitation.accepted_at || invitation.expires_at < Date.now()) {

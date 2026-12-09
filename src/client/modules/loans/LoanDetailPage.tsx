@@ -189,7 +189,7 @@ export function LoanDetailPage() {
         </div>
         <div className="stat">
           <span className="stat-label">Pendiente</span>
-          <span className="stat-value" style={{ fontSize: '1.2rem', color: 'var(--accent)' }}>
+          <span className="stat-value" style={{ fontSize: '1.2rem', color: 'var(--accent-ink)' }}>
             {money(loan.metrics.outstandingCents, loan.currency)}
           </span>
         </div>

@@ -9,6 +9,8 @@
 }
 
 html {
+  /* Escala general mínima: 15px sobre una base de 16px. */
+  font-size: 93.75%;
   -webkit-text-size-adjust: 100%;
   scroll-behavior: smooth;
 }
@@ -300,8 +302,8 @@ html[data-theme='gold'] {
   --surface-invert: #17211f;
 
   --text: #17211f;
-  --text-muted: rgba(23, 33, 31, 0.72);
-  --text-faint: rgba(23, 33, 31, 0.48);
+  --text-muted: rgba(23, 33, 31, 0.74);
+  --text-faint: rgba(23, 33, 31, 0.66);
   --text-invert: #f7faf4;
 
   --border: rgba(23, 33, 31, 0.1);

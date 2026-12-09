@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, ApiClientError } from '../lib/api';
+import { api } from '../lib/api';
 import type { MeResponse, MembershipSummary } from '@shared/types';
 
 interface AuthContextValue {
@@ -16,12 +16,8 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 async function fetchMe(): Promise<MeResponse | null> {
-  try {
-    return await api.get<MeResponse>('/api/auth/me');
-  } catch (error) {
-    if (error instanceof ApiClientError && error.status === 401) return null;
-    throw error;
-  }
+  const result = await api.get<MeResponse | { user: null }>('/api/auth/me');
+  return result && result.user ? (result as MeResponse) : null;
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {

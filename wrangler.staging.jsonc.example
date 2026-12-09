@@ -1,0 +1,57 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "credibas-staging",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1
+  },
+  "vars": {
+    "APP_ENV": "staging",
+    "APP_NAME": "Credibas Staging",
+    "APP_URL": "https://staging.credibas.pages.dev",
+    "EMAIL_PROVIDER": "console",
+    "EMAIL_FROM_NAME": "Credibas Staging",
+    "TURNSTILE_SITE_KEY": "",
+    "PAYMENTS_PROVIDER": "manual"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "credibas-staging",
+      "database_id": "REPLACE_WITH_STAGING_D1_ID",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "FILES",
+      "bucket_name": "credibas-files-staging"
+    }
+  ],
+  "queues": {
+    "producers": [
+      {
+        "binding": "JOBS",
+        "queue": "credibas-jobs-staging"
+      }
+    ],
+    "consumers": [
+      {
+        "queue": "credibas-jobs-staging",
+        "max_batch_size": 10,
+        "max_batch_timeout": 10,
+        "max_retries": 5,
+        "dead_letter_queue": "credibas-jobs-staging-dlq"
+      }
+    ]
+  },
+  "triggers": {
+    "crons": ["*/15 * * * *", "0 13 * * *"]
+  }
+}

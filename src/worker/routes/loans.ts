@@ -5,12 +5,14 @@ import { AppError } from '../lib/errors';
 import { paginated, parseBody, parseQuery } from '../middleware/core';
 import { requireAuth, requireOrg, requirePermission } from '../middleware/guards';
 import { PERMISSIONS } from '../../shared/rbac';
-import { loanAdjustmentSchema, loanInputSchema, paginationSchema } from '../../shared/validation';
+import { loanAdjustmentSchema, loanCancelSchema, loanInputSchema, paginationSchema } from '../../shared/validation';
 import { generateSchedule } from '../../shared/finance/schedule';
 import { todayInTimezone } from '../../shared/finance/dates';
 import { getLoan, listInstallments, listLoans } from '../repositories/loans';
 import { listPayments } from '../repositories/payments';
 import { adjustLoan, cancelLoan, createLoanForOrganization } from '../services/loan-service';
+import { consumeExportQuota } from '../services/limits';
+import { writeAudit } from '../repositories/audit';
 import { mapInstallment, mapLoan, mapPayment, toCsv } from './mappers';
 import { buildLoanContext } from './helpers';
 import { formatMoney, bpsToPercent } from '../../shared/finance/money';
@@ -87,6 +89,10 @@ loanRoutes.post('/', requirePermission(PERMISSIONS.loansWrite), async (c) => {
   const context = await buildLoanContext(c);
   const input = await parseBody(c, loanInputSchema);
 
+  if (input.disbursementDate > todayInTimezone(c.get('orgTimezone'))) {
+    throw AppError.badRequest('La fecha de desembolso no puede ser futura');
+  }
+
   const { loanId } = await createLoanForOrganization(c.env, db, context, input, Date.now());
   return c.json({ ok: true, loanId }, 201);
 });
@@ -96,7 +102,9 @@ loanRoutes.get('/export.csv', requirePermission(PERMISSIONS.reportsExport), asyn
   const orgId = c.get('orgId') as string;
   const today = todayInTimezone(c.get('orgTimezone'));
 
-  const { items } = await listLoans(db, orgId, today, { page: 1, pageSize: 10_000, direction: 'desc' });
+  await consumeExportQuota(db, orgId, c.get('orgTimezone'));
+
+  const { items } = await listLoans(db, orgId, today, { page: 1, pageSize: 5_000, direction: 'desc' });
   const rows = items.map((row) => [
     row.code,
     row.client_name,
@@ -115,6 +123,12 @@ loanRoutes.get('/export.csv', requirePermission(PERMISSIONS.reportsExport), asyn
   const csv = toCsv(
     ['Código', 'Cliente', 'Moneda', 'Capital', 'Tasa período', 'Cuotas', 'Frecuencia', 'Desembolso', 'Total a pagar', 'Saldo pendiente', 'Saldo vencido', 'Estado'],
     rows,
+  );
+
+  await writeAudit(
+    db,
+    { orgId, actorUserId: c.get('userId'), action: 'loan.exported', entityType: 'loan', entityId: null, ip: c.get('clientIp') },
+    Date.now(),
   );
 
   return new Response(csv, {
@@ -173,11 +187,8 @@ loanRoutes.post('/:id/adjust', requirePermission(PERMISSIONS.loansAdjust), async
 loanRoutes.post('/:id/cancel', requirePermission(PERMISSIONS.loansCancel), async (c) => {
   const db = dbFrom(c.env.DB);
   const context = await buildLoanContext(c);
-  const body = await c.req.json<{ reason?: string }>();
-  if (!body.reason || body.reason.trim().length < 5) {
-    throw AppError.badRequest('Indica el motivo de la cancelación');
-  }
+  const body = await parseBody(c, loanCancelSchema);
 
-  await cancelLoan(db, context, c.req.param('id'), body.reason.trim(), Date.now());
+  await cancelLoan(db, context, c.req.param('id'), body.reason, Date.now());
   return c.json({ ok: true });
 });
