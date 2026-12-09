@@ -628,3 +628,15 @@ Contraste calculado (AA) en ambos temas -> 0 fallos
 - Legal/DPA, restore de backups con RTO/RPO, 2FA, alertas/runbook, pentest y proveedor de pagos real.
 - CSP estricta de estilos (`style-src` sin `'unsafe-inline'`): requiere migrar los estilos en línea a clases, fuera del alcance de esta tanda.
 - Límite de intentos de pago (`rate limit`) por préstamo si el proveedor real lo exige.
+
+### Producción verificada (2026-12-09, tarde)
+
+- **Causa del 500 en login**: la D1 de producción solo tenía aplicadas las migraciones 0001–0003; el código desplegado insertaba `sessions.is_demo` (0008). Se capturó con `wrangler pages deployment tail`.
+- **Migraciones aplicadas** a `credibas-db` (remoto): 0004–0011. Antes se verificó que no hubiera cajas abiertas duplicadas ni facturas duplicadas por período. Bookmark de restauración previo: `00000048-00000002-0000513c-91e8a0f8e71753482ebd61446abcb82c`.
+- **Deploy del commit `61d0074`** en Pages (producción). Verificado en `credibas.pages.dev`:
+  - `/` y páginas públicas 200; copy de 14 días; sin 401 en consola (`/api/auth/me` → `200 {"user":null}`).
+  - `/app`, `/admin` y `/app/*` → `X-Robots-Tag: noindex, nofollow`.
+  - `/.well-known/security.txt` → `200 text/plain` con contacto y expiración.
+  - `/api/public/health` → `200`, `Permissions-Policy` con `payment=()`, `Cache-Control: no-store`.
+  - Registro, creación de negocio y recorrido de los módulos activos del plan de prueba sin errores de consola.
+- **Sigue pendiente**: el Worker `credibas.osais1000.workers.dev` (deploy.yml) continúa sin publicar y `APP_URL` sigue apuntando a esa URL; el sitio operativo es Pages.
