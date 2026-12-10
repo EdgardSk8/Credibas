@@ -45,6 +45,11 @@ export async function getLimitState(db: Db, orgId: string, timezone = 'America/M
     planLimits,
     addonRows.map((row) => ({ metric: row.metric, unitAmount: Number(row.unit_amount), quantity: Number(row.quantity) })),
   );
+
+  // Límites personalizados del plan armado por el cliente (objetivos exactos).
+  for (const [metric, value] of Object.entries(parseCustomLimits(subscription.custom_limits_json))) {
+    limits[metric] = value;
+  }
   const orgUsage = await getOrgUsage(db, orgId);
   const exportsUsed = await readUsageCounter(db, orgId, 'exports_per_month', currentPeriod(timezone));
 
@@ -65,6 +70,21 @@ export async function getLimitState(db: Db, orgId: string, timezone = 'America/M
 
 function currentPeriod(timezone: string): string {
   return todayInTimezone(timezone).slice(0, 7);
+}
+
+export function parseCustomLimits(value: string | null | undefined): Record<string, number> {
+  if (!value) return {};
+  try {
+    const parsed = JSON.parse(value) as Record<string, unknown>;
+    const limits: Record<string, number> = {};
+    for (const [metric, item] of Object.entries(parsed)) {
+      const numeric = Number(item);
+      if (Number.isFinite(numeric)) limits[metric] = Math.floor(numeric);
+    }
+    return limits;
+  } catch {
+    return {};
+  }
 }
 
 async function readUsageCounter(db: Db, orgId: string, metric: string, period: string): Promise<number> {

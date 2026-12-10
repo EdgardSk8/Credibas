@@ -17,10 +17,11 @@ notificationRoutes.get('/', async (c) => {
     title: string;
     body: string | null;
     status: string;
+    data_json: string;
     created_at: number;
     read_at: number | null;
   }>(
-    `SELECT id, type, title, body, status, created_at, read_at
+    `SELECT id, type, title, body, status, data_json, created_at, read_at
        FROM notifications
       WHERE user_id = ? OR (user_id IS NULL AND org_id = ?)
       ORDER BY created_at DESC
@@ -42,11 +43,21 @@ notificationRoutes.get('/', async (c) => {
       title: item.title,
       body: item.body,
       status: item.status,
+      data: parseNotificationData(item.data_json),
       createdAt: new Date(item.created_at).toISOString(),
       readAt: item.read_at ? new Date(item.read_at).toISOString() : null,
     })),
   });
 });
+
+function parseNotificationData(raw: string | null): unknown {
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
 
 notificationRoutes.post('/:id/read', async (c) => {
   const db = dbFrom(c.env.DB);

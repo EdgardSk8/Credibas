@@ -2,6 +2,8 @@ interface LogoProps {
   size?: number;
   showWordmark?: boolean;
   wordmarkSize?: number;
+  /** El punto de marca se omite en la barra lateral del panel. */
+  showDot?: boolean;
   className?: string;
 }
 
@@ -23,7 +25,7 @@ export function LogoMark({ size = 28, title = 'Credibas' }: { size?: number; tit
   );
 }
 
-export function Logo({ size = 26, showWordmark = true, wordmarkSize = 20, className = '' }: LogoProps) {
+export function Logo({ size = 26, showWordmark = true, wordmarkSize = 20, showDot = true, className = '' }: LogoProps) {
   return (
     <span className={className} style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
       <LogoMark size={size} />
@@ -38,7 +40,8 @@ export function Logo({ size = 26, showWordmark = true, wordmarkSize = 20, classN
             lineHeight: 1,
           }}
         >
-          credibas<span style={{ color: 'var(--accent-ink)' }}>.</span>
+          credibas
+          {showDot && <span style={{ color: 'var(--accent-ink)' }}>.</span>}
         </span>
       )}
     </span>

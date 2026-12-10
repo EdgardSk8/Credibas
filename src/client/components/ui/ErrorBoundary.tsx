@@ -43,7 +43,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
           style={{ maxWidth: '460px', width: '100%', padding: '32px', textAlign: 'center' }}
         >
           <p style={{ margin: '0 0 8px', fontSize: '1.5rem', fontWeight: 700, letterSpacing: '-0.02em' }}>
-            credibas<span style={{ color: 'var(--accent-ink)' }}>.</span>
+            credibas
           </p>
           <h1 style={{ margin: '0 0 12px', fontSize: '1.25rem' }}>Algo salió mal</h1>
           <p style={{ margin: '0 0 24px', color: 'var(--text-muted)', lineHeight: 1.6 }}>

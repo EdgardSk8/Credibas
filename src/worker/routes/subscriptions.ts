@@ -47,6 +47,32 @@ function parseFeatures(value: string): string[] {
   }
 }
 
+function parseJsonArray<T>(value: string | null | undefined): T[] {
+  if (!value) return [];
+  try {
+    const parsed = JSON.parse(value) as unknown;
+    return Array.isArray(parsed) ? (parsed as T[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function parseJsonObject(value: string | null | undefined): Record<string, number> {
+  if (!value) return {};
+  try {
+    const parsed = JSON.parse(value) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const limits: Record<string, number> = {};
+    for (const [key, item] of Object.entries(parsed)) {
+      const numeric = Number(item);
+      if (Number.isFinite(numeric)) limits[key] = Math.floor(numeric);
+    }
+    return limits;
+  } catch {
+    return {};
+  }
+}
+
 function mapSubscriptionRequest(row: SubscriptionRequestView) {
   return {
     id: row.id,
@@ -54,6 +80,11 @@ function mapSubscriptionRequest(row: SubscriptionRequestView) {
     planKey: row.plan_key,
     planName: row.plan_name,
     billingCycle: row.billing_cycle,
+    moduleKeys: parseJsonArray<string>(row.module_keys_json),
+    addons: parseJsonArray<{ key: string; quantity: number }>(row.addons_json),
+    limits: parseJsonObject(row.limits_json),
+    amountCents: Number(row.amount_cents ?? 0),
+    currency: row.currency,
     status: row.status,
     note: row.note,
     adminNote: row.admin_note,
@@ -286,7 +317,26 @@ subscriptionRoutes.post('/request', requirePermission(PERMISSIONS.billingManage)
 
   const plan = await getPlanByKey(db, input.planKey);
   if (!plan || plan.is_active !== 1) throw AppError.badRequest('Ese plan no está disponible');
-  if (plan.price_monthly_cents <= 0 && plan.price_yearly_cents <= 0) {
+
+  // El monto se recalcula siempre en el servidor a partir del catálogo.
+  let quote;
+  try {
+    quote = quoteSubscription(await loadPlanCatalog(db, input.planKey), {
+      planKey: input.planKey,
+      billingCycle: input.billingCycle,
+      moduleKeys: input.moduleKeys,
+      addons: input.addons,
+      limits: input.limits,
+    });
+  } catch (error) {
+    if (error instanceof PricingError) {
+      throw new AppError(error.code, 400, error.message, error.details);
+    }
+    throw error;
+  }
+
+  const hasCustomSelection = quote.lines.some((line) => line.kind !== 'plan');
+  if (quote.totalCents <= 0 && !hasCustomSelection) {
     throw AppError.badRequest('El plan gratuito se activa desde su propia tarjeta');
   }
 
@@ -298,7 +348,18 @@ subscriptionRoutes.post('/request', requirePermission(PERMISSIONS.billingManage)
 
   const requestId = await createSubscriptionRequest(
     db,
-    { orgId, requestedBy: c.get('userId') as string, planId: plan.id, billingCycle: input.billingCycle, note: input.note },
+    {
+      orgId,
+      requestedBy: c.get('userId') as string,
+      planId: plan.id,
+      billingCycle: input.billingCycle,
+      moduleKeys: input.moduleKeys,
+      addons: input.addons,
+      limits: input.limits,
+      amountCents: quote.totalCents,
+      currency: quote.currency,
+      note: input.note,
+    },
     now,
   );
 
@@ -308,7 +369,15 @@ subscriptionRoutes.post('/request', requirePermission(PERMISSIONS.billingManage)
       orgId,
       subscriptionId: subscription.id,
       type: 'plan_requested',
-      data: { planKey: plan.key, billingCycle: input.billingCycle, requestId },
+      data: {
+        planKey: plan.key,
+        billingCycle: input.billingCycle,
+        moduleKeys: input.moduleKeys,
+        addons: input.addons,
+        limits: input.limits,
+        amountCents: quote.totalCents,
+        requestId,
+      },
       actorUserId: c.get('userId'),
     },
     now,
@@ -322,13 +391,20 @@ subscriptionRoutes.post('/request', requirePermission(PERMISSIONS.billingManage)
       action: 'subscription.plan_requested',
       entityType: 'subscription_request',
       entityId: requestId,
-      after: { plan: plan.key, billingCycle: input.billingCycle },
+      after: {
+        plan: plan.key,
+        billingCycle: input.billingCycle,
+        moduleKeys: input.moduleKeys,
+        addons: input.addons,
+        limits: input.limits,
+        amountCents: quote.totalCents,
+      },
     },
     now,
   );
 
   return c.json(
-    { ok: true, id: requestId, message: 'Solicitud enviada. El administrador verificará tu pago antes de activar el plan.' },
+    { ok: true, id: requestId, amountCents: quote.totalCents, message: 'Solicitud enviada. El administrador verificará tu pago antes de activar el plan.' },
     201,
   );
 });

@@ -25,6 +25,17 @@ export interface ClientRow {
 export interface ClientListFilters {
   search?: string;
   status?: string;
+  /** Solo clientes con cuotas vencidas a la fecha de hoy. */
+  overdue?: boolean;
+  /** `true` = con préstamos activos, `false` = sin préstamos activos. */
+  activeLoans?: boolean;
+  minActiveLoans?: number;
+  maxActiveLoans?: number;
+  dueFrom?: string;
+  dueTo?: string;
+  minBalanceCents?: number;
+  maxBalanceCents?: number;
+  today: string;
   page: number;
   pageSize: number;
   sort?: string;
@@ -54,6 +65,70 @@ export async function listClients(
     where.push(`(c.full_name LIKE ? OR c.code LIKE ? OR c.identification LIKE ? OR c.phone LIKE ?)`);
     const term = `%${filters.search}%`;
     params.push(term, term, term, term);
+  }
+
+  if (filters.overdue) {
+    where.push(`EXISTS (
+      SELECT 1 FROM loans l
+        JOIN installments i ON i.loan_id = l.id AND i.version = l.schedule_version
+       WHERE l.org_id = c.org_id AND l.client_id = c.id AND l.deleted_at IS NULL AND l.status = 'active'
+         AND i.status IN ('pending', 'partial', 'overdue') AND i.due_date < ?)`);
+    params.push(filters.today);
+  }
+
+  if (filters.activeLoans !== undefined) {
+    const withActiveLoans = `EXISTS (
+      SELECT 1 FROM loans l
+       WHERE l.org_id = c.org_id AND l.client_id = c.id AND l.deleted_at IS NULL AND l.status = 'active')`;
+    where.push(filters.activeLoans ? withActiveLoans : `NOT ${withActiveLoans}`);
+  }
+
+  if (filters.minActiveLoans !== undefined || filters.maxActiveLoans !== undefined) {
+    const activeLoanCount = `(SELECT COUNT(*) FROM loans l
+       WHERE l.org_id = c.org_id AND l.client_id = c.id AND l.deleted_at IS NULL AND l.status = 'active')`;
+    if (filters.minActiveLoans !== undefined) {
+      where.push(`${activeLoanCount} >= ?`);
+      params.push(filters.minActiveLoans);
+    }
+    if (filters.maxActiveLoans !== undefined) {
+      where.push(`${activeLoanCount} <= ?`);
+      params.push(filters.maxActiveLoans);
+    }
+  }
+
+  if (filters.dueFrom || filters.dueTo) {
+    const conditions = [
+      `l.org_id = c.org_id AND l.client_id = c.id AND l.deleted_at IS NULL AND l.status = 'active'`,
+      `i.status IN ('pending', 'partial', 'overdue')`,
+    ];
+    if (filters.dueFrom) {
+      conditions.push('i.due_date >= ?');
+      params.push(filters.dueFrom);
+    }
+    if (filters.dueTo) {
+      conditions.push('i.due_date <= ?');
+      params.push(filters.dueTo);
+    }
+    where.push(`EXISTS (
+      SELECT 1 FROM loans l
+        JOIN installments i ON i.loan_id = l.id AND i.version = l.schedule_version
+       WHERE ${conditions.join(' AND ')})`);
+  }
+
+  if (filters.minBalanceCents !== undefined || filters.maxBalanceCents !== undefined) {
+    const balanceSql = `(SELECT COALESCE(SUM(i.principal_cents + i.interest_cents + i.fee_cents + i.late_fee_accrued_cents
+        - i.paid_principal_cents - i.paid_interest_cents - i.paid_fee_cents - i.paid_late_fee_cents), 0)
+       FROM loans l
+       JOIN installments i ON i.loan_id = l.id AND i.version = l.schedule_version
+      WHERE l.org_id = c.org_id AND l.client_id = c.id AND l.deleted_at IS NULL AND l.status = 'active')`;
+    if (filters.minBalanceCents !== undefined) {
+      where.push(`${balanceSql} >= ?`);
+      params.push(filters.minBalanceCents);
+    }
+    if (filters.maxBalanceCents !== undefined) {
+      where.push(`${balanceSql} <= ?`);
+      params.push(filters.maxBalanceCents);
+    }
   }
 
   const orderColumn = SORTABLE[filters.sort ?? ''] ?? 'c.created_at';
@@ -168,6 +243,7 @@ export interface ClientStatsRow {
   outstandingCents: number;
   overdueCents: number;
   totalPaidCents: number;
+  utilityCents: number;
   lastPaymentAt: string | null;
 }
 
@@ -177,7 +253,14 @@ export async function getClientStats(db: Db, orgId: string, clientId: string, to
 }
 
 function emptyClientStats(): ClientStatsRow {
-  return { activeLoans: 0, outstandingCents: 0, overdueCents: 0, totalPaidCents: 0, lastPaymentAt: null };
+  return {
+    activeLoans: 0,
+    outstandingCents: 0,
+    overdueCents: 0,
+    totalPaidCents: 0,
+    utilityCents: 0,
+    lastPaymentAt: null,
+  };
 }
 
 /**
@@ -203,6 +286,7 @@ export async function getClientStatsBulk(
       activeLoans: number;
       outstandingCents: number;
       overdueCents: number;
+      utilityCents: number;
     }>(
       `SELECT l.client_id,
          COALESCE(SUM(CASE WHEN l.status = 'active' THEN 1 ELSE 0 END), 0) AS activeLoans,
@@ -213,7 +297,8 @@ export async function getClientStatsBulk(
          COALESCE(SUM(CASE WHEN l.status = 'active' AND i.due_date < ? AND i.status IN ('pending', 'partial', 'overdue') THEN
            i.principal_cents + i.interest_cents + i.fee_cents + i.late_fee_accrued_cents
              - i.paid_principal_cents - i.paid_interest_cents - i.paid_fee_cents - i.paid_late_fee_cents
-         ELSE 0 END), 0) AS overdueCents
+         ELSE 0 END), 0) AS overdueCents,
+         COALESCE(SUM(i.paid_interest_cents + i.paid_late_fee_cents), 0) AS utilityCents
        FROM loans l
        LEFT JOIN installments i ON i.loan_id = l.id AND i.version = l.schedule_version
        WHERE l.org_id = ? AND l.client_id IN (${placeholders(chunk.length)})
@@ -228,6 +313,7 @@ export async function getClientStatsBulk(
       stats.activeLoans = Number(row.activeLoans);
       stats.outstandingCents = Number(row.outstandingCents);
       stats.overdueCents = Number(row.overdueCents);
+      stats.utilityCents = Number(row.utilityCents);
     }
 
     const paymentRows = await db.all<{ client_id: string; totalPaidCents: number; lastPaymentAt: string | null }>(
@@ -296,6 +382,10 @@ export async function getClientDocument(db: Db, orgId: string, documentId: strin
 
 export async function deleteClientDocument(db: Db, orgId: string, documentId: string): Promise<void> {
   await db.run(`DELETE FROM client_documents WHERE org_id = ? AND id = ?`, [orgId, documentId]);
+}
+
+export async function renameClientDocument(db: Db, orgId: string, documentId: string, filename: string): Promise<void> {
+  await db.run(`UPDATE client_documents SET filename = ? WHERE org_id = ? AND id = ?`, [filename, orgId, documentId]);
 }
 
 export async function countClients(db: Db, orgId: string): Promise<number> {

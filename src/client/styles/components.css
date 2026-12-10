@@ -17,11 +17,33 @@
   font-weight: 650;
   letter-spacing: 0.01em;
   white-space: nowrap;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   transition:
     transform var(--fast) var(--ease),
     background var(--normal) var(--ease),
     border-color var(--normal) var(--ease),
     opacity var(--normal) var(--ease);
+}
+
+/* La etiqueta nunca desborda: se recorta o se oculta si el botón queda estrecho. */
+.btn-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.btn > svg {
+  flex: 0 0 auto;
+}
+
+.btn.is-icon-only {
+  padding-inline: 0.55rem;
+}
+
+.btn.is-icon-only .btn-text {
+  display: none;
 }
 
 .btn:hover {
@@ -900,6 +922,25 @@
   box-shadow: var(--shadow-sm);
 }
 
+/* Variante que ocupa el ancho libre y reparte los botones en partes iguales */
+.segmented-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  flex: 1 1 320px;
+  min-width: 260px;
+}
+
+.segmented-4 .tab {
+  padding-inline: 0.4rem;
+  white-space: nowrap;
+}
+
+@media (max-width: 420px) {
+  .segmented-4 .tab {
+    padding-inline: 0.25rem;
+    font-size: 12px;
+  }
+}
+
 /* ------------------------------------------------------------------ Paginación */
 .pagination {
   display: flex;
@@ -956,6 +997,103 @@
   animation: rise-in var(--fast) var(--ease);
 }
 
+/* Panel de avisos: nunca más ancho que la pantalla donde se abre. */
+.notifications-menu {
+  width: min(340px, calc(100vw - 4.25rem));
+  max-height: min(420px, 70dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.notification {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.55rem 0.6rem;
+  border-top: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  color: inherit;
+  transition: background var(--fast) var(--ease);
+}
+
+.notification:hover {
+  background: rgba(var(--ink-rgb), 0.045);
+}
+
+.notification.is-read {
+  opacity: 0.62;
+}
+
+.notification-title {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.notification.is-danger .notification-title {
+  color: var(--danger);
+}
+
+.notification.is-warning .notification-title {
+  color: var(--accent-ink);
+}
+
+.notification-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.notification.is-danger .notification-dot {
+  background: var(--danger);
+}
+
+.notification-clients {
+  display: grid;
+  gap: 0.1rem;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.notification-client {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.notification-client strong {
+  overflow: hidden;
+  font-weight: 700;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notification-client .is-danger {
+  color: var(--danger);
+  font-weight: 650;
+}
+
+.notification-more {
+  font-size: 11px;
+  color: var(--text-faint);
+}
+
+.notification-text {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.notification-time {
+  font-size: 10px;
+  color: var(--text-faint);
+}
+
 .menu-item {
   display: flex;
   align-items: center;
@@ -1006,10 +1144,129 @@
   flex: 1;
 }
 
+.toolbar-end {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+.filters-dropdown {
+  position: relative;
+}
+
+.filters-dropdown .filters-toggle-mobile {
+  display: none;
+}
+
+.filters-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 40;
+  display: grid;
+  gap: 0.65rem;
+  width: min(330px, calc(100vw - 2.5rem));
+  padding: 0.7rem;
+  background: var(--surface-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+}
+
+.filter-group {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.filter-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.filter-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+.filter-pair--three {
+  grid-template-columns: 1.5fr 1fr 1fr;
+}
+
+.filters-panel .input,
+.filters-panel .select {
+  width: 100%;
+  min-width: 0;
+}
+
+.filter-check {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 12px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.filter-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.filter-count {
+  font-size: 10.5px;
+  color: var(--text-faint);
+}
+
+@media (max-width: 640px) {
+  .toolbar-end {
+    display: contents;
+  }
+
+  .app-shell .toolbar .search {
+    order: 1;
+    flex: 1 1 auto;
+    width: auto;
+  }
+
+  .app-shell .toolbar .filters-dropdown {
+    order: 2;
+  }
+
+  .app-shell .toolbar .segmented-4 {
+    order: 3;
+  }
+
+  .app-shell .toolbar .page-actions {
+    order: 4;
+  }
+
+  .filters-dropdown .filters-toggle-desktop {
+    display: none;
+  }
+
+  .filters-dropdown .filters-toggle-mobile {
+    display: grid;
+  }
+
+  .filters-panel {
+    right: -2px;
+    width: min(330px, calc(100vw - 1.5rem));
+  }
+}
+
 .search {
   position: relative;
-  flex: 1;
-  min-width: 200px;
+  flex: 1 1 240px;
+  min-width: 220px;
   max-width: 360px;
 }
 

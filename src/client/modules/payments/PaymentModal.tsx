@@ -6,6 +6,7 @@ import { Button } from '../../components/ui/Button';
 import { Input, Select, FieldHint } from '../../components/ui/Field';
 import { api, buildQuery, errorMessage } from '../../lib/api';
 import { money, todayDateOnly } from '../../lib/format';
+import { createUuid } from '../../lib/ids';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../components/ui/Toasts';
 import { useQueryClient } from '@tanstack/react-query';
@@ -18,9 +19,19 @@ interface PaymentModalProps {
   loanId?: string;
   loanLabel?: string;
   suggestedAmountCents?: number;
+  /** Limita el selector de préstamos a los de un cliente. */
+  clientId?: string;
 }
 
-export function PaymentModal({ open, onClose, onSaved, loanId, loanLabel, suggestedAmountCents }: PaymentModalProps) {
+export function PaymentModal({
+  open,
+  onClose,
+  onSaved,
+  loanId,
+  loanLabel,
+  suggestedAmountCents,
+  clientId,
+}: PaymentModalProps) {
   const { activeMembership } = useAuth();
   const currency = activeMembership?.currency ?? 'NIO';
   const toast = useToast();
@@ -38,7 +49,7 @@ export function PaymentModal({ open, onClose, onSaved, loanId, loanLabel, sugges
 
   useEffect(() => {
     if (!open) return;
-    setIdempotencyKey(crypto.randomUUID());
+    setIdempotencyKey(createUuid());
     setSelectedLoanId(loanId ?? '');
     setAmount(suggestedAmountCents && suggestedAmountCents > 0 ? (suggestedAmountCents / 100).toFixed(2) : '');
     setMethod('cash');
@@ -49,8 +60,11 @@ export function PaymentModal({ open, onClose, onSaved, loanId, loanLabel, sugges
   }, [open, loanId, suggestedAmountCents]);
 
   const loansQuery = useQuery({
-    queryKey: ['loans-payment-select'],
-    queryFn: () => api.get<Paginated<LoanSummary>>(`/api/loans${buildQuery({ page: 1, pageSize: 100, status: 'active' })}`),
+    queryKey: ['loans-payment-select', clientId ?? 'all'],
+    queryFn: () =>
+      api.get<Paginated<LoanSummary>>(
+        `/api/loans${buildQuery({ page: 1, pageSize: 100, status: 'active', clientId })}`,
+      ),
     enabled: open && !loanId,
   });
 

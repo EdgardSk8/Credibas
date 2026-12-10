@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { CheckCircle2, AlertTriangle, XCircle, Info } from 'lucide-react';
+import { createUuid } from '../../lib/ids';
 
 type ToastTone = 'success' | 'error' | 'warning' | 'info';
 
@@ -28,7 +29,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
 
   const push = useCallback((message: string, tone: ToastTone = 'info') => {
-    const id = crypto.randomUUID();
+    const id = createUuid();
     setItems((current) => [...current.slice(-3), { id, message, tone }]);
     window.setTimeout(() => {
       setItems((current) => current.filter((item) => item.id !== id));

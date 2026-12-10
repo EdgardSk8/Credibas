@@ -62,7 +62,6 @@ export function DashboardPage() {
       <PageHeader
         icon={<LayoutDashboard size={16} />}
         title={`Hola, ${activeMembership?.orgName ?? ''}`}
-        description="Este es el pulso de tu cartera hoy. Los indicadores se calculan con tus datos reales."
         actions={
           <>
             {hasPermission(PERMISSIONS.paymentsWrite) && (

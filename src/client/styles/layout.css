@@ -200,7 +200,7 @@
 .sidebar-brand {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   gap: var(--space-2);
   padding-inline: var(--space-2);
 }
@@ -346,6 +346,36 @@
   flex-direction: column;
 }
 
+/* Páginas con lista propia: la página no hace scroll, solo el listado. */
+.app-main[data-fill] {
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.app-main[data-fill] .app-content {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: var(--space-4);
+}
+
+.app-main[data-fill] .app-content > .table-wrap {
+  flex: 1;
+  min-height: 0;
+}
+
+/* Fichas de detalle: aprovechan todo el ancho disponible en escritorio. */
+.app-content[data-wide] {
+  max-width: none;
+  padding: var(--space-3) var(--space-3) var(--space-8);
+}
+
+.app-content[data-wide] .card {
+  padding: var(--space-4);
+}
+
 .demo-banner {
   display: flex;
   flex-wrap: wrap;
@@ -391,11 +421,6 @@
   font-size: var(--text-md);
   font-weight: 600;
   letter-spacing: -0.01em;
-}
-
-.app-topbar-title span {
-  font-size: var(--text-xs);
-  color: var(--text-faint);
 }
 
 .app-topbar-actions {
@@ -491,6 +516,11 @@
   font-size: var(--text-xs);
   color: var(--text-muted);
   max-width: 78ch;
+}
+
+.page-heading + .eyebrow {
+  display: inline-block;
+  margin-top: 0.35rem;
 }
 
 .page-actions {

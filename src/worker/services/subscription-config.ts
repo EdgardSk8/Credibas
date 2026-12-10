@@ -4,7 +4,7 @@ import { newId } from '../lib/crypto';
 import { quoteSubscription, type SubscriptionConfig, type SubscriptionQuote } from '../../shared/billing/pricing';
 import { listAddons, listModules } from '../repositories/catalog';
 import { getPlanByKey, getSubscription } from '../repositories/subscriptions';
-import { getLimitState, LIMIT_LABELS } from './limits';
+import { getLimitState, LIMIT_LABELS, parseCustomLimits } from './limits';
 import { loadPlanCatalog } from './pricing';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -21,6 +21,7 @@ export interface SubscriptionConfigView {
   billingCycle: 'monthly' | 'yearly';
   moduleKeys: string[];
   addons: Array<{ key: string; quantity: number }>;
+  limits: Record<string, number>;
   modules: Array<{ key: string; priceSnapshotCents: number }>;
   addonRows: Array<{ key: string; quantity: number; priceSnapshotCents: number }>;
   quote: SubscriptionQuote | null;
@@ -52,6 +53,7 @@ export async function getSubscriptionConfig(db: Db, orgId: string): Promise<Subs
     billingCycle: subscription.billing_cycle,
     moduleKeys: modules.map((module) => module.key),
     addons: addonRows.map((addon) => ({ key: addon.key, quantity: Number(addon.quantity) })),
+    limits: parseCustomLimits(subscription.custom_limits_json),
   };
 
   let quote: SubscriptionQuote | null = null;
@@ -66,6 +68,7 @@ export async function getSubscriptionConfig(db: Db, orgId: string): Promise<Subs
     billingCycle: config.billingCycle,
     moduleKeys: config.moduleKeys,
     addons: config.addons,
+    limits: config.limits ?? {},
     modules: modules.map((module) => ({ key: module.key, priceSnapshotCents: Number(module.price_snapshot_cents) })),
     addonRows: addonRows.map((addon) => ({
       key: addon.key,
@@ -198,8 +201,14 @@ export async function applySubscriptionConfig(
     billingCycle: input.config.billingCycle,
     moduleKeys: moduleRows.map((module) => module.key),
     addons: addonRows.map((addon) => ({ key: addon.key, quantity: addon.quantity })),
+    limits: input.config.limits ?? {},
     totalCents: quote.totalCents,
   };
+
+  statements.push({
+    sql: `UPDATE subscriptions SET custom_limits_json = ? WHERE id = ?`,
+    params: [JSON.stringify(input.config.limits ?? {}), subscription.id],
+  });
 
   statements.push({
     sql: `INSERT INTO subscription_change_history (id, subscription_id, kind, before_json, after_json, actor_user_id, created_at)
@@ -207,7 +216,7 @@ export async function applySubscriptionConfig(
     params: [
       newId('schg'),
       subscription.id,
-      JSON.stringify({ planKey: before.planKey, billingCycle: before.billingCycle, moduleKeys: before.moduleKeys, addons: before.addons }),
+      JSON.stringify({ planKey: before.planKey, billingCycle: before.billingCycle, moduleKeys: before.moduleKeys, addons: before.addons, limits: before.limits }),
       JSON.stringify(after),
       input.actorUserId,
       now,

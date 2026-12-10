@@ -9,9 +9,11 @@ import { purgeRateLimits } from '../repositories/rate-limits';
 import { deleteExpiredSessions } from '../repositories/sessions';
 import { enqueueJob } from './queue';
 import { calculateLateFeeCents } from '../../shared/finance/late-fees';
-import { addDays, todayInTimezone } from '../../shared/finance/dates';
+import { formatMoney } from '../../shared/finance/money';
+import { addDays, diffDays, todayInTimezone } from '../../shared/finance/dates';
 import { newId } from '../lib/crypto';
 import type { JobMessage } from './types';
+import type { Currency } from '../../shared/finance/types';
 import type { Db } from '../db';
 
 const AUDIT_RETENTION_DAYS = 365;
@@ -138,10 +140,13 @@ async function accrueLateFeesForOrg(env: Env, orgId: string, asOfDate: string, n
   if (statements.length > 0) await db.batch(statements);
 }
 
-async function orgOwner(env: Env, orgId: string): Promise<{ userId: string; email: string; name: string } | null> {
+async function orgOwner(
+  env: Env,
+  orgId: string,
+): Promise<{ userId: string; email: string; name: string; currency: Currency } | null> {
   const db = dbFrom(env.DB);
-  return db.first<{ userId: string; email: string; name: string }>(
-    `SELECT u.id AS userId, u.email, o.name
+  return db.first<{ userId: string; email: string; name: string; currency: Currency }>(
+    `SELECT u.id AS userId, u.email, o.name, o.currency
        FROM organizations o JOIN users u ON u.id = o.owner_user_id
       WHERE o.id = ?`,
     [orgId],
@@ -177,6 +182,33 @@ async function createUpcomingReminders(env: Env, orgId: string, asOfDate: string
   const owner = await orgOwner(env, orgId);
   if (!owner) return;
 
+  const rows = await db.all<{ clientId: string; fullName: string; loanCode: string; amountCents: number }>(
+    `SELECT c.id AS clientId, c.full_name AS fullName, l.code AS loanCode,
+            (i.total_cents - i.paid_principal_cents - i.paid_interest_cents - i.paid_fee_cents) AS amountCents
+       FROM installments i
+       JOIN loans l ON l.id = i.loan_id
+       JOIN clients c ON c.id = l.client_id
+      WHERE i.org_id = ? AND i.version = l.schedule_version AND l.status = 'active'
+        AND l.deleted_at IS NULL AND i.status IN ('pending', 'partial', 'overdue') AND i.due_date = ?
+      ORDER BY amountCents DESC
+      LIMIT 3`,
+    [orgId, targetDate],
+  );
+
+  const summary = rows
+    .map((item) => `${item.fullName} (${item.loanCode}): ${formatMoney(item.amountCents, owner.currency)}`)
+    .join(' · ');
+  const remaining = count - rows.length;
+  const body =
+    summary.length > 0
+      ? `${summary}${remaining > 0 ? ` · y ${remaining} cuota(s) más` : ''}`
+      : `Revisa la agenda de cobros del ${targetDate}.`;
+  const dayLabel = reminderDays === 1 ? 'día' : 'días';
+  const title =
+    count === 1
+      ? `1 cuota vence en ${reminderDays} ${dayLabel}`
+      : `${count} cuotas vencen en ${reminderDays} ${dayLabel}`;
+
   await db.run(
     `INSERT INTO notifications (id, org_id, user_id, type, title, body, channel, status, data_json, created_at, sent_at, read_at)
      VALUES (?, ?, ?, 'installment_reminder', ?, ?, 'in_app', 'sent', ?, ?, ?, NULL)`,
@@ -184,9 +216,18 @@ async function createUpcomingReminders(env: Env, orgId: string, asOfDate: string
       newId('ntf'),
       orgId,
       owner.userId,
-      `${count} cuota(s) vencen en ${reminderDays} día(s)`,
-      `Revisa la agenda de cobros del ${targetDate}.`,
-      JSON.stringify({ date: targetDate, count }),
+      title,
+      body,
+      JSON.stringify({
+        date: targetDate,
+        count,
+        clients: rows.map((item) => ({
+          id: item.clientId,
+          name: item.fullName,
+          loan: item.loanCode,
+          amountCents: item.amountCents,
+        })),
+      }),
       now,
       now,
     ],
@@ -195,12 +236,14 @@ async function createUpcomingReminders(env: Env, orgId: string, asOfDate: string
 
 async function createOverdueDigest(env: Env, orgId: string, asOfDate: string, now: number): Promise<void> {
   const db = dbFrom(env.DB);
-  const row = await db.first<{ count: number; amount: number }>(
+  const row = await db.first<{ count: number; clients: number; amount: number }>(
     `SELECT COUNT(*) AS count,
+            COUNT(DISTINCT c.id) AS clients,
             COALESCE(SUM(i.principal_cents + i.interest_cents + i.fee_cents
               - i.paid_principal_cents - i.paid_interest_cents - i.paid_fee_cents), 0) AS amount
        FROM installments i
        JOIN loans l ON l.id = i.loan_id
+       JOIN clients c ON c.id = l.client_id
       WHERE i.org_id = ? AND i.version = l.schedule_version AND l.status = 'active'
         AND l.deleted_at IS NULL AND i.status IN ('pending', 'partial', 'overdue') AND i.due_date < ?`,
     [orgId, asOfDate],
@@ -210,6 +253,37 @@ async function createOverdueDigest(env: Env, orgId: string, asOfDate: string, no
   const owner = await orgOwner(env, orgId);
   if (!owner) return;
 
+  const rows = await db.all<{ clientId: string; fullName: string; oldestDue: string; amountCents: number }>(
+    `SELECT c.id AS clientId, c.full_name AS fullName, MIN(i.due_date) AS oldestDue,
+            SUM(i.principal_cents + i.interest_cents + i.fee_cents
+              - i.paid_principal_cents - i.paid_interest_cents - i.paid_fee_cents) AS amountCents
+       FROM installments i
+       JOIN loans l ON l.id = i.loan_id
+       JOIN clients c ON c.id = l.client_id
+      WHERE i.org_id = ? AND i.version = l.schedule_version AND l.status = 'active'
+        AND l.deleted_at IS NULL AND i.status IN ('pending', 'partial', 'overdue') AND i.due_date < ?
+      GROUP BY c.id
+      ORDER BY amountCents DESC
+      LIMIT 3`,
+    [orgId, asOfDate],
+  );
+
+  const count = Number(row.count);
+  const clientCount = Number(row.clients);
+  const totalCents = Number(row.amount);
+  const details = rows
+    .map((item) => {
+      const days = diffDays(item.oldestDue, asOfDate);
+      return `${item.fullName}: ${formatMoney(item.amountCents, owner.currency)} (${days} ${days === 1 ? 'día' : 'días'})`;
+    })
+    .join(' · ');
+  const remainingClients = clientCount - rows.length;
+  const body =
+    details.length > 0
+      ? `${details}${remainingClients > 0 ? ` · y ${remainingClients} cliente(s) más` : ''}`
+      : 'Revisa la gestión de cobros y contacta a los clientes con promesas pendientes.';
+  const title = `${count} ${count === 1 ? 'cuota vencida' : 'cuotas vencidas'} · ${formatMoney(totalCents, owner.currency)}`;
+
   await db.run(
     `INSERT INTO notifications (id, org_id, user_id, type, title, body, channel, status, data_json, created_at, sent_at, read_at)
      VALUES (?, ?, ?, 'overdue_digest', ?, ?, 'in_app', 'sent', ?, ?, ?, NULL)`,
@@ -217,9 +291,21 @@ async function createOverdueDigest(env: Env, orgId: string, asOfDate: string, no
       newId('ntf'),
       orgId,
       owner.userId,
-      `${Number(row.count)} cuota(s) vencidas`,
-      'Revisa la gestión de cobros y contacta a los clientes con promesas pendientes.',
-      JSON.stringify({ count: Number(row.count), amountCents: Number(row.amount), asOfDate }),
+      title,
+      body,
+      JSON.stringify({
+        count,
+        clientCount,
+        amountCents: totalCents,
+        asOfDate,
+        topClients: rows.map((item) => ({
+          id: item.clientId,
+          name: item.fullName,
+          amountCents: item.amountCents,
+          oldestDue: item.oldestDue,
+          days: diffDays(item.oldestDue, asOfDate),
+        })),
+      }),
       now,
       now,
     ],

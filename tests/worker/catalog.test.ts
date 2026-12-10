@@ -51,9 +51,9 @@ describe('catálogo de módulos y complementos', () => {
     expect(
       clients?.plans.slice().sort((a, b) => a.planKey.localeCompare(b.planKey)),
     ).toEqual([
-      { planKey: 'business', maxQuantity: 10 },
-      { planKey: 'professional', maxQuantity: 5 },
-      { planKey: 'starter', maxQuantity: 3 },
+      { planKey: 'business', maxQuantity: 500 },
+      { planKey: 'professional', maxQuantity: 500 },
+      { planKey: 'starter', maxQuantity: 500 },
     ]);
 
     const branch = addons.find((addon) => addon.key === 'branch_1');

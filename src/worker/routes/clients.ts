@@ -5,7 +5,7 @@ import { newId } from '../lib/crypto';
 import { paginated, parseBody, parseQuery } from '../middleware/core';
 import { requireAuth, requireOrg, requirePermission } from '../middleware/guards';
 import { PERMISSIONS } from '../../shared/rbac';
-import { clientInputSchema, paginationSchema } from '../../shared/validation';
+import { clientDocumentRenameSchema, clientInputSchema, clientListQuerySchema } from '../../shared/validation';
 import { assertCanAdd, assertSubscriptionWritable, consumeExportQuota, getLimitState } from '../services/limits';
 import { sniffFileType } from '../lib/file-type';
 import {
@@ -19,15 +19,16 @@ import {
   getClientStatsBulk,
   listClientDocuments,
   listClients,
+  renameClientDocument,
   softDeleteClient,
   updateClient,
 } from '../repositories/clients';
 import { listLoansByClient } from '../repositories/loans';
 import { getSubscription } from '../repositories/subscriptions';
 import { writeAudit } from '../repositories/audit';
-import { mapClient, mapLoan, toCsv } from './mappers';
+import { mapClient, mapLoan } from './mappers';
 import { todayInTimezone } from '../../shared/finance/dates';
-import { formatMoney } from '../../shared/finance/money';
+import { buildXlsx, safeFileName, type XlsxCell } from '../lib/xlsx';
 import type { AppEnv } from '../types';
 
 export const clientRoutes = new Hono<AppEnv>();
@@ -46,13 +47,22 @@ clientRoutes.use('*', requireAuth, requireOrg);
 
 clientRoutes.get('/', requirePermission(PERMISSIONS.clientsRead), async (c) => {
   const db = dbFrom(c.env.DB);
-  const query = parseQuery(c, paginationSchema);
+  const query = parseQuery(c, clientListQuerySchema);
   const orgId = c.get('orgId') as string;
   const today = todayInTimezone(c.get('orgTimezone'));
 
   const { items, total } = await listClients(db, orgId, {
     search: query.search,
     status: query.status,
+    overdue: query.overdue === '1',
+    activeLoans: query.activeLoans === undefined ? undefined : query.activeLoans === '1',
+    minActiveLoans: query.minActiveLoans,
+    maxActiveLoans: query.maxActiveLoans,
+    dueFrom: query.dueFrom,
+    dueTo: query.dueTo,
+    minBalanceCents: query.minBalance === undefined ? undefined : Math.round(query.minBalance * 100),
+    maxBalanceCents: query.maxBalance === undefined ? undefined : Math.round(query.maxBalance * 100),
+    today,
     page: query.page,
     pageSize: query.pageSize,
     sort: query.sort,
@@ -62,7 +72,14 @@ clientRoutes.get('/', requirePermission(PERMISSIONS.clientsRead), async (c) => {
   const statsByClient = await getClientStatsBulk(db, orgId, items.map((row) => row.id), today);
   const enriched = items.map((row) => ({
     ...mapClient(row),
-    stats: statsByClient.get(row.id) ?? { activeLoans: 0, outstandingCents: 0, overdueCents: 0, totalPaidCents: 0, lastPaymentAt: null },
+    stats: statsByClient.get(row.id) ?? {
+      activeLoans: 0,
+      outstandingCents: 0,
+      overdueCents: 0,
+      totalPaidCents: 0,
+      utilityCents: 0,
+      lastPaymentAt: null,
+    },
   }));
 
   return c.json(paginated(enriched, query.page, query.pageSize, total));
@@ -106,15 +123,18 @@ clientRoutes.post('/', requirePermission(PERMISSIONS.clientsWrite), async (c) =>
   return c.json({ ok: true, clientId }, 201);
 });
 
-clientRoutes.get('/export.csv', requirePermission(PERMISSIONS.reportsExport), async (c) => {
+clientRoutes.get('/export.xlsx', requirePermission(PERMISSIONS.reportsExport), async (c) => {
   const db = dbFrom(c.env.DB);
   const orgId = c.get('orgId') as string;
+  const orgName = (c.get('orgName') as string | null) ?? 'Credibas';
+  const currency: 'NIO' | 'USD' = c.get('orgCurrency') === 'USD' ? 'USD' : 'NIO';
   const today = todayInTimezone(c.get('orgTimezone'));
   const now = Date.now();
 
   await consumeExportQuota(db, orgId, c.get('orgTimezone'));
 
   const { items } = await listClients(db, orgId, {
+    today,
     page: 1,
     pageSize: 5_000,
     direction: 'asc',
@@ -122,37 +142,116 @@ clientRoutes.get('/export.csv', requirePermission(PERMISSIONS.reportsExport), as
   });
 
   const statsByClient = await getClientStatsBulk(db, orgId, items.map((row) => row.id), today);
-  const rows: Array<Array<string | number | null>> = [];
+
+  const moneyCell = (cents: number): XlsxCell => ({
+    value: cents / 100,
+    format: 'money',
+    align: 'right',
+    border: true,
+  });
+  const numberCell = (value: number): XlsxCell => ({
+    value,
+    format: 'integer',
+    align: 'right',
+    border: true,
+  });
+  const statusLabel = (status: string) =>
+    status === 'active' ? 'Activo' : status === 'inactive' ? 'Inactivo' : status === 'blocked' ? 'Bloqueado' : status;
+
+  const labels = ['Código', 'Nombre', 'Identificación', 'Teléfono', 'Correo', 'Estado', 'Préstamos activos', 'Saldo pendiente', 'Saldo vencido'];
+  const rows: XlsxCell[][] = [
+    [{ value: orgName, bold: true, size: 16, color: '17211F' }],
+    [{ value: 'Listado de clientes', bold: true, size: 12, color: '4A5A55' }],
+    [
+      {
+        value: `Al ${today.slice(8, 10)}/${today.slice(5, 7)}/${today.slice(0, 4)} · ${items.length} cliente(s) · ${currency === 'USD' ? 'Dólares (USD)' : 'Córdobas (NIO)'}`,
+        color: '6C7B76',
+      },
+    ],
+    [],
+    labels.map((label, index) => ({
+      value: label,
+      bold: true,
+      color: '3B2E00',
+      fill: 'F1E0A6',
+      border: true,
+      align: index >= 6 ? ('right' as const) : ('left' as const),
+    })),
+  ];
+
+  let totalActiveLoans = 0;
+  let totalOutstanding = 0;
+  let totalOverdue = 0;
+
   for (const row of items) {
-    const stats = statsByClient.get(row.id) ?? { activeLoans: 0, outstandingCents: 0, overdueCents: 0, totalPaidCents: 0, lastPaymentAt: null };
+    const stats = statsByClient.get(row.id) ?? {
+      activeLoans: 0,
+      outstandingCents: 0,
+      overdueCents: 0,
+      totalPaidCents: 0,
+      utilityCents: 0,
+      lastPaymentAt: null,
+    };
+    totalActiveLoans += stats.activeLoans;
+    totalOutstanding += stats.outstandingCents;
+    totalOverdue += stats.overdueCents;
     rows.push([
-      row.code,
-      row.full_name,
-      row.identification,
-      row.phone,
-      row.email,
-      row.status,
-      stats.activeLoans,
-      formatMoney(stats.outstandingCents),
-      formatMoney(stats.overdueCents),
+      { value: row.code, border: true },
+      { value: row.full_name, border: true },
+      { value: row.identification, border: true },
+      { value: row.phone, border: true },
+      { value: row.email, border: true },
+      { value: statusLabel(row.status), border: true },
+      numberCell(stats.activeLoans),
+      moneyCell(stats.outstandingCents),
+      { ...moneyCell(stats.overdueCents), color: stats.overdueCents > 0 ? 'B42318' : undefined },
     ]);
   }
 
+  const totalRow = rows.length + 1;
+  rows.push([
+    { value: 'Total', bold: true, fill: 'F7F1DE', border: true },
+    ...Array.from({ length: 5 }, () => ({ value: null, fill: 'F7F1DE', border: true }) as XlsxCell),
+    { ...numberCell(totalActiveLoans), bold: true, fill: 'F7F1DE' },
+    { ...moneyCell(totalOutstanding), bold: true, fill: 'F7F1DE' },
+    { ...moneyCell(totalOverdue), bold: true, fill: 'F7F1DE' },
+  ]);
+
+  const workbook = buildXlsx(
+    {
+      name: 'Clientes',
+      columns: [
+        { width: 13 },
+        { width: 32 },
+        { width: 20 },
+        { width: 16 },
+        { width: 30 },
+        { width: 12 },
+        { width: 16 },
+        { width: 18 },
+        { width: 18 },
+      ],
+      rows,
+      heights: [26, 18, 16, 6],
+      merges: ['A1:I1', 'A2:I2', 'A3:I3', `A${totalRow}:F${totalRow}`],
+      freezeRows: 5,
+    },
+    { currency, creator: orgName },
+  );
+
   await writeAudit(
     db,
-    { orgId, actorUserId: c.get('userId'), action: 'client.exported', entityType: 'client', entityId: null, ip: c.get('clientIp') },
+    { orgId, actorUserId: c.get('userId'), action: 'client.exported', entityType: 'client', entityId: null, after: { format: 'xlsx', count: items.length }, ip: c.get('clientIp') },
     now,
   );
 
-  const csv = toCsv(
-    ['Código', 'Nombre', 'Identificación', 'Teléfono', 'Correo', 'Estado', 'Préstamos activos', 'Saldo pendiente', 'Saldo vencido'],
-    rows,
-  );
+  const fileName = `Clientes - ${safeFileName(orgName)} - ${today}.xlsx`;
 
-  return new Response(csv, {
+  return new Response(workbook as unknown as BodyInit, {
     headers: {
-      'content-type': 'text/csv; charset=utf-8',
-      'content-disposition': `attachment; filename="clientes-${today}.csv"`,
+      'content-type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'content-disposition': `attachment; filename="${fileName}"; filename*=UTF-8''${encodeURIComponent(fileName)}`,
+      'content-length': String(workbook.byteLength),
     },
   });
 });
@@ -332,13 +431,44 @@ clientRoutes.get('/documents/:documentId', requirePermission(PERMISSIONS.clients
   const object = await c.env.FILES.get(document.r2_key);
   if (!object) throw AppError.notFound('El archivo ya no está disponible');
 
+  const inline = c.req.query('inline') === '1';
+
   return new Response(object.body, {
     headers: {
       'content-type': document.content_type,
-      'content-disposition': `attachment; filename="${document.filename}"`,
+      'content-disposition': `${inline ? 'inline' : 'attachment'}; filename="${document.filename}"`,
       'cache-control': 'private, max-age=0, must-revalidate',
     },
   });
+});
+
+clientRoutes.patch('/documents/:documentId', requirePermission(PERMISSIONS.clientsDocuments), async (c) => {
+  const db = dbFrom(c.env.DB);
+  const orgId = c.get('orgId') as string;
+
+  const document = await getClientDocument(db, orgId, c.req.param('documentId'));
+  if (!document) throw AppError.notFound('Documento no encontrado');
+
+  const input = await parseBody(c, clientDocumentRenameSchema);
+  const filename = input.filename.replace(/[\\/:*?"<>|\u0000-\u001F]/g, '_').slice(0, 160);
+
+  await renameClientDocument(db, orgId, document.id, filename);
+
+  await writeAudit(
+    db,
+    {
+      orgId,
+      actorUserId: c.get('userId'),
+      action: 'client.document_renamed',
+      entityType: 'client_document',
+      entityId: document.id,
+      before: { filename: document.filename },
+      after: { filename },
+    },
+    Date.now(),
+  );
+
+  return c.json({ ok: true, filename });
 });
 
 clientRoutes.delete('/documents/:documentId', requirePermission(PERMISSIONS.clientsDocuments), async (c) => {

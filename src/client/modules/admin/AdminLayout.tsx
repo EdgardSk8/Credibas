@@ -86,7 +86,6 @@ export function AdminLayout() {
         <header className="app-topbar">
           <div className="app-topbar-title">
             <strong>Administración de Credibas</strong>
-            <span>Operación global de la plataforma</span>
           </div>
         </header>
         <main className="app-content">

@@ -26,16 +26,52 @@ import { Logo, LogoMark } from '../brand/Logo';
 import { useAuth } from '../../hooks/useAuth';
 import { useTheme } from '../../hooks/useTheme';
 import { api } from '../../lib/api';
-import { initials, relativeTime } from '../../lib/format';
+import { initials, money, relativeTime } from '../../lib/format';
 import { PERMISSIONS } from '@shared/rbac';
+
+interface NotificationClientRef {
+  id?: string;
+  name: string;
+  loan?: string;
+  amountCents?: number;
+  days?: number;
+  oldestDue?: string;
+}
+
+interface NotificationData {
+  date?: string;
+  count?: number;
+  clientCount?: number;
+  amountCents?: number;
+  asOfDate?: string;
+  clients?: NotificationClientRef[];
+  topClients?: NotificationClientRef[];
+  clientId?: string;
+  clientName?: string;
+  clientIds?: string[];
+}
 
 interface NotificationItem {
   id: string;
   type: string;
   title: string;
   body: string | null;
+  data: NotificationData | null;
   createdAt: string;
   readAt: string | null;
+}
+
+/** Al hacer clic en un aviso se abre el listado con el filtro correspondiente. */
+function notificationTarget(item: NotificationItem): string {
+  const data = item.data;
+  if (item.type === 'overdue_digest') return '/app/clientes?overdue=1&search=';
+  if (item.type === 'installment_reminder') {
+    return data?.date ? `/app/clientes?dueFrom=${data.date}&dueTo=${data.date}&search=` : '/app/clientes';
+  }
+  if (item.type === 'billing_payment_approved') return '/app/suscripcion';
+  const clientName = data?.clientName ?? data?.topClients?.[0]?.name ?? data?.clients?.[0]?.name;
+  if (clientName) return `/app/clientes?search=${encodeURIComponent(clientName)}`;
+  return '/app/clientes';
 }
 
 interface NotificationResponse {
@@ -43,21 +79,21 @@ interface NotificationResponse {
   items: NotificationItem[];
 }
 
-const pageTitles: Array<{ match: RegExp; title: string; subtitle: string }> = [
-  { match: /^\/app$/, title: 'Panel general', subtitle: 'Resumen operativo de tu cartera' },
-  { match: /^\/app\/clientes\/[^/]+$/, title: 'Detalle del cliente', subtitle: 'Historial crediticio y documentos' },
-  { match: /^\/app\/clientes$/, title: 'Clientes', subtitle: 'Registro y seguimiento de clientes' },
-  { match: /^\/app\/prestamos\/nuevo$/, title: 'Nuevo préstamo', subtitle: 'Configura el crédito y revisa el calendario' },
-  { match: /^\/app\/prestamos\/[^/]+$/, title: 'Detalle del préstamo', subtitle: 'Calendario, pagos y estado' },
-  { match: /^\/app\/prestamos$/, title: 'Préstamos', subtitle: 'Cartera colocada y saldos pendientes' },
-  { match: /^\/app\/simulador$/, title: 'Simulador de crédito', subtitle: 'Calcula cuotas antes de desembolsar' },
-  { match: /^\/app\/cuotas$/, title: 'Cuotas', subtitle: 'Vencimientos y estado de cada cuota' },
-  { match: /^\/app\/pagos$/, title: 'Pagos', subtitle: 'Registro y trazabilidad de cobros' },
-  { match: /^\/app\/cobros$/, title: 'Gestión de cobros', subtitle: 'Agenda, asignaciones y promesas' },
-  { match: /^\/app\/caja$/, title: 'Caja', subtitle: 'Apertura, cierre y movimientos' },
-  { match: /^\/app\/reportes$/, title: 'Reportes', subtitle: 'Cartera, mora y flujo de caja' },
-  { match: /^\/app\/configuracion$/, title: 'Configuración', subtitle: 'Negocio, usuarios y roles' },
-  { match: /^\/app\/suscripcion$/, title: 'Suscripción', subtitle: 'Plan, límites y facturación' },
+const pageTitles: Array<{ match: RegExp; title: string }> = [
+  { match: /^\/app$/, title: 'Panel general' },
+  { match: /^\/app\/clientes\/[^/]+$/, title: 'Detalle del cliente' },
+  { match: /^\/app\/clientes$/, title: 'Clientes' },
+  { match: /^\/app\/prestamos\/nuevo$/, title: 'Nuevo préstamo' },
+  { match: /^\/app\/prestamos\/[^/]+$/, title: 'Detalle del préstamo' },
+  { match: /^\/app\/prestamos$/, title: 'Préstamos' },
+  { match: /^\/app\/simulador$/, title: 'Simulador de crédito' },
+  { match: /^\/app\/cuotas$/, title: 'Cuotas' },
+  { match: /^\/app\/pagos$/, title: 'Pagos' },
+  { match: /^\/app\/cobros$/, title: 'Gestión de cobros' },
+  { match: /^\/app\/caja$/, title: 'Caja' },
+  { match: /^\/app\/reportes$/, title: 'Reportes' },
+  { match: /^\/app\/configuracion$/, title: 'Configuración' },
+  { match: /^\/app\/suscripcion$/, title: 'Suscripción' },
 ];
 
 export function AppLayout() {
@@ -95,8 +131,11 @@ export function AppLayout() {
 
   const pageInfo = useMemo(() => {
     const found = pageTitles.find((item) => item.match.test(location.pathname));
-    return found ?? { title: 'Credibas', subtitle: '' };
+    return found ?? { title: 'Credibas' };
   }, [location.pathname]);
+
+  const fillLayout = /^\/app\/clientes\/?$/.test(location.pathname);
+  const wideLayout = /^\/app\/clientes\/[^/]+$/.test(location.pathname);
 
   const notificationsQuery = useQuery({
     queryKey: ['notifications'],
@@ -143,10 +182,21 @@ export function AppLayout() {
   };
 
   const unread = notificationsQuery.data?.unread ?? 0;
+  const currency = activeMembership?.currency ?? 'NIO';
 
   const markAllRead = async () => {
     await api.post('/api/notifications/read-all');
     await queryClient.invalidateQueries({ queryKey: ['notifications'] });
+  };
+
+  const markRead = async (item: NotificationItem) => {
+    if (item.readAt) return;
+    try {
+      await api.post(`/api/notifications/${item.id}/read`);
+      await queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    } catch {
+      // Si falla el marcado, el aviso sigue visible y la navegación continúa.
+    }
   };
 
   return (
@@ -154,7 +204,7 @@ export function AppLayout() {
       <aside className="app-sidebar" data-open={sidebarOpen}>
         <div className="sidebar-brand">
           <Link to="/app" aria-label="Credibas">
-            <Logo size={26} wordmarkSize={19} />
+            <Logo size={26} wordmarkSize={19} showDot={false} />
           </Link>
         </div>
 
@@ -236,7 +286,7 @@ export function AppLayout() {
 
       <div className="sidebar-backdrop" data-open={sidebarOpen} onClick={() => setSidebarOpen(false)} />
 
-      <div className="app-main">
+      <div className="app-main" data-fill={fillLayout ? 'true' : undefined}>
         <header className="app-topbar">
           <button
             type="button"
@@ -249,7 +299,6 @@ export function AppLayout() {
 
           <div className="app-topbar-title">
             <strong>{pageInfo.title}</strong>
-            <span>{pageInfo.subtitle}</span>
           </div>
 
           <div className="app-topbar-actions">
@@ -266,7 +315,7 @@ export function AppLayout() {
               </button>
 
               {notificationsOpen && (
-                <div className="menu" style={{ width: 320, maxHeight: 420, overflowY: 'auto' }}>
+                <div className="menu notifications-menu">
                   <div
                     style={{
                       display: 'flex',
@@ -280,27 +329,61 @@ export function AppLayout() {
                       Marcar leídas
                     </button>
                   </div>
-                  {(notificationsQuery.data?.items.length ?? 0) === 0 && (
+                  {notificationsQuery.data?.items.length === 0 && (
                     <p style={{ padding: '0.75rem 0.5rem', fontSize: 12, color: 'var(--text-faint)' }}>
                       Sin notificaciones por ahora.
                     </p>
                   )}
-                  {notificationsQuery.data?.items.map((item) => (
-                    <div
-                      key={item.id}
-                      style={{
-                        padding: '0.5rem',
-                        borderTop: '1px solid var(--border)',
-                        opacity: item.readAt ? 0.6 : 1,
-                      }}
-                    >
-                      <strong style={{ display: 'block', fontSize: 12.5 }}>{item.title}</strong>
-                      {item.body && <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>{item.body}</span>}
-                      <span style={{ display: 'block', fontSize: 10, color: 'var(--text-faint)', marginTop: 2 }}>
-                        {relativeTime(item.createdAt)}
-                      </span>
-                    </div>
-                  ))}
+                  {notificationsQuery.data?.items.map((item) => {
+                    const data = item.data;
+                    const clients = data?.topClients ?? data?.clients ?? [];
+                    const isOverdue = item.type === 'overdue_digest';
+                    const isReminder = item.type === 'installment_reminder';
+                    const total = isOverdue ? data?.clientCount : data?.count;
+                    const hidden = typeof total === 'number' ? Math.max(0, total - clients.length) : 0;
+                    const className = [
+                      'notification',
+                      item.readAt ? 'is-read' : '',
+                      isOverdue ? 'is-danger' : '',
+                      isReminder ? 'is-warning' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ');
+
+                    return (
+                      <Link
+                        key={item.id}
+                        to={notificationTarget(item)}
+                        className={className}
+                        onClick={() => {
+                          void markRead(item);
+                          setNotificationsOpen(false);
+                        }}
+                      >
+                        <span className="notification-title">
+                          {!item.readAt && <span className="notification-dot" aria-hidden="true" />}
+                          <span>{item.title}</span>
+                        </span>
+                        {clients.length > 0 ? (
+                          <span className="notification-clients">
+                            {clients.map((client, index) => (
+                              <span className="notification-client" key={`${client.id ?? client.name}-${index}`}>
+                                <strong>{client.name}</strong>
+                                <span className={isOverdue ? 'is-danger' : undefined}>
+                                  {typeof client.amountCents === 'number' ? money(client.amountCents, currency) : ''}
+                                  {typeof client.days === 'number' && client.days > 0 ? ` · ${client.days} d` : ''}
+                                </span>
+                              </span>
+                            ))}
+                            {hidden > 0 && <span className="notification-more">y {hidden} más</span>}
+                          </span>
+                        ) : item.body ? (
+                          <span className="notification-text">{item.body}</span>
+                        ) : null}
+                        <span className="notification-time">{relativeTime(item.createdAt)}</span>
+                      </Link>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -360,7 +443,10 @@ export function AppLayout() {
           </div>
         )}
 
-        <main className="app-content">
+        <main
+          className="app-content"
+          data-wide={wideLayout ? 'true' : undefined}
+        >
           <Outlet />
         </main>
       </div>

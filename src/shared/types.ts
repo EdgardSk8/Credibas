@@ -78,6 +78,11 @@ export interface SubscriptionRequestSummary {
   planKey: string;
   planName: string;
   billingCycle: 'monthly' | 'yearly';
+  moduleKeys: string[];
+  addons: Array<{ key: string; quantity: number }>;
+  limits: Record<string, number>;
+  amountCents: number;
+  currency: string;
   status: 'pending' | 'approved' | 'rejected' | 'canceled';
   note: string | null;
   adminNote: string | null;
@@ -154,6 +159,8 @@ export interface ClientStats {
   outstandingCents: number;
   overdueCents: number;
   totalPaidCents: number;
+  /** Intereses y mora ya cobrados al cliente. */
+  utilityCents: number;
   lastPaymentAt: string | null;
 }
 

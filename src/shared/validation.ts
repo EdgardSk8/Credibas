@@ -106,6 +106,10 @@ export const clientInputSchema = z.object({
   status: z.enum(['active', 'inactive', 'blocked']).default('active'),
 });
 
+export const clientDocumentRenameSchema = z.object({
+  filename: z.string().trim().min(1, 'El nombre es obligatorio').max(160, 'Máximo 160 caracteres'),
+});
+
 export const loanInputSchema = z
   .object({
     clientId: idSchema,
@@ -216,6 +220,17 @@ export const organizationSettingsSchema = z.object({
 export const subscriptionRequestSchema = z.object({
   planKey: z.string().min(1).max(40),
   billingCycle: z.enum(['monthly', 'yearly']).default('monthly'),
+  moduleKeys: z.array(z.string().trim().min(1).max(40)).max(20).default([]),
+  addons: z
+    .array(
+      z.object({
+        key: z.string().trim().min(1).max(40),
+        quantity: z.number().int().min(1).max(100),
+      }),
+    )
+    .max(20)
+    .default([]),
+  limits: z.record(z.string().trim().min(1).max(40), z.number().int().min(0).max(10_000_000)).default({}),
   note: optionalText(300),
 });
 
@@ -236,6 +251,7 @@ export const subscriptionQuoteSchema = z.object({
     )
     .max(20)
     .default([]),
+  limits: z.record(z.string().trim().min(1).max(40), z.number().int().min(0).max(10_000_000)).default({}),
 });
 
 export const moduleCatalogSchema = z.object({
@@ -321,6 +337,18 @@ export const paginationSchema = z.object({
   status: z.string().trim().max(40).optional(),
   sort: z.string().trim().max(40).optional(),
   direction: z.enum(['asc', 'desc']).default('desc'),
+});
+
+/** Filtros operativos del listado de clientes. */
+export const clientListQuerySchema = paginationSchema.extend({
+  overdue: z.enum(['0', '1']).optional(),
+  activeLoans: z.enum(['0', '1']).optional(),
+  minActiveLoans: z.coerce.number().int().min(0).max(1000).optional(),
+  maxActiveLoans: z.coerce.number().int().min(0).max(1000).optional(),
+  dueFrom: dateOnlySchema.optional(),
+  dueTo: dateOnlySchema.optional(),
+  minBalance: z.coerce.number().min(0).max(1_000_000_000).optional(),
+  maxBalance: z.coerce.number().min(0).max(1_000_000_000).optional(),
 });
 
 export const publicContactSchema = z.object({

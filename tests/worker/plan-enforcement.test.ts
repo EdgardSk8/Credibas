@@ -142,10 +142,10 @@ describe('enforcement de plan', () => {
     const orgId = await createOrganization(cookie, 'Financiera Exporta');
     await setPlanLimit(orgId, 'exports_per_month', 1);
 
-    const first = await call('GET', '/api/clients/export.csv', { cookie });
+    const first = await call('GET', '/api/clients/export.xlsx', { cookie });
     expect(first.status).toBe(200);
 
-    const second = await call('GET', '/api/clients/export.csv', { cookie });
+    const second = await call('GET', '/api/clients/export.xlsx', { cookie });
     expect(second.status).toBe(402);
     const payload = (await second.json()) as { error: { code: string; details?: { metric?: string } } };
     expect(payload.error.code).toBe('plan_limit_reached');

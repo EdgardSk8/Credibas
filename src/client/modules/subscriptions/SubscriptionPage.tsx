@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowUpRight, CreditCard, Gauge, Receipt } from 'lucide-react';
+import { ArrowUpRight, CreditCard, Gauge, ListChecks, Receipt } from 'lucide-react';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Button } from '../../components/ui/Button';
 import { StatusBadge } from '../../components/ui/Badge';
@@ -11,6 +11,10 @@ import { dateShort, daysUntil, money } from '../../lib/format';
 import { subscriptionStatus } from '../../lib/status';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../components/ui/Toasts';
+import { CustomPlanBuilder } from './CustomPlanBuilder';
+import { PlanComparison } from './PlanComparison';
+import type { SubscriptionCatalog } from './plan-catalog';
+import { asPlanCurrency } from './plan-catalog';
 import { PERMISSIONS } from '@shared/rbac';
 import type { PlanSummary, SubscriptionRequestSummary, SubscriptionSummary, UsageSummary } from '@shared/types';
 
@@ -115,6 +119,11 @@ export function SubscriptionPage() {
   const plansQuery = useQuery({
     queryKey: ['subscription-plans'],
     queryFn: () => api.get<{ items: PlanSummary[] }>('/api/subscriptions/plans'),
+  });
+
+  const catalogQuery = useQuery({
+    queryKey: ['subscription-catalog'],
+    queryFn: () => api.get<SubscriptionCatalog>('/api/subscriptions/catalog'),
   });
 
   const requestsQuery = useQuery({
@@ -421,6 +430,22 @@ export function SubscriptionPage() {
         </div>
 
         <div className="dashboard-stack">
+          {catalogQuery.data && (
+            <CustomPlanBuilder
+              catalog={catalogQuery.data}
+              currentPlanKey={subscription.plan.key}
+              cycle={cycle}
+              onCycleChange={setCycle}
+              canManage={hasPermission(PERMISSIONS.billingManage)}
+              pending={Boolean(pendingRequest)}
+              onSubmitted={async () => {
+                await queryClient.invalidateQueries({ queryKey: ['subscription-requests'] });
+                await queryClient.invalidateQueries({ queryKey: ['subscription'] });
+                await queryClient.invalidateQueries({ queryKey: ['me'] });
+              }}
+            />
+          )}
+
           <section className="card">
             <div className="card-header">
               <div>
@@ -448,8 +473,16 @@ export function SubscriptionPage() {
                 <div>
                   <span className="alert-title">Solicitud pendiente</span>
                   <p className="field-hint">
-                    {pendingRequest.planName} · {pendingRequest.billingCycle === 'yearly' ? 'anual' : 'mensual'}. El
-                    administrador verificará tu pago antes de activarlo.
+                    {pendingRequest.planName} · {pendingRequest.billingCycle === 'yearly' ? 'anual' : 'mensual'}
+                    {(pendingRequest.moduleKeys?.length ?? 0) > 0 || (pendingRequest.addons?.length ?? 0) > 0 ? (
+                      <>
+                        {' '}
+                        · {pendingRequest.moduleKeys?.length ?? 0} módulo(s) · {pendingRequest.addons?.length ?? 0}{' '}
+                        complemento(s)
+                      </>
+                    ) : null}
+                    {pendingRequest.amountCents > 0 ? <> · {money(pendingRequest.amountCents, asPlanCurrency(pendingRequest.currency))}</> : null}
+                    . El administrador verificará tu pago antes de activarlo.
                   </p>
                 </div>
               </div>
@@ -526,6 +559,25 @@ export function SubscriptionPage() {
           </section>
         </div>
       </div>
+
+      {catalogQuery.data && (
+        <section className="card" style={{ marginTop: 'var(--space-4)' }}>
+          <div className="card-header">
+            <div>
+              <div className="card-title">
+                <span className="icon-chip">
+                  <ListChecks size={13} />
+                </span>
+                Qué incluye cada plan
+              </div>
+              <div className="card-subtitle">
+                Límites y módulos de todos los planes, lado a lado.
+              </div>
+            </div>
+          </div>
+          <PlanComparison catalog={catalogQuery.data} currentPlanKey={subscription.plan.key} />
+        </section>
+      )}
 
       <Modal
         open={Boolean(confirmPlan)}

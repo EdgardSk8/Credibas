@@ -66,10 +66,12 @@ export interface SubscriptionConfig {
   billingCycle: BillingCycle;
   moduleKeys: string[];
   addons: Array<{ key: string; quantity: number }>;
+  /** Objetivos por métrica (p. ej. `{ users: 300 }`): el precio se prorratea. */
+  limits?: Record<string, number>;
 }
 
 export interface QuoteLine {
-  kind: 'plan' | 'module' | 'addon';
+  kind: 'plan' | 'module' | 'addon' | 'limit';
   key: string;
   quantity: number;
   unitCents: number;
@@ -212,12 +214,47 @@ export function quoteSubscription(catalog: PlanCatalog, config: SubscriptionConf
   }
 
   const effectiveLimits = applyAddonLimits(catalog.plan.limits, addonLimits);
+  let limitsMonthlyCents = 0;
+
+  // Objetivos por métrica: se cobra solo el excedente sobre el plan, prorrateado.
+  for (const [metric, rawTarget] of Object.entries(config.limits ?? {})) {
+    const base = effectiveLimits[metric];
+    if (base === undefined) continue;
+
+    const target = Math.floor(Number(rawTarget));
+    if (!Number.isFinite(target)) {
+      throw new PricingError('addon_quantity_invalid', 'El valor del límite no es válido.', { metric });
+    }
+    if (target <= base) continue;
+
+    const addon = catalog.addons.find((item) => item.metric === metric && item.isActive && item.maxQuantity > 0);
+    if (!addon) {
+      throw new PricingError('addon_not_available', 'Este plan no permite ampliar ese límite.', { metric });
+    }
+
+    const extra = target - base;
+    const maxTarget = base + addon.maxQuantity * addon.unitAmount;
+    if (target > maxTarget) {
+      throw new PricingError('addon_quantity_exceeded', `El máximo para este plan es ${maxTarget}.`, {
+        metric,
+        maxTarget,
+        target,
+      });
+    }
+
+    const cycleCents = priceFor(config.billingCycle, addon.priceMonthlyCents, addon.priceYearlyCents);
+    const totalCents = Math.ceil((extra * cycleCents) / addon.unitAmount);
+    lines.push({ kind: 'limit', key: metric, quantity: extra, unitCents: totalCents, totalCents });
+    limitsMonthlyCents += Math.ceil((extra * addon.priceMonthlyCents) / addon.unitAmount);
+    effectiveLimits[metric] = target;
+  }
 
   const totalCents = lines.reduce((sum, line) => sum + line.totalCents, 0);
   const monthlyTotal =
     catalog.plan.priceMonthlyCents +
     optionalModules.reduce((sum, key) => sum + (modulesByKey.get(key)?.priceMonthlyCents ?? 0), 0) +
-    config.addons.reduce((sum, item) => sum + (addonsByKey.get(item.key)?.priceMonthlyCents ?? 0) * item.quantity, 0);
+    config.addons.reduce((sum, item) => sum + (addonsByKey.get(item.key)?.priceMonthlyCents ?? 0) * item.quantity, 0) +
+    limitsMonthlyCents;
   const monthlyEquivalentCents = config.billingCycle === 'yearly' ? monthlyTotal * 12 : totalCents;
   const discountCents = config.billingCycle === 'yearly' ? Math.max(0, monthlyEquivalentCents - totalCents) : 0;
 

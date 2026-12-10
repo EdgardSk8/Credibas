@@ -31,6 +31,7 @@ export interface SubscriptionRow {
   grace_ends_at: number | null;
   cancel_at_period_end: number;
   canceled_at: number | null;
+  custom_limits_json: string;
   created_at: number;
   updated_at: number;
 }
@@ -73,7 +74,7 @@ export interface SubscriptionWithPlan extends SubscriptionRow {
 export async function getSubscription(db: Db, orgId: string): Promise<SubscriptionWithPlan | null> {
   const subscription = await db.first<SubscriptionRow>(
     `SELECT id, org_id, plan_id, status, billing_cycle, trial_ends_at, current_period_start, current_period_end,
-            grace_ends_at, cancel_at_period_end, canceled_at, created_at, updated_at
+            grace_ends_at, cancel_at_period_end, canceled_at, custom_limits_json, created_at, updated_at
        FROM subscriptions WHERE org_id = ?`,
     [orgId],
   );
@@ -127,7 +128,8 @@ export async function changeSubscriptionPlan(
   await db.run(
     `UPDATE subscriptions
         SET plan_id = ?, billing_cycle = ?, status = COALESCE(?, status), current_period_start = ?,
-            current_period_end = ?, grace_ends_at = ?, cancel_at_period_end = 0, canceled_at = NULL, updated_at = ?
+            current_period_end = ?, grace_ends_at = ?, cancel_at_period_end = 0, canceled_at = NULL,
+            custom_limits_json = '{}', updated_at = ?
       WHERE org_id = ?`,
     [
       input.planId,
@@ -419,7 +421,8 @@ export async function activateSubscriptionForPeriod(
   await db.run(
     `UPDATE subscriptions
         SET plan_id = ?, billing_cycle = ?, status = 'active', current_period_start = ?, current_period_end = ?,
-            grace_ends_at = ?, cancel_at_period_end = 0, canceled_at = NULL, updated_at = ?
+            grace_ends_at = ?, cancel_at_period_end = 0, canceled_at = NULL,
+            custom_limits_json = '{}', updated_at = ?
       WHERE org_id = ?`,
     [input.planId, input.billingCycle, periodStart, periodEnd, periodEnd + Math.max(0, input.graceDays ?? 0) * DAY_MS, now, input.orgId],
   );
@@ -574,6 +577,11 @@ export interface SubscriptionRequestRow {
   status: 'pending' | 'approved' | 'rejected' | 'canceled';
   note: string | null;
   admin_note: string | null;
+  module_keys_json: string;
+  addons_json: string;
+  limits_json: string;
+  amount_cents: number;
+  currency: string | null;
   created_at: number;
   resolved_at: number | null;
   resolved_by: string | null;
@@ -590,7 +598,8 @@ export interface SubscriptionRequestView extends SubscriptionRequestRow {
 }
 
 const REQUEST_SELECT = `SELECT r.id, r.org_id, r.requested_by, r.plan_id, r.billing_cycle, r.status, r.note,
-        r.admin_note, r.created_at, r.resolved_at, r.resolved_by,
+        r.admin_note, r.module_keys_json, r.addons_json, r.limits_json, r.amount_cents,
+        r.created_at, r.resolved_at, r.resolved_by,
         o.name AS org_name, p.key AS plan_key, p.name AS plan_name,
         p.price_monthly_cents, p.price_yearly_cents, p.currency,
         u.email AS requester_email
@@ -616,14 +625,40 @@ export async function getSubscriptionRequestById(db: Db, id: string): Promise<Su
 
 export async function createSubscriptionRequest(
   db: Db,
-  input: { orgId: string; requestedBy: string; planId: string; billingCycle: 'monthly' | 'yearly'; note?: string | null },
+  input: {
+    orgId: string;
+    requestedBy: string;
+    planId: string;
+    billingCycle: 'monthly' | 'yearly';
+    moduleKeys?: string[];
+    addons?: Array<{ key: string; quantity: number }>;
+    limits?: Record<string, number>;
+    amountCents?: number;
+    currency?: string | null;
+    note?: string | null;
+  },
   now: number,
 ): Promise<string> {
   const id = newId('sreq');
   await db.run(
-    `INSERT INTO subscription_requests (id, org_id, requested_by, plan_id, billing_cycle, status, note, created_at)
-     VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)`,
-    [id, input.orgId, input.requestedBy, input.planId, input.billingCycle, input.note ?? null, now],
+    `INSERT INTO subscription_requests
+       (id, org_id, requested_by, plan_id, billing_cycle, status, note,
+        module_keys_json, addons_json, limits_json, amount_cents, currency, created_at)
+     VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      id,
+      input.orgId,
+      input.requestedBy,
+      input.planId,
+      input.billingCycle,
+      input.note ?? null,
+      JSON.stringify(input.moduleKeys ?? []),
+      JSON.stringify(input.addons ?? []),
+      JSON.stringify(input.limits ?? {}),
+      input.amountCents ?? 0,
+      input.currency ?? null,
+      now,
+    ],
   );
   return id;
 }

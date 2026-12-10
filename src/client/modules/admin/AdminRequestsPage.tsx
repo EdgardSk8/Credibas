@@ -15,6 +15,9 @@ interface AdminPlanRequest {
   orgName: string;
   planName: string;
   billingCycle: 'monthly' | 'yearly';
+  moduleKeys: string[];
+  addons: Array<{ key: string; quantity: number }>;
+  limits: Record<string, number>;
   amountCents: number;
   currency: string;
   requestedBy: string;
@@ -105,7 +108,25 @@ export function AdminRequestsPage() {
                 {items.map((request) => (
                   <tr key={request.id}>
                     <td className="cell-strong">{request.orgName}</td>
-                    <td>{request.planName}</td>
+                    <td>
+                      {request.planName}
+                      {((request.moduleKeys?.length ?? 0) > 0 || (request.addons?.length ?? 0) > 0) && (
+                        <span className="field-hint" style={{ display: 'block' }}>
+                          Personalizado: {request.moduleKeys?.length ?? 0} módulo(s)
+                          {(request.addons?.length ?? 0) > 0
+                            ? ` · ${request.addons.reduce((sum, addon) => sum + addon.quantity, 0)} complemento(s)`
+                            : ''}
+                        </span>
+                      )}
+                      {Object.keys(request.limits ?? {}).length > 0 && (
+                        <span className="field-hint" style={{ display: 'block' }}>
+                          Límites:{' '}
+                          {Object.entries(request.limits)
+                            .map(([metric, value]) => `${value.toLocaleString('es-NI')} ${metric}`)
+                            .join(' · ')}
+                        </span>
+                      )}
+                    </td>
                     <td>{request.billingCycle === 'yearly' ? 'Anual' : 'Mensual'}</td>
                     <td className="text-right numeric">{money(request.amountCents, request.currency as 'NIO' | 'USD')}</td>
                     <td>{request.requestedBy}</td>

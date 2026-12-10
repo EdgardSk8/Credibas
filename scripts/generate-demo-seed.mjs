@@ -238,6 +238,7 @@ push();
 // --- Préstamos, calendario, pagos y caja ----------------------------------------
 let paymentSeq = 1;
 let allocationSeq = 1;
+const INSTALLMENTS = [];
 const registerWindow = { first: 'reg_11111111-1111-4111-8111-111111111111', second: 'reg_22222222-2222-4222-8222-222222222222' };
 
 push('-- Cajas');
@@ -262,6 +263,7 @@ LOANS.forEach((loan, index) => {
   );
 
   schedule.forEach((row) => {
+    INSTALLMENTS.push({ loan, client: CLIENTS[loan.client].name, row });
     const installmentId = `${loanId.replace('lon_', 'ins_')}_${row.number}`;
     const paidAt = row.payment > 0 ? stamp(Math.min(row.dueOffset + 1, 0)) : 'NULL';
     const paidPrincipal = row.paidPrincipal;
@@ -320,16 +322,87 @@ push();
 
 // --- Notificaciones -------------------------------------------------------------
 push('-- Notificaciones');
-const notifications = [
-  ['installment_reminder', '3 cuotas vencen en 2 días', 'Revisa la agenda de cobros de la semana.', -1, 0],
-  ['overdue_digest', '2 cuotas vencidas', 'Hay 2 cuotas vencidas por C$ 2,450.00.', -2, 0],
-  ['collection_assignment', 'Nueva cartera asignada', 'Se te asignaron 2 clientes para gestión de cobro.', -9, 1],
-  ['payment_confirmed', 'Pago registrado', 'Se registró un pago de C$ 1,450.00 en PRE-00003.', -12, 0],
-  ['billing_payment_approved', 'Pago confirmado', 'Cobramos USD 24.90 de tu plan Professional.', -28, 0],
-];
-notifications.forEach(([type, title, body, offset, read], index) => {
+const asMoney = (cents) => `C$ ${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const outstandingOf = (row) => row.total - row.paidPrincipal - row.paidInterest;
+const clientIdOf = (loan) => id('cli', loan.client + 1);
+const activeItems = INSTALLMENTS.filter(({ loan }) => loan.status === 'active');
+const dueToday = activeItems.filter(({ row }) => row.dueOffset === 0 && row.status === 'pending');
+const overdueItems = activeItems.filter(({ row }) => row.dueOffset < 0 && (row.status === 'overdue' || row.status === 'partial'));
+const describe = ({ client, loan, row }) => `${client} (${loan.code}): ${asMoney(outstandingOf(row))}`;
+const dueBody =
+  dueToday.slice(0, 3).map(describe).join(' · ') + (dueToday.length > 3 ? ` · y ${dueToday.length - 3} más` : '');
+const overdueTotal = overdueItems.reduce((sum, item) => sum + outstandingOf(item.row), 0);
+const overdueClients = [
+  ...overdueItems
+    .reduce((map, item) => {
+      const key = item.loan.client;
+      const current = map.get(key) ?? { index: key, name: item.client, amount: 0, days: 0 };
+      current.amount += outstandingOf(item.row);
+      current.days = Math.max(current.days, -item.row.dueOffset);
+      map.set(key, current);
+      return map;
+    }, new Map())
+    .values(),
+].sort((a, b) => b.amount - a.amount);
+const overdueBody =
+  overdueClients.slice(0, 3).map((c) => `${c.name}: ${asMoney(c.amount)} (${c.days} días)`).join(' · ') +
+  (overdueClients.length > 3 ? ` · y ${overdueClients.length - 3} clientes más` : '');
+const demoPayment = INSTALLMENTS.find(({ loan, row }) => loan.code === 'PRE-00003' && row.number === 2);
+
+const clientJson = ({ client, loan, row }) =>
+  `json_object('id', ${q(clientIdOf(loan))}, 'name', ${q(client)}, 'loan', ${q(loan.code)}, 'amountCents', ${outstandingOf(row)})`;
+const notifications = [];
+if (dueToday.length > 0) {
+  notifications.push([
+    'installment_reminder',
+    dueToday.length === 1 ? '1 cuota vence hoy' : `${dueToday.length} cuotas vencen hoy`,
+    dueBody,
+    `json_object('date', date('now'), 'count', ${dueToday.length}, 'clients', json_array(${dueToday.slice(0, 3).map(clientJson).join(', ')}))`,
+    -1,
+    0,
+  ]);
+}
+if (overdueItems.length > 0) {
+  const topClients = overdueClients
+    .slice(0, 3)
+    .map(
+      (c) =>
+        `json_object('id', ${q(id('cli', c.index + 1))}, 'name', ${q(c.name)}, 'amountCents', ${c.amount}, 'days', ${c.days})`,
+    )
+    .join(', ');
+  notifications.push([
+    'overdue_digest',
+    `${overdueItems.length} cuotas vencidas · ${asMoney(overdueTotal)}`,
+    overdueBody,
+    `json_object('count', ${overdueItems.length}, 'clientCount', ${overdueClients.length}, 'amountCents', ${overdueTotal}, 'asOfDate', date('now'), 'topClients', json_array(${topClients}))`,
+    -2,
+    0,
+  ]);
+}
+if (demoPayment) {
+  notifications.push([
+    'payment_confirmed',
+    `Pago recibido de ${demoPayment.client}`,
+    `${demoPayment.client} abonó ${asMoney(demoPayment.row.payment)} de la cuota 2 de PRE-00003.`,
+    `json_object('clientId', ${q(clientIdOf(demoPayment.loan))}, 'clientName', ${q(demoPayment.client)}, 'amountCents', ${demoPayment.row.payment})`,
+    -12,
+    0,
+  ]);
+}
+notifications.push(
+  [
+    'collection_assignment',
+    '2 clientes asignados a cobro',
+    `Se asignaron ${CLIENTS[8].name} (PRE-00011) y ${CLIENTS[4].name} (PRE-00007) a gestión de cobro.`,
+    `json_object('clientIds', json_array(${q(id('cli', 9))}, ${q(id('cli', 5))}), 'clientName', ${q(CLIENTS[8].name)})`,
+    -9,
+    1,
+  ],
+  ['billing_payment_approved', 'Pago confirmado', 'Cobramos USD 24.90 de tu plan Professional.', q('{}'), -28, 0],
+);
+notifications.forEach(([type, title, body, dataSql, offset, read], index) => {
   push(
-    `INSERT INTO notifications (id, org_id, user_id, type, title, body, channel, status, data_json, created_at, sent_at, read_at) VALUES (${q(id('ntf', index + 1))}, ${q(ORG)}, ${q(USR_OWNER)}, ${q(type)}, ${q(title)}, ${q(body)}, 'in_app', ${q(read ? 'read' : 'sent')}, '{}', ${stamp(offset, 9)}, ${stamp(offset, 9)}, ${read ? stamp(offset, 10) : 'NULL'});`,
+    `INSERT INTO notifications (id, org_id, user_id, type, title, body, channel, status, data_json, created_at, sent_at, read_at) VALUES (${q(id('ntf', index + 1))}, ${q(ORG)}, ${q(USR_OWNER)}, ${q(type)}, ${q(title)}, ${q(body)}, 'in_app', ${q(read ? 'read' : 'sent')}, ${dataSql}, ${stamp(offset, 9)}, ${stamp(offset, 9)}, ${read ? stamp(offset, 10) : 'NULL'});`,
   );
 });
 push();

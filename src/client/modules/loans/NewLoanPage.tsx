@@ -11,6 +11,7 @@ import { LoanFormFields } from './LoanFormFields';
 import { buildLoanPayload, defaultLoanForm, previewLoan, type LoanFormValues } from './loan-form';
 import { api, buildQuery, errorMessage } from '../../lib/api';
 import { money, dateShort } from '../../lib/format';
+import { createUuid } from '../../lib/ids';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../components/ui/Toasts';
 import type { ClientSummary, Paginated } from '@shared/types';
@@ -25,7 +26,7 @@ export function NewLoanPage() {
 
   const [values, setValues] = useState<LoanFormValues>(() => defaultLoanForm(currency));
   const [clientId, setClientId] = useState(preselectedClient);
-  const [idempotencyKey] = useState(() => crypto.randomUUID());
+  const [idempotencyKey] = useState(() => createUuid());
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 

@@ -77,6 +77,32 @@ export const adminRoutes = new Hono<AppEnv>();
 
 adminRoutes.use('*', requireAuth, requirePlatformAdmin);
 
+function parseStoredList<T>(value: string | null | undefined): T[] {
+  if (!value) return [];
+  try {
+    const parsed = JSON.parse(value) as unknown;
+    return Array.isArray(parsed) ? (parsed as T[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function parseStoredObject(value: string | null | undefined): Record<string, number> {
+  if (!value) return {};
+  try {
+    const parsed = JSON.parse(value) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const result: Record<string, number> = {};
+    for (const [key, item] of Object.entries(parsed)) {
+      const numeric = Number(item);
+      if (Number.isFinite(numeric)) result[key] = Math.floor(numeric);
+    }
+    return result;
+  } catch {
+    return {};
+  }
+}
+
 async function planSummaries(db: ReturnType<typeof dbFrom>) {
   const plans = await listAllPlans(db);
   return Promise.all(
@@ -592,7 +618,15 @@ adminRoutes.get('/subscription-requests', async (c) => {
       planKey: item.plan_key,
       planName: item.plan_name,
       billingCycle: item.billing_cycle,
-      amountCents: item.billing_cycle === 'yearly' ? item.price_yearly_cents : item.price_monthly_cents,
+      moduleKeys: parseStoredList<string>(item.module_keys_json),
+      addons: parseStoredList<{ key: string; quantity: number }>(item.addons_json),
+      limits: parseStoredObject(item.limits_json),
+      amountCents:
+        Number(item.amount_cents ?? 0) > 0
+          ? Number(item.amount_cents)
+          : item.billing_cycle === 'yearly'
+            ? item.price_yearly_cents
+            : item.price_monthly_cents,
       currency: item.currency,
       status: item.status,
       note: item.note,
@@ -617,13 +651,41 @@ adminRoutes.post('/subscription-requests/:id/approve', async (c) => {
 
   const now = Date.now();
   const userId = c.get('userId') as string;
-  const amountCents = request.billing_cycle === 'yearly' ? plan.price_yearly_cents : plan.price_monthly_cents;
+  const moduleKeys = parseStoredList<string>(request.module_keys_json);
+  const addons = parseStoredList<{ key: string; quantity: number }>(request.addons_json);
+  const limits = parseStoredObject(request.limits_json);
+  const requestedAmount = Number(request.amount_cents ?? 0);
+  const amountCents =
+    requestedAmount > 0
+      ? requestedAmount
+      : request.billing_cycle === 'yearly'
+        ? plan.price_yearly_cents
+        : plan.price_monthly_cents;
 
   await activateSubscriptionForPeriod(
     db,
     { orgId: request.org_id, planId: plan.id, billingCycle: request.billing_cycle, graceDays: plan.grace_days },
     now,
   );
+
+  if (moduleKeys.length > 0 || addons.length > 0 || Object.keys(limits).length > 0) {
+    await applySubscriptionConfig(
+      db,
+      {
+        orgId: request.org_id,
+        config: {
+          planKey: plan.key,
+          billingCycle: request.billing_cycle,
+          moduleKeys,
+          addons,
+          limits,
+        },
+        actorUserId: userId,
+      },
+      now,
+    );
+  }
+
   await resolveSubscriptionRequest(db, { id: request.id, status: 'approved', resolvedBy: userId }, now);
 
   if (amountCents > 0) {
@@ -652,7 +714,7 @@ adminRoutes.post('/subscription-requests/:id/approve', async (c) => {
       orgId: request.org_id,
       subscriptionId: subscription.id,
       type: 'plan_request_approved',
-      data: { planKey: plan.key, billingCycle: request.billing_cycle, amountCents },
+      data: { planKey: plan.key, billingCycle: request.billing_cycle, moduleKeys, addons, limits, amountCents },
       actorUserId: userId,
     },
     now,
@@ -666,7 +728,7 @@ adminRoutes.post('/subscription-requests/:id/approve', async (c) => {
       action: 'admin.subscription_request_approved',
       entityType: 'subscription_request',
       entityId: request.id,
-      after: { plan: plan.key, billingCycle: request.billing_cycle, amountCents },
+      after: { plan: plan.key, billingCycle: request.billing_cycle, moduleKeys, addons, limits, amountCents },
     },
     now,
   );
