@@ -114,6 +114,7 @@ Secretos requeridos en GitHub:
 
 - Proyecto Pages: `credibas`, rama de producción: `preview`. Cada push a `preview` reconstruye el sitio automáticamente; `main` queda reservado para el Worker de producción.
 - Build: `npm run build`, salida `dist/client`, Node 22.
+- SPA: Pages no tiene `not_found_handling`, así que el postbuild escribe `dist/client/_redirects` cuando `CF_PAGES=1`. El Worker no sube ese archivo y usa `not_found_handling`.
 - API: `functions/api/[[route]].ts` reutiliza la misma app Hono del Worker.
 - Bindings: **D1 y R2 de staging**, nunca `credibas-db` ni `credibas-files` de producción. Pages no soporta Queues ni Cron; `enqueueJob` omite los envíos a cola en ese entorno.
 - Variables y secretos: `APP_ENV=staging`, `EMAIL_PROVIDER=console` o relay de staging, `APP_URL=https://credibas.pages.dev`, Turnstile de prueba. Se administran en el dashboard de Pages (Settings → Variables and Secrets).

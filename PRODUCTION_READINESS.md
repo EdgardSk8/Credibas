@@ -102,7 +102,7 @@ El workflow pasa `${{ secrets.CLOUDFLARE_API_TOKEN }}` a `cloudflare/wrangler-ac
 | **F-11** | **P2** | Endurecimiento de autenticación insuficiente. | `core.ts:20-53` CSRF permite requests sin Origin/Referer; `passwords.ts:7` PBKDF2 máximo 100k; `sessions.ts:28` TTL 30 días sin idle; `rate-limits.ts:54` bloqueo por identifier permite DoS. | CSRF residual, resistencia a cracking menor que OWASP, sesiones largas y bloqueo de cuentas. | Exigir `Sec-Fetch-Site`/Origin fail-closed; evaluar Argon2/scrypt o compensar; idle timeout; lockout por IP+identifier con captcha. |
 | **F-12** | **P2** | Inyección HTML en correos de contacto y plantillas. | `public.ts:110-126` interpola nombre/email/mensaje en HTML; `emails.ts:50,76,94` interpola nombres/organización sin escapar; `subject` incluye nombre. | Phishing/HTML injection en correos internos y a clientes; posible header injection según proveedor. | Escapar HTML, validar CRLF en asuntos, usar plantillas con escape y límites. |
 | **F-13** | **P2** | Accesibilidad y robustez de frontend. | Lighthouse: contraste y orden de encabezados; 401 en consola; no hay ErrorBoundary en `src/client/app/App.tsx`. | Usuarios con baja visión o lectores de pantalla; pantalla en blanco ante error de render. | Corregir contraste/jerarquía; manejar 401 silenciosamente en rutas públicas; añadir ErrorBoundary. |
-| **F-14** | **P3** | Deuda operativa y documental. | 7 avisos dev en `npm audit`; `security.txt` ausente; `/app` exacto indexable; `_redirects` inválido; docs con IDs/Pages desactualizados. | Ruido de seguridad, SEO y confusión operativa. | Actualizar dependencias dev; añadir `security.txt`; corregir `_headers`/`_redirects`; alinear docs y config. |
+| **F-14** | **P3** | Deuda operativa y documental. | 7 avisos dev en `npm audit`; `security.txt` ausente; `/app` exacto indexable; docs con IDs/Pages desactualizados. | Ruido de seguridad, SEO y confusión operativa. | Actualizar dependencias dev; añadir `security.txt`; corregir `_headers`; alinear docs y config. |
 
 ---
 
@@ -266,7 +266,7 @@ El workflow pasa `${{ secrets.CLOUDFLARE_API_TOKEN }}` a `cloudflare/wrangler-ac
 | OPS-10 | Dominio/TLS. | Pendiente | `workers.dev`/Pages; no dominio propio. | Medio. | Dominio, DNS, Turnstile y APP_URL. | P2 |
 | OPS-11 | Source maps privados. | Fallido | `vite.config.ts:17`; map público 129 fuentes. | Alto. | Desactivar/ocultar y bloquear `.map`. | P1 |
 | OPS-12 | `.dev.vars` fuera de artefactos. | Fallido | Build copia `.dev.vars` (425 B) a `dist/credibas`; no se sirve como asset, pero es higiene deficiente. | Medio. | Excluir del output/CI artifacts. | P2 |
-| OPS-13 | `_redirects` válido. | Fallido | `public/_redirects`: `/* /index.html 200` genera warning de loop; SPA fallback lo cubre. | Bajo. | Eliminar o corregir regla. | P3 |
+| OPS-13 | `_redirects` válido. | Corregido | `public/_redirects` eliminado: el Worker usa `not_found_handling: single-page-application` y Pages lo regenera en el postbuild cuando `CF_PAGES=1`. | Bajo. | — | P3 |
 | OPS-14 | Assets/SEO shells. | Aprobado | `seoShells`; 12 HTML + sitemap; build. | Bajo. | Mantener. | P2 |
 | OPS-15 | Pages Functions reutiliza app. | Aprobado | `functions/api/[[route]].ts` importa `app`. | Bajo. | Mantener. | P2 |
 | OPS-16 | Docs alineadas con config. | Fallido | Docs dicen placeholders; `wrangler` tiene ID real; docs dicen Pages preview con D1 producción. | Alto. | Actualizar y separar entornos. | P2 |
