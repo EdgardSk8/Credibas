@@ -22,6 +22,8 @@ node scripts/generate-brand-assets.mjs
 
 El comando **falla con un mensaje claro** si `LOGO.png` no existe. No hay placeholders genéricos.
 
+La portada tiene su propia composición social (`public/og/inicio.png`): monograma y wordmark grandes, titular y la misma paleta clara del resto de `/og`. Se regenera con `npm run assets:og:inicio`, que reutiliza `public/brand/logo-mark.png`; si cambia la imagen, sube `?v=` en `index.html` y `src/shared/seo-routes.mjs` para refrescar la caché de las redes.
+
 ---
 
 ## 2. Archivos generados
@@ -37,6 +39,7 @@ El comando **falla con un mensaje claro** si `LOGO.png` no existe. No hay placeh
 | `public/android-chrome-512x512.png` | 512×512 | Android / splash / instalación |
 | `public/android-chrome-maskable-512x512.png` | 512×512 | Android con máscara (contenido dentro de la zona segura) |
 | `public/og-image.png` | 1200×630 | Open Graph, Twitter/X, WhatsApp, LinkedIn, Telegram, Discord |
+| `public/og/inicio.png` | 1200×630 | Vista previa social de la portada, con la marca en primer plano |
 | `public/brand/logo-mark.png` | 1200 px de ancho | Monograma transparente para la interfaz |
 | `public/brand/logo-mark.webp` | 1200 px | Variante moderna |
 | `public/brand/logo-tile.png` | 512×512 | Icono cuadrado con fondo de marca |

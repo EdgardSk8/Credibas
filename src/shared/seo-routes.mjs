@@ -35,7 +35,7 @@ export const PUBLIC_ROUTES = [
       'Gestiona clientes, préstamos y cuotas; pagos con distribución automática y control de caja, cartera y mora. Cada operación auditada. Prueba gratis 15 días.',
     priority: 1.0,
     changeFrequency: 'weekly',
-    image: '/og/inicio.png?v=1',
+    image: '/og/inicio.png?v=2',
     imageAlt: 'Credibas — controla tus créditos y finanzas',
     schema: 'home',
   },

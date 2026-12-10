@@ -1875,7 +1875,7 @@
 
 .client-profile-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3);
   margin-bottom: var(--space-3);
 }
@@ -1946,8 +1946,12 @@
 }
 
 .client-profile-meta-grid .meta-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.15rem;
+  align-items: start;
+  justify-content: initial;
   min-width: 0;
-  flex-wrap: wrap;
 }
 
 .client-profile-meta-grid .meta-row span {
@@ -1958,19 +1962,15 @@
   min-width: 0;
   max-width: 100%;
   overflow-wrap: anywhere;
+  text-align: left;
 }
 
 .client-profile-address {
   grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.1rem;
-  align-items: start;
 }
 
 .client-profile-address strong {
   max-width: none;
-  overflow-wrap: anywhere;
   text-align: left;
 }
 
@@ -2110,6 +2110,27 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3);
   margin-top: var(--space-3);
+}
+
+/* Tabla de clientes: todo centrado excepto Cliente y Contacto. */
+.client-table th,
+.client-table td {
+  text-align: center;
+}
+
+.client-table th:nth-child(1),
+.client-table td:nth-child(1),
+.client-table th:nth-child(2),
+.client-table td:nth-child(2) {
+  text-align: left;
+}
+
+.client-table td.cell-actions {
+  text-align: center;
+}
+
+.client-table .cell-actions .icon-button {
+  display: inline-grid;
 }
 
 /* Tabla de préstamos del cliente centrada. */

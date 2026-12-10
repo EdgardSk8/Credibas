@@ -43,6 +43,13 @@ npm run db:migrate:remote
 
 La migración `0002_seed.sql` inserta permisos, planes y límites. Es idempotente por diseño (solo se ejecuta una vez por D1).
 
+Si el sitio publica el botón **Ver demo**, siembra también la organización de demostración.
+Sin ella, `POST /api/public/demo` responde `404 demo_unavailable` y la demo no abre en producción:
+
+```bash
+npm run db:seed:demo:remote
+```
+
 ## 4. Secretos
 
 ```bash

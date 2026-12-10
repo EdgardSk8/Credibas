@@ -239,7 +239,7 @@ export function ClientDetailPage() {
               <span>
                 <Mail size={13} /> Correo
               </span>
-              <strong style={{ wordBreak: 'break-all' }}>{client.email ?? '—'}</strong>
+              <strong>{client.email ?? '—'}</strong>
             </div>
             <div className="meta-row client-profile-address">
               <span>Dirección</span>

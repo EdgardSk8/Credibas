@@ -556,6 +556,17 @@
   border-radius: var(--radius-lg);
   overflow: auto;
   background: var(--surface-1);
+  scrollbar-width: thin;
+  scrollbar-color: var(--accent) transparent;
+}
+
+.table-wrap::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.table-wrap::-webkit-scrollbar-thumb {
+  border-width: 1px;
 }
 
 .table {

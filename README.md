@@ -85,6 +85,7 @@ En Windows, ejecuta `iniciar-servidor.bat` (doble clic). Levanta Vite en `0.0.0.
 | `npm run db:migrate:local` | Aplica migraciones a D1 local |
 | `npm run db:migrate:remote` | Aplica migraciones a D1 remoto |
 | `npm run db:seed:demo` | Carga datos de demostración (solo local/desarrollo) |
+| `npm run db:seed:demo:remote` | Carga la demo en D1 remoto (producción) |
 
 ## Documentación
 

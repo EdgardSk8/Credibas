@@ -8,7 +8,7 @@ sin crear cuenta. Se abre desde el botón **Ver demo** de la portada.
 1. El visitante pulsa **Ver demo**.
 2. `POST /api/public/demo` busca la organización con slug `financiera-demo`, elige un
    miembro **sin privilegios de plataforma** y crea una sesión marcada como demo
-   (`sessions.is_demo = 1`, 8 horas de vigencia, 20 solicitudes por IP cada 10 minutos).
+   (`sessions.is_demo = 1`, 8 horas de vigencia, 10 solicitudes por IP cada 10 minutos).
 3. La sesión entra directamente al panel con todos los datos de la demo.
 
 **La demo es de solo lectura.** El middleware `blockDemoWrites` rechaza cualquier
@@ -57,9 +57,14 @@ demostración.
 ## Publicar la demo
 
 ```bash
-npm run db:migrate:remote
-npx wrangler d1 execute credibas-db --remote --file=./seeds/demo.sql
+npm run db:migrate:remote       # primero el esquema
+npm run db:seed:demo:remote     # luego la organización y sus datos
 ```
+
+Sin este paso, `POST /api/public/demo` responde `404 demo_unavailable`: la
+organización `financiera-demo` no existe en la base remota y el botón **Ver demo**
+falla en producción. El seed es idempotente para organización y usuarios y
+reconstruye solo los datos de la demo.
 
 ## Pendiente
 

@@ -353,10 +353,10 @@ export function ClientsPage() {
                   <th>Cliente</th>
                   <th>Contacto</th>
                   <th>Préstamos</th>
-                  <th className="text-right">Pendiente</th>
-                  <th className="text-right">Vencido</th>
+                  <th>Pendiente</th>
+                  <th>Vencido</th>
                   <th>Estado</th>
-                  <th className="text-right">Acciones</th>
+                  <th>Acciones</th>
                 </tr>
               </thead>
               <tbody>
@@ -383,8 +383,11 @@ export function ClientsPage() {
                         {client.stats?.activeLoans ?? 0} activo(s)
                       </Badge>
                     </td>
-                    <td className="text-right numeric">{money(client.stats?.outstandingCents ?? 0, currency)}</td>
-                    <td className="text-right numeric" style={{ color: (client.stats?.overdueCents ?? 0) > 0 ? 'var(--danger)' : undefined }}>
+                    <td className="numeric">{money(client.stats?.outstandingCents ?? 0, currency)}</td>
+                    <td
+                      className="numeric"
+                      style={{ color: (client.stats?.overdueCents ?? 0) > 0 ? 'var(--danger)' : undefined }}
+                    >
                       {money(client.stats?.overdueCents ?? 0, currency)}
                     </td>
                     <td>
@@ -393,11 +396,10 @@ export function ClientsPage() {
                     <td className="cell-actions">
                       <Link
                         to={`/app/clientes/${client.id}`}
-                        className="btn btn-sm"
+                        className="icon-button"
                         aria-label={`Ver ficha de ${client.fullName}`}
                       >
-                        <Eye size={13} />
-                        Acciones
+                        <Eye size={15} />
                       </Link>
                     </td>
                   </tr>
