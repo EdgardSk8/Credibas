@@ -99,6 +99,13 @@ En Windows, ejecuta `iniciar-servidor.bat` (doble clic). Levanta Vite en `0.0.0.
 - [Suscripciones y planes](docs/SUBSCRIPTIONS.md)
 - [Cambios](docs/CHANGELOG.md)
 
+## Decisiones
+
+- El administrador de la cuenta crea usuarios directamente desde **Configuración → Equipo**, sin depender de un correo real.
+- Si no se indica correo, se genera `nombre@credibas.nic` (dominio configurable con `MEMBER_EMAIL_DOMAIN`), por ejemplo `edgardtellez@credibas.nic`.
+- La contraseña temporal se muestra una sola vez al administrador y nunca se guarda en claro, se envía por correo ni se registra en auditoría.
+- El rol asignado nunca puede tener más permisos que el usuario que crea la cuenta.
+
 ## Reglas del proyecto
 
 - Todos los importes se calculan y persisten en centavos; las tasas en puntos base.

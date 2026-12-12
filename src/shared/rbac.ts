@@ -127,6 +127,79 @@ export const ROLE_LABELS: Record<RoleKey, string> = {
   viewer: 'Consulta',
 };
 
+/** Roles que un administrador puede asignar al crear o invitar usuarios. */
+export const ASSIGNABLE_ROLE_KEYS: RoleKey[] = ['admin', 'supervisor', 'collector', 'viewer'];
+
+export const PERMISSION_LABELS: Record<Permission, string> = {
+  'org.read': 'Ver el negocio',
+  'org.update': 'Editar datos del negocio',
+  'org.settings': 'Configurar políticas de cobro',
+  'members.read': 'Ver equipo y roles',
+  'members.invite': 'Crear e invitar usuarios',
+  'members.update': 'Cambiar roles y estado',
+  'members.remove': 'Remover miembros',
+  'clients.read': 'Ver clientes',
+  'clients.write': 'Crear y editar clientes',
+  'clients.delete': 'Desactivar clientes',
+  'clients.documents': 'Gestionar documentos',
+  'loans.read': 'Ver préstamos y cuotas',
+  'loans.write': 'Crear préstamos',
+  'loans.adjust': 'Ajustar o reestructurar',
+  'loans.cancel': 'Cancelar préstamos',
+  'payments.read': 'Ver pagos',
+  'payments.write': 'Registrar pagos',
+  'payments.reverse': 'Revertir pagos',
+  'collections.read': 'Ver agenda de cobros',
+  'collections.write': 'Registrar gestiones de cobro',
+  'cash.read': 'Ver caja',
+  'cash.write': 'Registrar movimientos de caja',
+  'cash.close': 'Abrir y cerrar caja',
+  'reports.read': 'Ver reportes',
+  'reports.export': 'Exportar reportes',
+  'billing.read': 'Ver suscripción',
+  'billing.manage': 'Gestionar facturación',
+  'audit.read': 'Ver auditoría',
+};
+
+export const PERMISSION_GROUP_LABELS: Record<string, string> = {
+  organization: 'Negocio',
+  members: 'Equipo',
+  clients: 'Clientes',
+  loans: 'Préstamos',
+  payments: 'Pagos',
+  collections: 'Cobros',
+  cash: 'Caja',
+  reports: 'Reportes',
+  billing: 'Suscripción',
+  audit: 'Auditoría',
+};
+
+export const MODULE_LABELS: Record<string, string> = {
+  core: 'Operación financiera',
+  clients: 'Clientes',
+  reports: 'Reportes',
+  collections: 'Cobranza',
+  cash: 'Caja',
+  team: 'Equipo y roles',
+};
+
+/** Grupo visible de un permiso (`clients.read` → `clients`). */
+export function permissionGroup(permission: Permission): string {
+  return permission.split('.')[0] ?? permission;
+}
+
+/** Módulos del producto a los que un rol puede entrar según sus permisos. */
+export function roleModuleKeys(roleKey: RoleKey): string[] {
+  const permissions = new Set(roleTemplate(roleKey).permissions);
+  const modules = ['core'];
+  if (permissions.has(PERMISSIONS.clientsRead)) modules.push('clients');
+  if (permissions.has(PERMISSIONS.reportsRead)) modules.push('reports');
+  if (permissions.has(PERMISSIONS.collectionsRead)) modules.push('collections');
+  if (permissions.has(PERMISSIONS.cashRead)) modules.push('cash');
+  if (permissions.has(PERMISSIONS.membersRead)) modules.push('team');
+  return modules;
+}
+
 export function roleTemplate(key: RoleKey): RoleTemplate {
   const template = ROLE_TEMPLATES.find((item) => item.key === key);
   if (!template) throw new Error(`Rol desconocido: ${key}`);

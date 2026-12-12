@@ -71,6 +71,7 @@ export async function buildMeResponse(c: Context<AppEnv>): Promise<MeResponse | 
     orgSlug: item.orgSlug,
     currency: item.currency,
     timezone: item.timezone,
+    dateFormat: item.dateFormat,
     role: item.roleKey as MembershipSummary['role'],
     roleName: item.roleName,
     permissions: item.orgId === activeOrgId ? ((c.get('permissions') ?? []) as MembershipSummary['permissions']) : [],

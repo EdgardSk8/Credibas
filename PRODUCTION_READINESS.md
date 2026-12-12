@@ -163,7 +163,7 @@ El workflow pasa `${{ secrets.CLOUDFLARE_API_TOKEN }}` a `cloudflare/wrangler-ac
 | API-06 | Inyección SQL. | Aprobado | SQL parametrizado en repositorios; sin interpolación de valores. | Bajo. | Mantener y añadir SAST. | P2 |
 | API-07 | Inyección por ORDER BY. | Aprobado | Whitelists `SORTABLE` en clients/loans. | Bajo. | Mantener. | P2 |
 | API-08 | XSS en la app. | Aprobado | React escapa; no `dangerouslySetInnerHTML`. | Bajo. | Mantener. | P2 |
-| API-09 | CSP de scripts. | Aprobado | `public/_headers`: `script-src 'self'` + Turnstile; sin scripts inline. | Bajo. | Mantener. | P2 |
+| API-09 | CSP de scripts. | Aprobado | `public/_headers`: `script-src 'self'` + Turnstile + Chart.js (jsDelivr, versión fija con SRI); sin scripts inline. | Bajo. | Mantener. | P2 |
 | API-10 | CSP estricta de estilos. | Pendiente | `style-src 'self' 'unsafe-inline'`. | Medio: reduce defensa XSS. | Migrar estilos inline a clases/nonces. | P2 |
 | API-11 | Cabeceras de seguridad. | Aprobado | `secureHeaders` API; `_headers` assets; HSTS, XFO, nosniff, Referrer, Permissions. | Bajo. | Añadir `payment=()` a API. | P3 |
 | API-12 | Límite de tamaño/rate general de API. | Pendiente | No hay límite explícito para JSON; Cloudflare aplica defaults. | Medio: abuso de CPU/DB. | Límite de body y rate limit por ruta sensible. | P2 |
@@ -228,7 +228,7 @@ El workflow pasa `${{ secrets.CLOUDFLARE_API_TOKEN }}` a `cloudflare/wrangler-ac
 | DB-12 | Limpieza de tokens, sesiones y rate limits. | Aprobado | `cleanup.tokens` purga tokens, sesiones y rate limits. | Bajo. | Mantener. | P2 |
 | DB-12b | Retención de audit logs y notificaciones. | Pendiente | No hay purga de `audit_logs` ni `notifications`; solo tokens/sesiones/rate limits. | Medio: crecimiento y retención indefinida. | Definir retención y job de purga. | P2 |
 | DB-13 | IDs reales y documentación alineados. | Fallido | `wrangler.jsonc` tiene ID real; docs dicen placeholders. | Medio: confusión de entorno. | Actualizar docs o usar secrets/env. | P2 |
-| DB-14 | Exportación/eliminación de datos. | Pendiente | CSV de clientes/préstamos/pagos; no hay borrado/export completo de cuenta. | Alto legal. | Flujo de derechos de titulares y retención. | P1 |
+| DB-14 | Exportación/eliminación de datos. | Pendiente | XLSX parcial de clientes/préstamos/pagos; no hay borrado ni exportación completa de cuenta. | Alto legal. | Flujo de derechos de titulares y retención. | P1 |
 
 ### 5.6 Suscripciones, planes y límites
 
@@ -308,7 +308,7 @@ El workflow pasa `${{ secrets.CLOUDFLARE_API_TOKEN }}` a `cloudflare/wrangler-ac
 | LEG-08 | Notificación de brechas. | Pendiente | Sin runbook. | Alto. | Plan legal/técnico. | P1 |
 | LEG-09 | Contacto de seguridad. | Aprobado | `seguridad@credibas.app` en `SECURITY.md`. | Bajo. | Mantener. | P2 |
 | LEG-10 | Contacto de privacidad. | Aprobado | `tellezsoftware@gmail.com` en privacy. | Bajo. | Usar correo corporativo. | P3 |
-| LEG-11 | Exportación/eliminación de cuenta. | Pendiente | CSV parcial; sin borrado completo. | Alto. | Implementar y documentar. | P1 |
+| LEG-11 | Exportación/eliminación de cuenta. | Pendiente | XLSX parcial; sin exportación ni borrado completo de cuenta. | Alto. | Implementar y documentar. | P1 |
 | LEG-12 | Cancelación/reembolsos. | Pendiente | FAQ menciona cancelación; sin política formal. | Medio. | Política comercial. | P2 |
 | LEG-13 | SLA. | Pendiente | Sin SLA. | Medio. | Definir disponibilidad/soporte. | P2 |
 | LEG-14 | Menores/uso B2B. | Pendiente | No documentado. | Bajo. | Restringir a mayores/negocios. | P3 |

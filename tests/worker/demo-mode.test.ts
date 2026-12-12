@@ -41,7 +41,7 @@ async function seedDemoOrg(): Promise<void> {
 
   await database.run(
     `INSERT OR IGNORE INTO organizations (id, name, slug, owner_user_id, currency, status, created_at, updated_at)
-     VALUES (?, 'Financiera Demo', 'financiera-demo', ?, 'NIO', 'active', ?, ?)`,
+     VALUES (?, 'Financiera Credibas', 'financiera-demo', ?, 'NIO', 'active', ?, ?)`,
     [ORG, USR_ADMIN, NOW, NOW],
   );
 

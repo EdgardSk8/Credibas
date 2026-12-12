@@ -461,7 +461,7 @@ export function LandingPage() {
                   <Check size={14} /> Estados: pendiente, parcial, pagada, vencida
                 </li>
                 <li>
-                  <Check size={14} /> Exportación a CSV para tu contador
+                  <Check size={14} /> Exportación a Excel para tu contador
                 </li>
               </ul>
             </article>

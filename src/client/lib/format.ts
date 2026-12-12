@@ -18,26 +18,102 @@ export function percentFromBps(bps: number): string {
   return `${(bps / 100).toFixed(2)}%`;
 }
 
+/**
+ * Formato de fecha del negocio (Configuración → Negocio). Se aplica a todas
+ * las fechas visibles; el orden predeterminado es día/mes/año.
+ *
+ * La preferencia vive en `globalThis` para que cualquier copia del módulo
+ * (por ejemplo, durante el recambio en caliente de Vite) vea el mismo valor.
+ */
+type DateFormatPreference = 'dd/MM/yyyy' | 'MM/dd/yyyy' | 'yyyy-MM-dd';
+
+const DATE_FORMAT_KEY = '__credibasDateFormat';
+const DEFAULT_DATE_FORMAT: DateFormatPreference = 'dd/MM/yyyy';
+
+function normalizeDateFormat(format: string | null | undefined): DateFormatPreference {
+  return format === 'MM/dd/yyyy' || format === 'yyyy-MM-dd' ? format : DEFAULT_DATE_FORMAT;
+}
+
+export function setDateFormatPreference(format: string | null | undefined): void {
+  (globalThis as unknown as Record<string, unknown>)[DATE_FORMAT_KEY] = normalizeDateFormat(format);
+}
+
+function currentDateFormat(): DateFormatPreference {
+  const stored = (globalThis as unknown as Record<string, unknown>)[DATE_FORMAT_KEY];
+  return normalizeDateFormat(typeof stored === 'string' ? stored : undefined);
+}
+
+function pad2(value: number): string {
+  return String(value).padStart(2, '0');
+}
+
+function formatDateParts(year: string, month: string, day: string): string {
+  switch (currentDateFormat()) {
+    case 'MM/dd/yyyy':
+      return `${month}/${day}/${year}`;
+    case 'yyyy-MM-dd':
+      return `${year}-${month}-${day}`;
+    default:
+      return `${day}/${month}/${year}`;
+  }
+}
+
+function dateOnlyParts(value: string): { year: string; month: string; day: string } | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return null;
+  return { year: match[1] as string, month: match[2] as string, day: match[3] as string };
+}
+
+function zonedParts(
+  date: Date,
+  timezone: string,
+): { year: string; month: string; day: string; hour: string; minute: string } {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: timezone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(date);
+  const value = (type: string): string => parts.find((part) => part.type === type)?.value ?? '';
+  return {
+    year: value('year'),
+    month: value('month'),
+    day: value('day'),
+    hour: value('hour') === '24' ? '00' : value('hour'),
+    minute: value('minute'),
+  };
+}
+
 export function dateLong(iso: string | null | undefined, timezone = 'America/Managua'): string {
   if (!iso) return '—';
+  const dateOnly = dateOnlyParts(iso);
+  if (dateOnly) return formatDateParts(dateOnly.year, dateOnly.month, dateOnly.day);
+
   const date = new Date(iso);
-  return new Intl.DateTimeFormat('es-NI', { dateStyle: 'medium', timeZone: timezone }).format(date);
+  if (Number.isNaN(date.getTime())) return '—';
+  const parts = zonedParts(date, timezone);
+  return formatDateParts(parts.year, parts.month, parts.day);
 }
 
 export function dateShort(value: string | null | undefined): string {
   if (!value) return '—';
-  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
-  const date = dateOnly ? new Date(`${value}T12:00:00Z`) : new Date(value);
-  return new Intl.DateTimeFormat('es-NI', { day: '2-digit', month: 'short', year: 'numeric' }).format(date);
+  const dateOnly = dateOnlyParts(value);
+  if (dateOnly) return formatDateParts(dateOnly.year, dateOnly.month, dateOnly.day);
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  return formatDateParts(String(date.getFullYear()), pad2(date.getMonth() + 1), pad2(date.getDate()));
 }
 
 export function dateTime(iso: string | null | undefined, timezone = 'America/Managua'): string {
   if (!iso) return '—';
-  return new Intl.DateTimeFormat('es-NI', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone: timezone,
-  }).format(new Date(iso));
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '—';
+  const parts = zonedParts(date, timezone);
+  return `${formatDateParts(parts.year, parts.month, parts.day)}, ${parts.hour}:${parts.minute}`;
 }
 
 export function relativeTime(iso: string | null | undefined): string {

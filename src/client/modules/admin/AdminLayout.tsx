@@ -1,9 +1,19 @@
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Boxes, Building2, CreditCard, Inbox, LayoutDashboard, LogOut, ArrowLeft, Shield, Moon, Sparkles, Wallet } from 'lucide-react';
 import { Logo } from '../../components/brand/Logo';
 import { useAuth } from '../../hooks/useAuth';
 import { useTheme } from '../../hooks/useTheme';
 import { initials } from '../../lib/format';
+
+const pageTitles: Array<{ match: RegExp; title: string }> = [
+  { match: /^\/admin$/, title: 'Resumen de la plataforma' },
+  { match: /^\/admin\/organizaciones\/[^/]+\/suscripcion$/, title: 'Suscripción de la organización' },
+  { match: /^\/admin\/organizaciones$/, title: 'Organizaciones' },
+  { match: /^\/admin\/planes$/, title: 'Planes' },
+  { match: /^\/admin\/catalogo$/, title: 'Catálogo' },
+  { match: /^\/admin\/pagos$/, title: 'Pagos de la plataforma' },
+  { match: /^\/admin\/solicitudes$/, title: 'Solicitudes' },
+];
 
 const links = [
   { to: '/admin', label: 'Resumen', icon: LayoutDashboard, end: true },
@@ -17,7 +27,9 @@ const links = [
 export function AdminLayout() {
   const { me, logout } = useAuth();
   const { isGold, toggle: toggleTheme } = useTheme();
+  const location = useLocation();
   const navigate = useNavigate();
+  const pageTitle = pageTitles.find((item) => item.match.test(location.pathname))?.title ?? 'Administración de Credibas';
 
   return (
     <div className="app-shell">
@@ -85,7 +97,7 @@ export function AdminLayout() {
       <div className="app-main">
         <header className="app-topbar">
           <div className="app-topbar-title">
-            <strong>Administración de Credibas</strong>
+            <h1>{pageTitle}</h1>
           </div>
         </header>
         <main className="app-content">

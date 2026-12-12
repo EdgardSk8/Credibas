@@ -43,6 +43,7 @@ Con `EMAIL_PROVIDER=console`, los correos se imprimen en la consola del servidor
 | `MAIL_RELAY_URL` | Secret | No | URL `/exec` del relay de Apps Script; requerida si `EMAIL_PROVIDER=relay`. |
 | `MAIL_RELAY_SECRET` | Secret | No | Secreto compartido con el relay; requerido si `EMAIL_PROVIDER=relay`. |
 | `PASSWORD_ITERATIONS` | Var | No | Iteraciones PBKDF2. Por defecto 100.000. En pruebas se baja a 10.000. |
+| `MEMBER_EMAIL_DOMAIN` | Var | No | Dominio de los correos internos que se generan al crear usuarios desde Equipo. Por defecto `credibas.nic`. |
 | `BILLING_WEBHOOK_SECRET` | Secret | No | Secreto HMAC para webhooks de facturación. |
 | `LAFISE_API_BASE` | Secret | No | Base de la API del banco. Sin ella, el adaptador LAFISE no cobra. |
 | `LAFISE_MERCHANT_ID` | Secret | No | Identificador de comercio (cuenta central de Credibas). |

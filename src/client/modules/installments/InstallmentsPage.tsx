@@ -6,12 +6,14 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { Input } from '../../components/ui/Field';
 import { StatusBadge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
+import { ColumnSelector } from '../../components/ui/ColumnSelector';
 import { EmptyState, TableSkeleton } from '../../components/ui/EmptyState';
 import { Pagination } from '../../components/ui/Pagination';
 import { api, buildQuery, errorMessage } from '../../lib/api';
 import { dateShort, money, todayDateOnly } from '../../lib/format';
 import { installmentStatus } from '../../lib/status';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
+import { useHiddenColumns } from '../../hooks/useHiddenColumns';
 import type { InstallmentSummary, Paginated } from '@shared/types';
 
 interface InstallmentRow extends InstallmentSummary {
@@ -22,13 +24,30 @@ interface InstallmentRow extends InstallmentSummary {
   currency: 'NIO' | 'USD';
 }
 
+const INSTALLMENT_COLUMNS = [
+  { key: 'client', label: 'Cliente' },
+  { key: 'loan', label: 'Préstamo' },
+  { key: 'number', label: 'Cuota' },
+  { key: 'dueDate', label: 'Vence' },
+  { key: 'total', label: 'Total' },
+  { key: 'outstanding', label: 'Pendiente' },
+  { key: 'lateFee', label: 'Mora' },
+  { key: 'status', label: 'Estado' },
+] as const;
+
+const HIDDEN_COLUMNS_KEY = 'credibas.installments.hiddenColumns';
+
 export function InstallmentsPage() {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('all');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [page, setPage] = useState(1);
+  const { hidden: hiddenColumns, isVisible: showColumn, toggle: toggleColumn, reset: resetColumns } =
+    useHiddenColumns(HIDDEN_COLUMNS_KEY, INSTALLMENT_COLUMNS);
   const debouncedSearch = useDebouncedValue(search);
+  const dueToday = todayDateOnly();
+  const isDueTodayActive = from === dueToday && to === dueToday;
 
   const query = useQuery({
     queryKey: ['installments', debouncedSearch, status, from, to, page],
@@ -60,21 +79,35 @@ export function InstallmentsPage() {
         title="Cuotas"
         description="Todos los vencimientos de tu cartera, con saldo pendiente y estado real."
         actions={
-          <Button
-            variant="secondary"
-            onClick={() => {
-              setFrom(todayDateOnly());
-              setTo(todayDateOnly());
-              setStatus('all');
-              setPage(1);
-            }}
-          >
-            Vencen hoy
-          </Button>
+          <>
+            <ColumnSelector
+              columns={INSTALLMENT_COLUMNS}
+              hidden={hiddenColumns}
+              onToggle={toggleColumn}
+              onReset={resetColumns}
+            />
+            <Button
+              variant={isDueTodayActive ? 'primary' : 'secondary'}
+              aria-pressed={isDueTodayActive}
+              onClick={() => {
+                if (isDueTodayActive) {
+                  setFrom('');
+                  setTo('');
+                } else {
+                  setFrom(dueToday);
+                  setTo(dueToday);
+                  setStatus('all');
+                }
+                setPage(1);
+              }}
+            >
+              Vencen hoy
+            </Button>
+          </>
         }
       />
 
-      <div className="toolbar">
+      <div className="toolbar toolbar--records toolbar--installments">
         <div className="search">
           <Search size={15} />
           <Input
@@ -87,22 +120,15 @@ export function InstallmentsPage() {
             aria-label="Buscar cuotas"
           />
         </div>
-        <Input type="date" value={from} onChange={(event) => { setFrom(event.target.value); setPage(1); }} aria-label="Desde" />
-        <Input type="date" value={to} onChange={(event) => { setTo(event.target.value); setPage(1); }} aria-label="Hasta" />
-        <div className="row" style={{ gap: '0.35rem', flexWrap: 'wrap' }}>
+        <Input type="date" fieldClassName="toolbar-date-field" value={from} onChange={(event) => { setFrom(event.target.value); setPage(1); }} aria-label="Desde" />
+        <Input type="date" fieldClassName="toolbar-date-field" value={to} onChange={(event) => { setTo(event.target.value); setPage(1); }} aria-label="Hasta" />
+        <div className="segmented segmented-status" role="group" aria-label="Filtrar cuotas por estado">
           {filters.map((filter) => (
             <button
               key={filter.value}
               type="button"
               className="tab"
-              aria-selected={status === filter.value}
-              style={{
-                height: 34,
-                border: '1px solid var(--border)',
-                background: status === filter.value ? 'var(--surface-3)' : 'transparent',
-                color: status === filter.value ? 'var(--text)' : 'var(--text-faint)',
-                borderRadius: 'var(--radius-sm)',
-              }}
+              aria-pressed={status === filter.value}
               onClick={() => {
                 setStatus(filter.value);
                 setPage(1);
@@ -126,41 +152,58 @@ export function InstallmentsPage() {
             <table className="table">
               <thead>
                 <tr>
-                  <th>Cliente</th>
-                  <th>Préstamo</th>
-                  <th>Cuota</th>
-                  <th>Vence</th>
-                  <th className="text-right">Total</th>
-                  <th className="text-right">Pendiente</th>
-                  <th className="text-right">Mora</th>
-                  <th>Estado</th>
+                  {showColumn('client') && <th>Cliente</th>}
+                  {showColumn('loan') && <th>Préstamo</th>}
+                  {showColumn('number') && <th>Cuota</th>}
+                  {showColumn('dueDate') && <th>Vence</th>}
+                  {showColumn('total') && <th className="text-right">Total</th>}
+                  {showColumn('outstanding') && <th className="text-right">Pendiente</th>}
+                  {showColumn('lateFee') && <th className="text-right">Mora</th>}
+                  {showColumn('status') && <th>Estado</th>}
                 </tr>
               </thead>
               <tbody>
                 {query.data.items.map((installment) => (
                   <tr key={installment.id}>
-                    <td>
-                      <Link to={`/app/clientes/${installment.clientId}`} className="cell-strong">
-                        {installment.clientName}
-                      </Link>
-                    </td>
-                    <td>
-                      <Link to={`/app/prestamos/${installment.loanId}`} className="mono" style={{ fontSize: 12 }}>
-                        {installment.loanCode}
-                      </Link>
-                    </td>
-                    <td className="numeric">#{String(installment.number).padStart(2, '0')}</td>
-                    <td>{dateShort(installment.dueDate)}</td>
-                    <td className="text-right numeric">{money(installment.totalCents, installment.currency)}</td>
-                    <td className="text-right numeric cell-strong">
-                      {money(installment.outstandingCents, installment.currency)}
-                    </td>
-                    <td className="text-right numeric" style={{ color: installment.lateFeeAccruedCents > 0 ? 'var(--danger)' : undefined }}>
-                      {money(installment.lateFeeAccruedCents, installment.currency)}
-                    </td>
-                    <td>
-                      <StatusBadge map={installmentStatus} value={installment.status} />
-                    </td>
+                    {showColumn('client') && (
+                      <td>
+                        <Link to={`/app/clientes/${installment.clientId}`} className="cell-strong">
+                          {installment.clientName}
+                        </Link>
+                      </td>
+                    )}
+                    {showColumn('loan') && (
+                      <td>
+                        <Link to={`/app/prestamos/${installment.loanId}`} className="mono" style={{ fontSize: 12 }}>
+                          {installment.loanCode}
+                        </Link>
+                      </td>
+                    )}
+                    {showColumn('number') && (
+                      <td className="numeric">#{String(installment.number).padStart(2, '0')}</td>
+                    )}
+                    {showColumn('dueDate') && <td>{dateShort(installment.dueDate)}</td>}
+                    {showColumn('total') && (
+                      <td className="text-right numeric">{money(installment.totalCents, installment.currency)}</td>
+                    )}
+                    {showColumn('outstanding') && (
+                      <td className="text-right numeric cell-strong">
+                        {money(installment.outstandingCents, installment.currency)}
+                      </td>
+                    )}
+                    {showColumn('lateFee') && (
+                      <td
+                        className="text-right numeric"
+                        style={{ color: installment.lateFeeAccruedCents > 0 ? 'var(--danger)' : undefined }}
+                      >
+                        {money(installment.lateFeeAccruedCents, installment.currency)}
+                      </td>
+                    )}
+                    {showColumn('status') && (
+                      <td>
+                        <StatusBadge map={installmentStatus} value={installment.status} />
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowDownUp, BadgeDollarSign, BarChart3, Download, FileBarChart, Layers, Percent } from 'lucide-react';
-import { PageHeader } from '../../components/ui/PageHeader';
+import { ArrowDownUp, BadgeDollarSign, Download, FileBarChart, Layers, Percent } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { LoadingBlock } from '../../components/ui/EmptyState';
 import { api, buildQuery, errorMessage } from '../../lib/api';
@@ -123,29 +122,24 @@ export function ReportsPage() {
 
   return (
     <>
-      <PageHeader
-        icon={<BarChart3 size={16} />}
-        title="Reportes"
-        description="Cartera, morosidad, pagos, flujo de caja, precios y límites."
-        actions={
-          <>
-            <select className="select" value={currency} onChange={(event) => setCurrency(event.target.value as Currency)} aria-label="Moneda">
-              <option value="NIO">Córdobas (NIO)</option>
-              <option value="USD">Dólares (USD)</option>
-            </select>
-            {hasPermission(PERMISSIONS.reportsExport) && (
-              <Button
-                variant="secondary"
-                icon={<Download size={16} />}
-                loading={exporting}
-                onClick={exportPortfolio}
-              >
-                Exportar cartera
-              </Button>
-            )}
-          </>
-        }
-      />
+      <div className="toolbar">
+        <select className="select" value={currency} onChange={(event) => setCurrency(event.target.value as Currency)} aria-label="Moneda">
+          <option value="NIO">Córdobas (NIO)</option>
+          <option value="USD">Dólares (USD)</option>
+        </select>
+        <div className="toolbar-end">
+          {hasPermission(PERMISSIONS.reportsExport) && (
+            <Button
+              variant="secondary"
+              icon={<Download size={16} />}
+              loading={exporting}
+              onClick={exportPortfolio}
+            >
+              Exportar cartera
+            </Button>
+          )}
+        </div>
+      </div>
 
       <div className="kpi-grid">
         <div className="kpi is-accent">

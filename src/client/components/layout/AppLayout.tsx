@@ -19,13 +19,18 @@ import {
   Menu,
   Shield,
   Check,
+  KeyRound,
   Moon,
   Sparkles,
 } from 'lucide-react';
 import { Logo, LogoMark } from '../brand/Logo';
+import { Button } from '../ui/Button';
+import { Input } from '../ui/Field';
+import { Modal } from '../ui/Modal';
+import { useToast } from '../ui/Toasts';
 import { useAuth } from '../../hooks/useAuth';
 import { useTheme } from '../../hooks/useTheme';
-import { api } from '../../lib/api';
+import { api, errorMessage } from '../../lib/api';
 import { initials, money, relativeTime } from '../../lib/format';
 import { PERMISSIONS } from '@shared/rbac';
 
@@ -99,6 +104,7 @@ const pageTitles: Array<{ match: RegExp; title: string }> = [
 export function AppLayout() {
   const { me, activeMembership, hasPermission, logout, switchOrganization } = useAuth();
   const { isGold, toggle: toggleTheme } = useTheme();
+  const toast = useToast();
   const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -107,6 +113,9 @@ export function AppLayout() {
   const [orgMenuOpen, setOrgMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [passwordOpen, setPasswordOpen] = useState(false);
+  const [passwordForm, setPasswordForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
+  const [passwordSaving, setPasswordSaving] = useState(false);
   const orgMenuRef = useRef<HTMLDivElement>(null);
   const userMenuRef = useRef<HTMLDivElement>(null);
   const notificationsRef = useRef<HTMLDivElement>(null);
@@ -181,6 +190,40 @@ export function AppLayout() {
     queryClient.clear();
   };
 
+  const openPassword = () => {
+    setPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+    setUserMenuOpen(false);
+    setPasswordOpen(true);
+  };
+
+  const changePassword = async () => {
+    if (
+      passwordForm.newPassword.length < 8 ||
+      !/[A-Za-z]/.test(passwordForm.newPassword) ||
+      !/\d/.test(passwordForm.newPassword)
+    ) {
+      toast.error('La nueva contraseña debe tener al menos 8 caracteres, con una letra y un número.');
+      return;
+    }
+    if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+      toast.error('Las contraseñas nuevas no coinciden.');
+      return;
+    }
+    setPasswordSaving(true);
+    try {
+      await api.post('/api/auth/change-password', {
+        currentPassword: passwordForm.currentPassword,
+        newPassword: passwordForm.newPassword,
+      });
+      toast.success('Contraseña actualizada. Las demás sesiones se cerraron.');
+      setPasswordOpen(false);
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setPasswordSaving(false);
+    }
+  };
+
   const unread = notificationsQuery.data?.unread ?? 0;
   const currency = activeMembership?.currency ?? 'NIO';
 
@@ -203,8 +246,8 @@ export function AppLayout() {
     <div className="app-shell">
       <aside className="app-sidebar" data-open={sidebarOpen}>
         <div className="sidebar-brand">
-          <Link to="/app" aria-label="Credibas">
-            <Logo size={26} wordmarkSize={19} showDot={false} />
+          <Link to="/app" aria-label="Credibas" className="sidebar-logo-link">
+            <Logo className="sidebar-logo" size={32} wordmarkSize={23} showDot={false} />
           </Link>
         </div>
 
@@ -298,7 +341,7 @@ export function AppLayout() {
           </button>
 
           <div className="app-topbar-title">
-            <strong>{pageInfo.title}</strong>
+            <h1>{pageInfo.title}</h1>
           </div>
 
           <div className="app-topbar-actions">
@@ -417,6 +460,10 @@ export function AppLayout() {
                       Panel de plataforma
                     </Link>
                   )}
+                  <button type="button" className="menu-item" onClick={openPassword}>
+                    <KeyRound size={14} />
+                    Cambiar contraseña
+                  </button>
                   <button type="button" className="menu-item" onClick={toggleTheme}>
                     {isGold ? <Moon size={14} /> : <Sparkles size={14} />}
                     {isGold ? 'Volver al modo oscuro' : 'Probar modo oro'}
@@ -435,7 +482,7 @@ export function AppLayout() {
         {me?.isDemo && (
           <div className="demo-banner" role="status">
             <span>
-              Estás explorando la demo de <strong>Financiera Demo</strong> en modo solo lectura.
+              Demo de <strong>Financiera Credibas</strong> · Solo lectura
             </span>
             <Link to="/registro" className="demo-banner-link">
               Crear mi cuenta
@@ -449,6 +496,51 @@ export function AppLayout() {
         >
           <Outlet />
         </main>
+
+        <Modal
+          open={passwordOpen}
+          onClose={() => setPasswordOpen(false)}
+          title="Cambiar contraseña"
+          subtitle="Usa una contraseña distinta a la temporal que te compartieron; las demás sesiones se cerrarán."
+          footer={
+            <>
+              <Button variant="ghost" onClick={() => setPasswordOpen(false)}>
+                Cancelar
+              </Button>
+              <Button variant="primary" onClick={changePassword} loading={passwordSaving}>
+                Actualizar contraseña
+              </Button>
+            </>
+          }
+        >
+          <div className="stack">
+            <Input
+              label="Contraseña actual"
+              type="password"
+              value={passwordForm.currentPassword}
+              onChange={(event) => setPasswordForm({ ...passwordForm, currentPassword: event.target.value })}
+              autoComplete="current-password"
+              required
+            />
+            <Input
+              label="Nueva contraseña"
+              type="password"
+              value={passwordForm.newPassword}
+              onChange={(event) => setPasswordForm({ ...passwordForm, newPassword: event.target.value })}
+              hint="Mínimo 8 caracteres, con al menos una letra y un número."
+              autoComplete="new-password"
+              required
+            />
+            <Input
+              label="Confirmar nueva contraseña"
+              type="password"
+              value={passwordForm.confirmPassword}
+              onChange={(event) => setPasswordForm({ ...passwordForm, confirmPassword: event.target.value })}
+              autoComplete="new-password"
+              required
+            />
+          </div>
+        </Modal>
       </div>
     </div>
   );

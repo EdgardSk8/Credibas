@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { BadgeDollarSign, Download, Eye, RefreshCcw, Search } from 'lucide-react';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Button } from '../../components/ui/Button';
+import { ColumnSelector } from '../../components/ui/ColumnSelector';
 import { Input, Textarea } from '../../components/ui/Field';
 import { StatusBadge } from '../../components/ui/Badge';
 import { EmptyState, TableSkeleton } from '../../components/ui/EmptyState';
@@ -15,6 +16,7 @@ import { dateShort, money } from '../../lib/format';
 import { paymentMethod, paymentStatus } from '../../lib/status';
 import { useAuth } from '../../hooks/useAuth';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
+import { useHiddenColumns } from '../../hooks/useHiddenColumns';
 import { useToast } from '../../components/ui/Toasts';
 import { PERMISSIONS } from '@shared/rbac';
 import type { Paginated, PaymentSummary } from '@shared/types';
@@ -22,6 +24,18 @@ import type { Paginated, PaymentSummary } from '@shared/types';
 interface PaymentDetailResponse {
   payment: PaymentSummary;
 }
+
+const PAYMENT_COLUMNS = [
+  { key: 'paidAt', label: 'Fecha' },
+  { key: 'clientName', label: 'Cliente' },
+  { key: 'loanCode', label: 'Préstamo' },
+  { key: 'amount', label: 'Monto' },
+  { key: 'method', label: 'Método' },
+  { key: 'createdByName', label: 'Registró' },
+  { key: 'status', label: 'Estado' },
+] as const;
+
+const HIDDEN_COLUMNS_KEY = 'credibas.payments.hiddenColumns';
 
 export function PaymentsPage() {
   const { hasPermission } = useAuth();
@@ -40,6 +54,8 @@ export function PaymentsPage() {
   const [reverseId, setReverseId] = useState<string | null>(null);
   const [reason, setReason] = useState('');
   const [saving, setSaving] = useState(false);
+  const { hidden: hiddenColumns, isVisible: showColumn, toggle: toggleColumn, reset: resetColumns } =
+    useHiddenColumns(HIDDEN_COLUMNS_KEY, PAYMENT_COLUMNS);
   const debouncedSearch = useDebouncedValue(search);
 
   useEffect(() => {
@@ -108,15 +124,21 @@ export function PaymentsPage() {
         description="Cada cobro con su distribución, responsable y trazabilidad."
         actions={
           <>
+            <ColumnSelector
+              columns={PAYMENT_COLUMNS}
+              hidden={hiddenColumns}
+              onToggle={toggleColumn}
+              onReset={resetColumns}
+            />
             {hasPermission(PERMISSIONS.reportsExport) && (
               <Button
                 variant="secondary"
                 icon={<Download size={16} />}
                 onClick={() => {
-                  window.location.href = '/api/payments/export.csv';
+                  window.location.href = '/api/payments/export.xlsx';
                 }}
               >
-                Exportar CSV
+                Exportar a Excel
               </Button>
             )}
             {hasPermission(PERMISSIONS.paymentsWrite) && (
@@ -128,7 +150,7 @@ export function PaymentsPage() {
         }
       />
 
-      <div className="toolbar">
+      <div className="toolbar toolbar--payments">
         <div className="search">
           <Search size={15} />
           <Input
@@ -150,11 +172,25 @@ export function PaymentsPage() {
         </select>
         <select className="select" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }} aria-label="Estado">
           <option value="">Todos los estados</option>
-          <option value="confirmed">Confirmados</option>
-          <option value="reversed">Revertidos</option>
+          <option value="confirmed">Pagados</option>
+          <option value="reversed">Anulados</option>
         </select>
-        <Input type="date" value={from} onChange={(event) => { setFrom(event.target.value); setPage(1); }} aria-label="Desde" />
-        <Input type="date" value={to} onChange={(event) => { setTo(event.target.value); setPage(1); }} aria-label="Hasta" />
+        <Input
+          type="date"
+          value={from}
+          onChange={(event) => { setFrom(event.target.value); setPage(1); }}
+          placeholder="día/mes/año"
+          title="Día/Mes/Año"
+          aria-label="Fecha de inicio"
+        />
+        <Input
+          type="date"
+          value={to}
+          onChange={(event) => { setTo(event.target.value); setPage(1); }}
+          placeholder="día/mes/año"
+          title="Día/Mes/Año"
+          aria-label="Fecha de fin"
+        />
       </div>
 
       <div className="table-wrap">
@@ -169,38 +205,58 @@ export function PaymentsPage() {
             <table className="table">
               <thead>
                 <tr>
-                  <th>Fecha</th>
-                  <th>Cliente</th>
-                  <th>Préstamo</th>
-                  <th className="text-right">Monto</th>
-                  <th>Método</th>
-                  <th>Registró</th>
-                  <th>Estado</th>
-                  <th />
+                  {showColumn('paidAt') && <th>Fecha</th>}
+                  {showColumn('clientName') && <th>Cliente</th>}
+                  {showColumn('loanCode') && <th>Préstamo</th>}
+                  {showColumn('amount') && <th>Monto</th>}
+                  {showColumn('method') && <th>Método</th>}
+                  {showColumn('createdByName') && <th>Registró</th>}
+                  {showColumn('status') && <th className="cell-center">Estado</th>}
+                  <th className="cell-center">Acciones</th>
                 </tr>
               </thead>
               <tbody>
                 {query.data.items.map((payment) => (
                   <tr key={payment.id}>
-                    <td>{dateShort(payment.paidAt)}</td>
-                    <td className="cell-strong">{payment.clientName}</td>
-                    <td className="mono" style={{ fontSize: 12 }}>
-                      {payment.loanCode}
-                    </td>
-                    <td className="text-right numeric cell-strong">{money(payment.amountCents, payment.currency)}</td>
-                    <td>{paymentMethod[payment.method]}</td>
-                    <td style={{ fontSize: 12 }}>{payment.createdByName ?? '—'}</td>
-                    <td>
-                      <StatusBadge map={paymentStatus} value={payment.status} />
-                    </td>
-                    <td className="cell-actions">
-                      <div className="row" style={{ gap: '0.3rem', justifyContent: 'flex-end' }}>
-                        <Button variant="ghost" size="sm" onClick={() => setDetailId(payment.id)}>
-                          <Eye size={13} />
+                    {showColumn('paidAt') && <td>{dateShort(payment.paidAt)}</td>}
+                    {showColumn('clientName') && <td className="cell-strong">{payment.clientName}</td>}
+                    {showColumn('loanCode') && (
+                      <td className="mono" style={{ fontSize: 12 }}>
+                        {payment.loanCode}
+                      </td>
+                    )}
+                    {showColumn('amount') && (
+                      <td className="numeric cell-strong">{money(payment.amountCents, payment.currency)}</td>
+                    )}
+                    {showColumn('method') && <td>{paymentMethod[payment.method]}</td>}
+                    {showColumn('createdByName') && (
+                      <td style={{ fontSize: 12 }}>{payment.createdByName ?? '—'}</td>
+                    )}
+                    {showColumn('status') && (
+                      <td className="cell-center">
+                        <StatusBadge map={paymentStatus} value={payment.status} />
+                      </td>
+                    )}
+                    <td className="cell-actions cell-center">
+                      <div className="row" style={{ gap: '0.3rem', justifyContent: 'center' }}>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          forceIconOnly
+                          className="btn-icon-view"
+                          icon={<Eye size={13} />}
+                          onClick={() => setDetailId(payment.id)}
+                        >
                           Detalle
                         </Button>
                         {payment.status === 'confirmed' && hasPermission(PERMISSIONS.paymentsReverse) && (
-                          <Button variant="ghost" size="sm" onClick={() => setReverseId(payment.id)} aria-label="Revertir">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="btn-icon-reverse"
+                            onClick={() => setReverseId(payment.id)}
+                            aria-label="Revertir"
+                          >
                             <RefreshCcw size={13} />
                           </Button>
                         )}

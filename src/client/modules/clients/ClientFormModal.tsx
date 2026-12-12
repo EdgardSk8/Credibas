@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { Modal } from '../../components/ui/Modal';
 import { Button } from '../../components/ui/Button';
+import { PhoneField } from '../../components/ui/PhoneField';
 import { Input, Select, Textarea, Field } from '../../components/ui/Field';
 import { api, errorMessage } from '../../lib/api';
 import { useToast } from '../../components/ui/Toasts';
@@ -52,7 +53,7 @@ export function ClientFormModal({ open, onClose, onSaved, client }: ClientFormMo
         email: client.email ?? '',
         address: client.address ?? '',
         notes: client.notes ?? '',
-        status: client.status,
+        status: client.status === 'blocked' ? 'blocked' : 'active',
         references: client.references ?? [],
       });
     } else {
@@ -172,11 +173,10 @@ export function ClientFormModal({ open, onClose, onSaved, client }: ClientFormMo
         </div>
 
         <div className="field-grid">
-          <Input
+          <PhoneField
             label="Teléfono"
             value={form.phone}
-            onChange={(event) => setForm({ ...form, phone: event.target.value })}
-            placeholder="+505 8888 8888"
+            onChange={(phone) => setForm({ ...form, phone })}
           />
           <Input
             label="Correo"
@@ -243,11 +243,11 @@ export function ClientFormModal({ open, onClose, onSaved, client }: ClientFormMo
         <div className="field-grid">
           <Select
             label="Estado"
-            value={form.status}
+            hint="Activo o inactivo se calcula según sus préstamos."
+            value={form.status === 'blocked' ? 'blocked' : 'active'}
             onChange={(event) => setForm({ ...form, status: event.target.value as FormState['status'] })}
             options={[
               { value: 'active', label: 'Activo' },
-              { value: 'inactive', label: 'Inactivo' },
               { value: 'blocked', label: 'Bloqueado' },
             ]}
           />

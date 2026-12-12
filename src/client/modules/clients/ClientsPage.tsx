@@ -1,18 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, Eye, Phone, Plus, Search, SlidersHorizontal, Users } from 'lucide-react';
+import { Download, Eye, Plus, Search, SlidersHorizontal, Users } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
+import { ColumnSelector } from '../../components/ui/ColumnSelector';
 import { Input, Select } from '../../components/ui/Field';
-import { Badge, StatusBadge } from '../../components/ui/Badge';
+import { Badge } from '../../components/ui/Badge';
+import { ClientStatusBadge } from '../../components/ui/ClientStatusBadge';
 import { EmptyState, TableSkeleton } from '../../components/ui/EmptyState';
 import { Pagination } from '../../components/ui/Pagination';
 import { ClientFormModal } from './ClientFormModal';
+import { ClientDetailModal } from './ClientDetailModal';
 import { api, buildQuery, errorMessage } from '../../lib/api';
-import { money, dateShort } from '../../lib/format';
-import { clientStatus } from '../../lib/status';
+import { money } from '../../lib/format';
 import { useAuth } from '../../hooks/useAuth';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
+import { useHiddenColumns } from '../../hooks/useHiddenColumns';
 import { PERMISSIONS } from '@shared/rbac';
 import type { ClientSummary, Paginated } from '@shared/types';
 
@@ -23,6 +26,16 @@ const STATUS_FILTERS = [
   { value: 'blocked', label: 'Bloqueados' },
 ];
 
+const CLIENT_COLUMNS = [
+  { key: 'client', label: 'Cliente' },
+  { key: 'contact', label: 'Contacto' },
+  { key: 'loansStatus', label: 'Préstamos / estado' },
+  { key: 'outstanding', label: 'Pendiente' },
+  { key: 'overdue', label: 'Vencido' },
+] as const;
+
+const HIDDEN_COLUMNS_KEY = 'credibas.clients.hiddenColumns.v2';
+
 export function ClientsPage() {
   const { activeMembership, hasPermission } = useAuth();
   const currency = activeMembership?.currency ?? 'NIO';
@@ -30,9 +43,10 @@ export function ClientsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [search, setSearch] = useState('');
-  const [status, setStatus] = useState('all');
+  const [status, setStatus] = useState('active');
   const [page, setPage] = useState(1);
   const [modalOpen, setModalOpen] = useState(false);
+  const [detailId, setDetailId] = useState<string | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [overdue, setOverdue] = useState(false);
   const [activeLoans, setActiveLoans] = useState<'all' | 'yes' | 'no'>('all');
@@ -43,6 +57,9 @@ export function ClientsPage() {
   const [minActiveLoans, setMinActiveLoans] = useState('');
   const [maxActiveLoans, setMaxActiveLoans] = useState('');
   const filtersRef = useRef<HTMLDivElement>(null);
+  const { hidden: hiddenColumns, isVisible: showColumn, toggle: toggleColumn, reset: resetColumns } =
+    useHiddenColumns(HIDDEN_COLUMNS_KEY, CLIENT_COLUMNS, ['contact']);
+  const isContactColumnVisible = showColumn('contact');
   const debouncedSearch = useDebouncedValue(search);
   const debouncedMinBalance = useDebouncedValue(minBalance, 400);
   const debouncedMaxBalance = useDebouncedValue(maxBalance, 400);
@@ -148,12 +165,12 @@ export function ClientsPage() {
 
   return (
     <>
-      <div className="toolbar">
+      <div className="toolbar toolbar--records toolbar--clients">
         <div className="search">
           <Search size={15} />
           <Input
             className="input"
-            placeholder="Buscar por nombre, código, identificación o teléfono"
+            placeholder="Buscar por nombre, código o identificación"
             value={search}
             onChange={(event) => {
               setSearch(event.target.value);
@@ -318,6 +335,12 @@ export function ClientsPage() {
           </div>
 
           <div className="page-actions">
+            <ColumnSelector
+              columns={CLIENT_COLUMNS}
+              hidden={hiddenColumns}
+              onToggle={toggleColumn}
+              onReset={resetColumns}
+            />
             {hasPermission(PERMISSIONS.reportsExport) && (
               <Button
                 variant="secondary"
@@ -326,7 +349,7 @@ export function ClientsPage() {
                   window.location.href = '/api/clients/export.xlsx';
                 }}
               >
-                Exportar Excel
+                Exportar a Excel
               </Button>
             )}
             {hasPermission(PERMISSIONS.clientsWrite) && (
@@ -338,7 +361,7 @@ export function ClientsPage() {
         </div>
       </div>
 
-      <div className="table-wrap">
+      <div className="table-wrap client-list-wrap">
         {query.isLoading ? (
           <TableSkeleton />
         ) : query.isError ? (
@@ -347,109 +370,75 @@ export function ClientsPage() {
           </div>
         ) : query.data && query.data.items.length > 0 ? (
           <>
-            <table className="table client-table">
-              <thead>
-                <tr>
-                  <th>Cliente</th>
-                  <th>Contacto</th>
-                  <th>Préstamos</th>
-                  <th>Pendiente</th>
-                  <th>Vencido</th>
-                  <th>Estado</th>
-                  <th>Acciones</th>
-                </tr>
-              </thead>
-              <tbody>
-                {query.data.items.map((client) => (
-                  <tr key={client.id}>
-                    <td>
-                      <div style={{ display: 'grid' }}>
-                        <Link to={`/app/clientes/${client.id}`} className="cell-strong">
-                          {client.fullName}
-                        </Link>
-                        <span style={{ fontSize: 11, color: 'var(--text-faint)' }}>
-                          {client.code} {client.identification ? `· ${client.identification}` : ''}
-                        </span>
-                      </div>
-                    </td>
-                    <td>
-                      <div style={{ display: 'grid', fontSize: 12 }}>
-                        {client.phone ?? '—'}
-                        {client.email && <span style={{ color: 'var(--text-faint)' }}>{client.email}</span>}
-                      </div>
-                    </td>
-                    <td>
-                      <Badge tone={client.stats?.activeLoans ? 'accent' : 'neutral'}>
-                        {client.stats?.activeLoans ?? 0} activo(s)
-                      </Badge>
-                    </td>
-                    <td className="numeric">{money(client.stats?.outstandingCents ?? 0, currency)}</td>
-                    <td
-                      className="numeric"
-                      style={{ color: (client.stats?.overdueCents ?? 0) > 0 ? 'var(--danger)' : undefined }}
-                    >
-                      {money(client.stats?.overdueCents ?? 0, currency)}
-                    </td>
-                    <td>
-                      <StatusBadge map={clientStatus} value={client.status} />
-                    </td>
-                    <td className="cell-actions">
-                      <Link
-                        to={`/app/clientes/${client.id}`}
-                        className="icon-button"
-                        aria-label={`Ver ficha de ${client.fullName}`}
-                      >
-                        <Eye size={15} />
-                      </Link>
-                    </td>
+            <div className="client-table-scroll">
+              <table className="table client-table">
+                <thead>
+                  <tr>
+                    {showColumn('client') && <th>Cliente</th>}
+                    {isContactColumnVisible && <th className="cell-contact">Contacto</th>}
+                    {showColumn('loansStatus') && <th>Préstamos / estado</th>}
+                    {showColumn('outstanding') && <th>Pendiente</th>}
+                    {showColumn('overdue') && <th>Vencido</th>}
+                    <th>Acciones</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-
-            <div className="client-cards">
-              {query.data.items.map((client) => (
-                <Link key={client.id} to={`/app/clientes/${client.id}`} className="client-card">
-                  <div className="client-card-head">
-                    <div className="client-card-id">
-                      <strong>{client.fullName}</strong>
-                      <span className="client-card-code">
-                        {client.code}
-                        {client.identification ? ` · ${client.identification}` : ''}
-                      </span>
-                    </div>
-                    <div className="client-card-side">
-                      <StatusBadge map={clientStatus} value={client.status} />
-                      <span className="client-card-cta">
-                        <Eye size={13} /> Acciones
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="client-card-meta">
-                    <span className="client-card-phone">
-                      <Phone size={12} /> {client.phone ?? 'Sin teléfono'}
-                    </span>
-                    <Badge tone={client.stats?.activeLoans ? 'accent' : 'neutral'}>
-                      {client.stats?.activeLoans ?? 0} activo(s)
-                    </Badge>
-                  </div>
-
-                  <div className="client-card-money">
-                    <div>
-                      <span>Pendiente</span>
-                      <strong>{money(client.stats?.outstandingCents ?? 0, currency)}</strong>
-                    </div>
-                    <div>
-                      <span>Vencido</span>
-                      <strong className={(client.stats?.overdueCents ?? 0) > 0 ? 'is-danger' : undefined}>
-                        {money(client.stats?.overdueCents ?? 0, currency)}
-                      </strong>
-                    </div>
-                  </div>
-                </Link>
-              ))}
+                </thead>
+                <tbody>
+                  {query.data.items.map((client) => (
+                    <tr key={client.id}>
+                      {showColumn('client') && (
+                        <td>
+                          <button
+                            type="button"
+                            className="cell-strong cell-button"
+                            title={client.fullName}
+                            onClick={() => setDetailId(client.id)}
+                          >
+                            {client.fullName}
+                          </button>
+                        </td>
+                      )}
+                      {isContactColumnVisible && (
+                        <td className="cell-contact">
+                          <div className="cell-contact-value">{client.phone ?? '—'}</div>
+                        </td>
+                      )}
+                      {showColumn('loansStatus') && (
+                        <td>
+                          <div className="client-table-summary">
+                            <Badge tone={client.stats?.activeLoans ? 'accent' : 'neutral'}>
+                              {client.stats?.activeLoans ?? 0} activo(s)
+                            </Badge>
+                            <ClientStatusBadge status={client.status} stats={client.stats} />
+                          </div>
+                        </td>
+                      )}
+                      {showColumn('outstanding') && (
+                        <td className="numeric">{money(client.stats?.outstandingCents ?? 0, currency)}</td>
+                      )}
+                      {showColumn('overdue') && (
+                        <td
+                          className="numeric"
+                          style={{ color: (client.stats?.overdueCents ?? 0) > 0 ? 'var(--danger)' : undefined }}
+                        >
+                          {money(client.stats?.overdueCents ?? 0, currency)}
+                        </td>
+                      )}
+                      <td className="cell-actions">
+                        <button
+                          type="button"
+                          className="icon-button"
+                          aria-label={`Ver ficha de ${client.fullName}`}
+                          onClick={() => setDetailId(client.id)}
+                        >
+                          <Eye size={15} />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
+
             <Pagination
               page={query.data.page}
               totalPages={query.data.totalPages}
@@ -475,11 +464,13 @@ export function ClientsPage() {
         )}
       </div>
 
-      <p className="field-hint" style={{ marginTop: '0.75rem' }}>
-        Última actualización de la lista: {query.dataUpdatedAt ? dateShort(new Date(query.dataUpdatedAt).toISOString()) : '—'}
-      </p>
-
       <ClientFormModal open={modalOpen} onClose={() => setModalOpen(false)} onSaved={refresh} />
+
+      <ClientDetailModal
+        clientId={detailId}
+        onClose={() => setDetailId(null)}
+        onChanged={() => void queryClient.invalidateQueries({ queryKey: ['clients'] })}
+      />
     </>
   );
 }

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -8,22 +9,19 @@ import {
   BarChart3,
   CalendarClock,
   CircleDollarSign,
-  LayoutDashboard,
-  Plus,
+  PieChart,
   TrendingDown,
   TrendingUp,
   Users,
   Wallet,
 } from 'lucide-react';
-import { PageHeader } from '../../components/ui/PageHeader';
-import { Button } from '../../components/ui/Button';
 import { EmptyState, LoadingBlock } from '../../components/ui/EmptyState';
 import { Badge } from '../../components/ui/Badge';
 import { api, errorMessage } from '../../lib/api';
 import { money, dateShort, relativeTime } from '../../lib/format';
 import { useAuth } from '../../hooks/useAuth';
-import { PERMISSIONS } from '@shared/rbac';
 import type { DashboardMetrics } from '@shared/types';
+import { MonthlyBarChart, PortfolioPieChart } from './DashboardCharts';
 
 const activityIcons: Record<string, typeof Wallet> = {
   payment: BadgeDollarSign,
@@ -31,9 +29,24 @@ const activityIcons: Record<string, typeof Wallet> = {
   client: Users,
 };
 
+function sharePercent(value: number, total: number): string {
+  if (total <= 0) return '0';
+  return ((value / total) * 100).toLocaleString('es-NI', { maximumFractionDigits: 1 });
+}
+
+function monthLong(month: string): string {
+  const label = new Date(`${month}-01T12:00:00Z`).toLocaleDateString('es-NI', { month: 'long', year: 'numeric' });
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
+function recoveryLabel(collected: number, disbursed: number): string {
+  return disbursed > 0 ? `${sharePercent(collected, disbursed)}%` : '—';
+}
+
 export function DashboardPage() {
-  const { activeMembership, hasPermission } = useAuth();
+  const { activeMembership } = useAuth();
   const currency = activeMembership?.currency ?? 'NIO';
+  const [activeMonth, setActiveMonth] = useState<string | null>(null);
 
   const query = useQuery({
     queryKey: ['dashboard'],
@@ -55,40 +68,26 @@ export function DashboardPage() {
   const totals = data.totals;
   const collectionProgress =
     totals.expectedTodayCents > 0 ? Math.min(100, Math.round((totals.collectedTodayCents / totals.expectedTodayCents) * 100)) : 0;
-  const maxMonthly = Math.max(1, ...data.monthly.map((item) => Math.max(item.disbursedCents, item.collectedCents)));
+  const monthly = data.monthly.slice(-3);
+  const monthlyTotals = monthly.reduce(
+    (accumulator, item) => ({
+      disbursed: accumulator.disbursed + item.disbursedCents,
+      collected: accumulator.collected + item.collectedCents,
+    }),
+    { disbursed: 0, collected: 0 },
+  );
+  const selectedMonth = monthly.find((item) => item.month === activeMonth) ?? monthly[monthly.length - 1];
+
+  const overdueCents = Math.min(totals.overdueAmountCents, totals.portfolioOutstandingCents);
+  const currentCents = Math.max(0, totals.portfolioOutstandingCents - overdueCents);
+  const portfolioTotal = currentCents + overdueCents;
+  const pieSlices = [
+    { key: 'current', label: 'Saldo vigente', value: currentCents, color: 'var(--accent)' },
+    { key: 'overdue', label: 'Saldo en mora', value: overdueCents, color: 'var(--danger)' },
+  ].filter((slice) => slice.value > 0);
 
   return (
     <>
-      <PageHeader
-        icon={<LayoutDashboard size={16} />}
-        title={`Hola, ${activeMembership?.orgName ?? ''}`}
-        actions={
-          <>
-            {hasPermission(PERMISSIONS.paymentsWrite) && (
-              <Link to="/app/pagos?action=new">
-                <Button variant="secondary" icon={<BadgeDollarSign size={16} />}>
-                  Registrar pago
-                </Button>
-              </Link>
-            )}
-            {hasPermission(PERMISSIONS.clientsWrite) && (
-              <Link to="/app/clientes?action=new">
-                <Button variant="secondary" icon={<Plus size={16} />}>
-                  Cliente
-                </Button>
-              </Link>
-            )}
-            {hasPermission(PERMISSIONS.loansWrite) && (
-              <Link to="/app/prestamos/nuevo">
-                <Button variant="primary" icon={<Plus size={16} />}>
-                  Nuevo préstamo
-                </Button>
-              </Link>
-            )}
-          </>
-        }
-      />
-
       <div className="kpi-grid">
         <div className="kpi is-accent">
           <span className="kpi-label">Cartera pendiente</span>
@@ -140,7 +139,7 @@ export function DashboardPage() {
                   </span>
                   Colocación vs. cobranza
                 </div>
-                <div className="card-subtitle">Últimos 6 meses · {currency}</div>
+                <div className="card-subtitle">Últimos 3 meses · {currency}</div>
               </div>
               <div className="legend">
                 <span className="legend-item">
@@ -152,37 +151,59 @@ export function DashboardPage() {
               </div>
             </div>
 
-            {data.monthly.length === 0 ? (
+            {monthly.length === 0 ? (
               <EmptyState
                 icon={<BarChartFallback />}
                 title="Aún no hay historial"
                 description="Cuando registres préstamos y pagos verás aquí la evolución de tu cartera."
               />
             ) : (
-              <>
-                <div className="bars" style={{ height: 170 }}>
-                  {data.monthly.map((item) => (
-                    <div className="bars-bar" key={item.month} style={{ gap: 5 }}>
-                      <span
-                        className="bar-muted"
-                        style={{ height: `${Math.max(3, (item.disbursedCents / maxMonthly) * 100)}%` }}
-                        title={`Colocado: ${money(item.disbursedCents, currency)}`}
-                      />
-                      <span
-                        style={{ height: `${Math.max(3, (item.collectedCents / maxMonthly) * 100)}%` }}
-                        title={`Cobrado: ${money(item.collectedCents, currency)}`}
-                      />
+              <div className="chart-with-panel">
+                <MonthlyBarChart items={monthly} currency={currency} onSelectMonth={setActiveMonth} />
+
+                <aside className="chart-panel">
+                  {selectedMonth && (
+                    <div className="chart-panel-block">
+                      <span className="chart-panel-label">Mes seleccionado</span>
+                      <strong className="chart-panel-title">{monthLong(selectedMonth.month)}</strong>
+                      <div className="chart-panel-row">
+                        <i className="legend-swatch" style={{ background: 'rgba(var(--ink-rgb), 0.2)' }} />
+                        <span>Colocado</span>
+                        <strong className="numeric">{money(selectedMonth.disbursedCents, currency)}</strong>
+                      </div>
+                      <div className="chart-panel-row">
+                        <i className="legend-swatch" style={{ background: 'var(--accent)' }} />
+                        <span>Cobrado</span>
+                        <strong className="numeric">{money(selectedMonth.collectedCents, currency)}</strong>
+                      </div>
+                      <div className="chart-panel-row">
+                        <span>Recuperado</span>
+                        <strong className="numeric">
+                          {recoveryLabel(selectedMonth.collectedCents, selectedMonth.disbursedCents)}
+                        </strong>
+                      </div>
                     </div>
-                  ))}
-                </div>
-                <div className="bars-labels">
-                  {data.monthly.map((item) => (
-                    <span key={item.month}>
-                      {new Date(`${item.month}-01T12:00:00Z`).toLocaleDateString('es-NI', { month: 'short' })}
-                    </span>
-                  ))}
-                </div>
-              </>
+                  )}
+
+                  <div className="chart-panel-block">
+                    <span className="chart-panel-label">Totales del período</span>
+                    <div className="chart-panel-row">
+                      <span>Colocado</span>
+                      <strong className="numeric">{money(monthlyTotals.disbursed, currency)}</strong>
+                    </div>
+                    <div className="chart-panel-row">
+                      <span>Cobrado</span>
+                      <strong className="numeric">{money(monthlyTotals.collected, currency)}</strong>
+                    </div>
+                    <div className="chart-panel-row">
+                      <span>Recuperado</span>
+                      <strong className="numeric">
+                        {recoveryLabel(monthlyTotals.collected, monthlyTotals.disbursed)}
+                      </strong>
+                    </div>
+                  </div>
+                </aside>
+              </div>
             )}
           </section>
 
@@ -267,6 +288,46 @@ export function DashboardPage() {
                     : 'Registra los pagos del día para mantener la cartera al día.'}
               </p>
             </div>
+          </section>
+
+          <section className="card">
+            <div className="card-header">
+              <div>
+                <div className="card-title">
+                  <span className="icon-chip">
+                    <PieChart size={13} />
+                  </span>
+                  Composición de la cartera
+                </div>
+                <div className="card-subtitle">Saldo pendiente por estado · {currency}</div>
+              </div>
+            </div>
+
+            {portfolioTotal <= 0 ? (
+              <p className="field-hint">No hay saldo pendiente registrado.</p>
+            ) : (
+              <div className="pie-chart">
+                <PortfolioPieChart currentCents={currentCents} overdueCents={overdueCents} currency={currency} />
+
+                <div className="pie-legend">
+                  {pieSlices.map((slice) => (
+                    <div key={slice.key} className="pie-legend-row">
+                      <i className="legend-swatch" style={{ background: slice.color }} />
+                      <div>
+                        <strong className="numeric">{money(slice.value, currency)}</strong>
+                        <small>
+                          {slice.label} · {sharePercent(slice.value, portfolioTotal)}%
+                        </small>
+                      </div>
+                    </div>
+                  ))}
+                  <div className="pie-total">
+                    <span>Total cartera</span>
+                    <strong className="numeric">{money(portfolioTotal, currency)}</strong>
+                  </div>
+                </div>
+              </div>
+            )}
           </section>
 
           <section className="card">

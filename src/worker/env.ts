@@ -123,6 +123,9 @@ export interface Env {
   EMAIL_PROVIDER: string;
   PAYMENTS_PROVIDER: string;
 
+  /** Dominio de los correos internos que genera el administrador al crear usuarios. */
+  MEMBER_EMAIL_DOMAIN?: string;
+
   /** Secreto para firmar/verificar Turnstile. Sin él, en producción se rechaza el registro. */
   TURNSTILE_SECRET?: string;
   /** Site key pública de Turnstile; el cliente la lee desde /api/public/config. */

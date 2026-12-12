@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { Badge, StatusBadge } from '../../components/ui/Badge';
+import { ClientStatusBadge } from '../../components/ui/ClientStatusBadge';
 import { EmptyState, LoadingBlock } from '../../components/ui/EmptyState';
 import { Modal } from '../../components/ui/Modal';
 import { ClientFormModal } from './ClientFormModal';
@@ -29,7 +30,7 @@ import { Input } from '../../components/ui/Field';
 import { api, errorMessage } from '../../lib/api';
 import { prepareUpload } from '../../lib/images';
 import { dateShort, money } from '../../lib/format';
-import { clientStatus, loanStatus } from '../../lib/status';
+import { loanStatus } from '../../lib/status';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../components/ui/Toasts';
 import { PERMISSIONS } from '@shared/rbac';
@@ -193,7 +194,7 @@ export function ClientDetailPage() {
           </h2>
           <div className="client-profile-name-row">
             <h1>{client.fullName}</h1>
-            <StatusBadge map={clientStatus} value={client.status} />
+            <ClientStatusBadge status={client.status} stats={client.stats} />
           </div>
           <p className="client-profile-meta">
             {client.identification ? (

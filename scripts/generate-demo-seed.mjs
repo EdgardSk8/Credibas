@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Genera `seeds/demo.sql`: datos de demostración completos para la cuenta
- * Financiera Demo. Re-ejecutable con `npm run db:seed:build`.
+ * Financiera Credibas. Re-ejecutable con `npm run db:seed:build`.
  *
  * Las fechas se emiten como expresiones relativas a `date('now')`, así que el
  * seed siempre queda "fresco" respecto al día en que se aplica.
@@ -41,13 +41,13 @@ const PERIOD_DAYS = { daily: 1, weekly: 7, biweekly: 14, monthly: 30 };
 const CLIENTS = [
   { name: 'María José López', id: '001-200190-0001A', phone: '8888 1111', mail: 'maria.lopez@example.com', address: 'Barrio San Judas, Managua', notes: 'Cliente puntual. Negocio de ropa.' },
   { name: 'Carlos Mendoza', id: '001-150285-0002B', phone: '8777 3333', mail: 'carlos.mendoza@example.com', address: 'Colonia Centroamérica, Managua', notes: 'Solicita crédito cada trimestre.' },
-  { name: 'Rosa Martínez', id: '001-180792-0003C', phone: '8666 4444', mail: null, address: 'Municipio de Nindirí, Masaya', notes: 'Pulpería; paga en efectivo.' },
+  { name: 'Rosa Martínez', id: '001-180792-0003C', phone: '8666 4444', mail: null, address: 'Municipio de Nindirí, Masaya', notes: 'Pulpería; paga en efectivo.', status: 'inactive' },
   { name: 'Juan Ramón Pérez', id: '001-110388-0004D', phone: '8555 1212', mail: 'juan.perez@example.com', address: 'Barrio El Recreo, Managua', notes: 'Transportista.' },
   { name: 'Ana Lucía Gutiérrez', id: '001-220695-0005E', phone: '8444 9898', mail: 'ana.gutierrez@example.com', address: 'León, sector Sutiava', notes: 'Venta de comida.' },
   { name: 'Pedro Antonio Silva', id: '001-090780-0006F', phone: '8333 4545', mail: null, address: 'Estelí, barrio El Rosario', notes: 'Taller de motos.' },
   { name: 'Karla Vanessa Rojas', id: '001-250199-0007G', phone: '8222 6767', mail: 'karla.rojas@example.com', address: 'Masaya, barrio San Jerónimo', notes: 'Artesanías.' },
-  { name: 'Miguel Ángel Torres', id: '001-130682-0008H', phone: '8111 7070', mail: 'miguel.torres@example.com', address: 'Granada, barrio La Pólvora', notes: 'Cliente con buen historial.' },
-  { name: 'Silvia Elena Cruz', id: '001-170993-0009I', phone: '8999 8181', mail: null, address: 'Matagalpa, barrio El Progreso', notes: 'Café de patio.' },
+  { name: 'Miguel Ángel Torres', id: '001-130682-0008H', phone: '8111 7070', mail: 'miguel.torres@example.com', address: 'Granada, barrio La Pólvora', notes: 'Cliente con buen historial.', status: 'inactive' },
+  { name: 'Silvia Elena Cruz', id: '001-170993-0009I', phone: '8999 8181', mail: null, address: 'Matagalpa, barrio El Progreso', notes: 'Café de patio.', status: 'blocked' },
   { name: 'José Luis Herrera', id: '001-120475-0010J', phone: '8890 9393', mail: 'jose.herrera@example.com', address: 'Chinandega, barrio Santa Ana', notes: 'Ferretería.' },
   { name: 'Martha Cecilia Núñez', id: '001-210188-0011K', phone: '8781 0505', mail: 'martha.nunez@example.com', address: 'Jinotepe, Carazo', notes: 'Farmacia pequeña.' },
   { name: 'Óscar Danilo Vargas', id: '001-160779-0012L', phone: '8672 1616', mail: null, address: 'Rivas, barrio San Pedro', notes: 'Pesca y comercio.' },
@@ -181,7 +181,7 @@ push();
 
 // --- Organización ---------------------------------------------------------------
 push('-- Organización');
-push(`INSERT OR IGNORE INTO organizations (id, name, slug, owner_user_id, currency, timezone, date_format, locale, logo_r2_key, status, created_at, updated_at) VALUES (${q(ORG)}, 'Financiera Demo', 'financiera-demo', ${q(USR_OWNER)}, 'NIO', 'America/Managua', 'dd/MM/yyyy', 'es-NI', NULL, 'active', ${now}, ${now});`);
+push(`INSERT OR IGNORE INTO organizations (id, name, slug, owner_user_id, currency, timezone, date_format, locale, logo_r2_key, status, created_at, updated_at) VALUES (${q(ORG)}, 'Financiera Credibas', 'financiera-demo', ${q(USR_OWNER)}, 'NIO', 'America/Managua', 'dd/MM/yyyy', 'es-NI', NULL, 'active', ${now}, ${now});`);
 push();
 
 // --- Roles y permisos -----------------------------------------------------------
@@ -230,7 +230,7 @@ CLIENTS.forEach((client, index) => {
       ? q(JSON.stringify([{ name: 'Familiar directo', phone: '8888 0000', relationship: 'Familiar' }]))
       : "'[]'";
   push(
-    `INSERT INTO clients (id, org_id, code, full_name, identification, phone, email, address, references_json, notes, status, created_by, created_at, updated_at, deleted_at) VALUES (${q(id('cli', index + 1))}, ${q(ORG)}, ${q(`CLI-${String(index + 1).padStart(5, '0')}`)}, ${q(client.name)}, ${q(client.id)}, ${q(client.phone)}, ${q(client.mail)}, ${q(client.address)}, ${refs}, ${q(client.notes)}, 'active', ${q(USR_OWNER)}, ${stamp(-120 + index)}, ${now}, NULL);`,
+    `INSERT INTO clients (id, org_id, code, full_name, identification, phone, email, address, references_json, notes, status, created_by, created_at, updated_at, deleted_at) VALUES (${q(id('cli', index + 1))}, ${q(ORG)}, ${q(`CLI-${String(index + 1).padStart(5, '0')}`)}, ${q(client.name)}, ${q(client.id)}, ${q(client.phone)}, ${q(client.mail)}, ${q(client.address)}, ${refs}, ${q(client.notes)}, ${q(client.status ?? 'active')}, ${q(USR_OWNER)}, ${stamp(-120 + index)}, ${now}, NULL);`,
   );
 });
 push();

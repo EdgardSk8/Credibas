@@ -57,9 +57,23 @@ export async function listClients(
   const where: string[] = ['c.org_id = ?', 'c.deleted_at IS NULL'];
   const params: Array<string | number> = [orgId];
 
+  const withActiveLoans = `EXISTS (
+      SELECT 1 FROM loans l
+       WHERE l.org_id = c.org_id AND l.client_id = c.id AND l.deleted_at IS NULL AND l.status = 'active')`;
+
+  /**
+   * El estado se deduce de los préstamos: Activo = tiene préstamos activos,
+   * Inactivo = no tiene préstamos activos y Bloqueado = bloqueo manual (manda
+   * sobre los préstamos).
+   */
   if (filters.status && ['active', 'inactive', 'blocked'].includes(filters.status)) {
-    where.push('c.status = ?');
-    params.push(filters.status);
+    if (filters.status === 'blocked') {
+      where.push(`c.status = 'blocked'`);
+    } else if (filters.status === 'active') {
+      where.push(`c.status <> 'blocked' AND ${withActiveLoans}`);
+    } else {
+      where.push(`c.status <> 'blocked' AND NOT ${withActiveLoans}`);
+    }
   }
   if (filters.search) {
     where.push(`(c.full_name LIKE ? OR c.code LIKE ? OR c.identification LIKE ? OR c.phone LIKE ?)`);
@@ -77,9 +91,6 @@ export async function listClients(
   }
 
   if (filters.activeLoans !== undefined) {
-    const withActiveLoans = `EXISTS (
-      SELECT 1 FROM loans l
-       WHERE l.org_id = c.org_id AND l.client_id = c.id AND l.deleted_at IS NULL AND l.status = 'active')`;
     where.push(filters.activeLoans ? withActiveLoans : `NOT ${withActiveLoans}`);
   }
 
@@ -240,6 +251,7 @@ export async function softDeleteClient(db: Db, orgId: string, clientId: string, 
 
 export interface ClientStatsRow {
   activeLoans: number;
+  totalLoans: number;
   outstandingCents: number;
   overdueCents: number;
   totalPaidCents: number;
@@ -255,6 +267,7 @@ export async function getClientStats(db: Db, orgId: string, clientId: string, to
 function emptyClientStats(): ClientStatsRow {
   return {
     activeLoans: 0,
+    totalLoans: 0,
     outstandingCents: 0,
     overdueCents: 0,
     totalPaidCents: 0,
@@ -284,12 +297,14 @@ export async function getClientStatsBulk(
     const loanRows = await db.all<{
       client_id: string;
       activeLoans: number;
+      totalLoans: number;
       outstandingCents: number;
       overdueCents: number;
       utilityCents: number;
     }>(
       `SELECT l.client_id,
-         COALESCE(SUM(CASE WHEN l.status = 'active' THEN 1 ELSE 0 END), 0) AS activeLoans,
+         COUNT(DISTINCT CASE WHEN l.status = 'active' THEN l.id END) AS activeLoans,
+         COUNT(DISTINCT l.id) AS totalLoans,
          COALESCE(SUM(CASE WHEN l.status = 'active' THEN
            i.principal_cents + i.interest_cents + i.fee_cents + i.late_fee_accrued_cents
              - i.paid_principal_cents - i.paid_interest_cents - i.paid_fee_cents - i.paid_late_fee_cents
@@ -311,6 +326,7 @@ export async function getClientStatsBulk(
       const stats = result.get(row.client_id);
       if (!stats) continue;
       stats.activeLoans = Number(row.activeLoans);
+      stats.totalLoans = Number(row.totalLoans);
       stats.outstandingCents = Number(row.outstandingCents);
       stats.overdueCents = Number(row.overdueCents);
       stats.utilityCents = Number(row.utilityCents);

@@ -39,6 +39,7 @@
 - La organización activa proviene de la sesión; nunca de un header o body del cliente.
 - Recursos de otras organizaciones devuelven **404** (no 403) para no filtrar existencia.
 - El panel de plataforma exige `users.is_platform_admin = 1`; un usuario normal recibe 404.
+- **Alta directa de usuarios**: exige `members.invite` y el actor no puede asignar un rol con permisos que no posee. La cuenta nace verificada, con contraseña temporal aleatoria que se muestra una sola vez; la contraseña nunca se guarda en claro, se registra en auditoría ni se envía por correo.
 
 ### Validación y entradas
 
@@ -51,7 +52,7 @@
 ### Cabeceras
 
 - API: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Cross-Origin-Resource-Policy`, `Strict-Transport-Security`, `Permissions-Policy`, `Cache-Control: no-store`.
-- Assets estáticos: CSP estricta (`default-src 'self'`, sin scripts inline), `frame-ancestors 'none'`, HSTS.
+- Assets estáticos: CSP con `default-src 'self'`; scripts propios, Turnstile y Chart.js desde jsDelivr (versión fija con SRI), sin scripts inline; `frame-ancestors 'none'`, HSTS.
 
 ### Datos financieros
 

@@ -123,10 +123,13 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
 }
 
 export function Input({ label, hint, error, suffix, fieldClassName, ...rest }: InputProps) {
+  const datePlaceholder = rest.type === 'date' && rest.placeholder ? rest.placeholder : null;
+  const hasValue = rest.value !== undefined && rest.value !== null && String(rest.value).length > 0;
+
   return (
     <Field label={label} hint={hint} error={error} required={rest.required} className={fieldClassName}>
-      {(id) => (
-        <div className={suffix ? 'input-group' : 'field-control'}>
+      {(id) => {
+        const control = (
           <input
             id={id}
             className="input"
@@ -134,9 +137,26 @@ export function Input({ label, hint, error, suffix, fieldClassName, ...rest }: I
             aria-describedby={error ? `${id}-error` : undefined}
             {...rest}
           />
-          {suffix && <span className="input-suffix">{suffix}</span>}
-        </div>
-      )}
+        );
+
+        return (
+          <div className={suffix ? 'input-group' : 'field-control'}>
+            {datePlaceholder ? (
+              <div className={`date-input-wrap ${hasValue ? 'has-value' : 'is-empty'}`}>
+                {control}
+                {!hasValue && (
+                  <span className="date-placeholder" aria-hidden="true">
+                    {datePlaceholder}
+                  </span>
+                )}
+              </div>
+            ) : (
+              control
+            )}
+            {suffix && <span className="input-suffix">{suffix}</span>}
+          </div>
+        );
+      }}
     </Field>
   );
 }

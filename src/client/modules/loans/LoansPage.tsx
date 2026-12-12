@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Download, Eye, Plus, Search, Wallet } from 'lucide-react';
-import { PageHeader } from '../../components/ui/PageHeader';
 import { Button } from '../../components/ui/Button';
+import { ColumnSelector } from '../../components/ui/ColumnSelector';
 import { Input } from '../../components/ui/Field';
 import { StatusBadge } from '../../components/ui/Badge';
 import { EmptyState, TableSkeleton } from '../../components/ui/EmptyState';
@@ -13,8 +13,22 @@ import { money, dateShort } from '../../lib/format';
 import { loanStatus } from '../../lib/status';
 import { useAuth } from '../../hooks/useAuth';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
+import { useHiddenColumns } from '../../hooks/useHiddenColumns';
 import { PERMISSIONS } from '@shared/rbac';
 import type { LoanSummary, Paginated } from '@shared/types';
+
+const LOAN_COLUMNS = [
+  { key: 'loan', label: 'Préstamo' },
+  { key: 'client', label: 'Cliente' },
+  { key: 'capital', label: 'Capital' },
+  { key: 'total', label: 'Total' },
+  { key: 'outstanding', label: 'Pendiente' },
+  { key: 'overdue', label: 'Vencido' },
+  { key: 'progress', label: 'Progreso' },
+  { key: 'status', label: 'Estado' },
+] as const;
+
+const HIDDEN_COLUMNS_KEY = 'credibas.loans.hiddenColumns';
 
 export function LoansPage() {
   const { activeMembership, hasPermission } = useAuth();
@@ -23,6 +37,8 @@ export function LoansPage() {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('all');
   const [page, setPage] = useState(1);
+  const { hidden: hiddenColumns, isVisible: showColumn, toggle: toggleColumn, reset: resetColumns } =
+    useHiddenColumns(HIDDEN_COLUMNS_KEY, LOAN_COLUMNS);
   const debouncedSearch = useDebouncedValue(search);
 
   const query = useQuery({
@@ -43,35 +59,7 @@ export function LoansPage() {
 
   return (
     <>
-      <PageHeader
-        icon={<Wallet size={16} />}
-        title="Préstamos"
-        description="Cartera colocada, saldos pendientes y estado de cada crédito."
-        actions={
-          <>
-            {hasPermission(PERMISSIONS.reportsExport) && (
-              <Button
-                variant="secondary"
-                icon={<Download size={16} />}
-                onClick={() => {
-                  window.location.href = '/api/loans/export.csv';
-                }}
-              >
-                Exportar CSV
-              </Button>
-            )}
-            {hasPermission(PERMISSIONS.loansWrite) && (
-              <Link to="/app/prestamos/nuevo">
-                <Button variant="primary" icon={<Plus size={16} />}>
-                  Nuevo préstamo
-                </Button>
-              </Link>
-            )}
-          </>
-        }
-      />
-
-      <div className="toolbar">
+      <div className="toolbar toolbar--records toolbar--loans">
         <div className="search">
           <Search size={15} />
           <Input
@@ -84,20 +72,13 @@ export function LoansPage() {
             aria-label="Buscar préstamos"
           />
         </div>
-        <div className="row" style={{ gap: '0.4rem', flexWrap: 'wrap' }}>
+        <div className="segmented segmented-status" role="group" aria-label="Filtrar préstamos por estado">
           {filters.map((filter) => (
             <button
               key={filter.value}
               type="button"
               className="tab"
-              aria-selected={status === filter.value}
-              style={{
-                height: 34,
-                border: '1px solid var(--border)',
-                background: status === filter.value ? 'var(--surface-3)' : 'transparent',
-                color: status === filter.value ? 'var(--text)' : 'var(--text-faint)',
-                borderRadius: 'var(--radius-sm)',
-              }}
+              aria-pressed={status === filter.value}
               onClick={() => {
                 setStatus(filter.value);
                 setPage(1);
@@ -106,6 +87,32 @@ export function LoansPage() {
               {filter.label}
             </button>
           ))}
+        </div>
+        <div className="toolbar-end">
+          <ColumnSelector
+            columns={LOAN_COLUMNS}
+            hidden={hiddenColumns}
+            onToggle={toggleColumn}
+            onReset={resetColumns}
+          />
+          {hasPermission(PERMISSIONS.reportsExport) && (
+            <Button
+              variant="secondary"
+              icon={<Download size={16} />}
+              onClick={() => {
+                window.location.href = '/api/loans/export.xlsx';
+              }}
+            >
+              Exportar a Excel
+            </Button>
+          )}
+          {hasPermission(PERMISSIONS.loansWrite) && (
+            <Link to="/app/prestamos/nuevo">
+              <Button variant="primary" icon={<Plus size={16} />}>
+                Nuevo préstamo
+              </Button>
+            </Link>
+          )}
         </div>
       </div>
 
@@ -121,53 +128,69 @@ export function LoansPage() {
             <table className="table">
               <thead>
                 <tr>
-                  <th>Préstamo</th>
-                  <th>Cliente</th>
-                  <th className="text-right">Capital</th>
-                  <th className="text-right">Total</th>
-                  <th className="text-right">Pendiente</th>
-                  <th className="text-right">Vencido</th>
-                  <th>Progreso</th>
-                  <th>Estado</th>
+                  {showColumn('loan') && <th>Préstamo</th>}
+                  {showColumn('client') && <th>Cliente</th>}
+                  {showColumn('capital') && <th className="text-right">Capital</th>}
+                  {showColumn('total') && <th className="text-right">Total</th>}
+                  {showColumn('outstanding') && <th className="text-right">Pendiente</th>}
+                  {showColumn('overdue') && <th className="text-right">Vencido</th>}
+                  {showColumn('progress') && <th>Progreso</th>}
+                  {showColumn('status') && <th>Estado</th>}
                   <th />
                 </tr>
               </thead>
               <tbody>
                 {query.data.items.map((loan) => (
                   <tr key={loan.id}>
-                    <td>
-                      <div style={{ display: 'grid' }}>
-                        <Link to={`/app/prestamos/${loan.id}`} className="cell-strong">
-                          {loan.code}
-                        </Link>
-                        <span style={{ fontSize: 11, color: 'var(--text-faint)' }}>
-                          {dateShort(loan.disbursementDate)} · {loan.installmentCount} cuotas
-                        </span>
-                      </div>
-                    </td>
-                    <td>{loan.clientName}</td>
-                    <td className="text-right numeric">{money(loan.principalCents, loan.currency)}</td>
-                    <td className="text-right numeric">{money(loan.totalToPayCents, loan.currency)}</td>
-                    <td className="text-right numeric cell-strong">{money(loan.metrics.outstandingCents, loan.currency)}</td>
-                    <td
-                      className="text-right numeric"
-                      style={{ color: loan.metrics.overdueCents > 0 ? 'var(--danger)' : undefined }}
-                    >
-                      {money(loan.metrics.overdueCents, loan.currency)}
-                    </td>
-                    <td style={{ minWidth: 120 }}>
-                      <div className="row" style={{ gap: '0.4rem' }}>
-                        <div className="progress grow">
-                          <span style={{ width: `${loan.metrics.progressPercent}%` }} />
+                    {showColumn('loan') && (
+                      <td>
+                        <div style={{ display: 'grid' }}>
+                          <Link to={`/app/prestamos/${loan.id}`} className="cell-strong">
+                            {loan.code}
+                          </Link>
+                          <span style={{ fontSize: 11, color: 'var(--text-faint)' }}>
+                            {dateShort(loan.disbursementDate)} · {loan.installmentCount} cuotas
+                          </span>
                         </div>
-                        <span className="numeric" style={{ fontSize: 11, color: 'var(--text-faint)' }}>
-                          {loan.metrics.progressPercent}%
-                        </span>
-                      </div>
-                    </td>
-                    <td>
-                      <StatusBadge map={loanStatus} value={loan.status} />
-                    </td>
+                      </td>
+                    )}
+                    {showColumn('client') && <td>{loan.clientName}</td>}
+                    {showColumn('capital') && (
+                      <td className="text-right numeric">{money(loan.principalCents, loan.currency)}</td>
+                    )}
+                    {showColumn('total') && (
+                      <td className="text-right numeric">{money(loan.totalToPayCents, loan.currency)}</td>
+                    )}
+                    {showColumn('outstanding') && (
+                      <td className="text-right numeric cell-strong">
+                        {money(loan.metrics.outstandingCents, loan.currency)}
+                      </td>
+                    )}
+                    {showColumn('overdue') && (
+                      <td
+                        className="text-right numeric"
+                        style={{ color: loan.metrics.overdueCents > 0 ? 'var(--danger)' : undefined }}
+                      >
+                        {money(loan.metrics.overdueCents, loan.currency)}
+                      </td>
+                    )}
+                    {showColumn('progress') && (
+                      <td style={{ minWidth: 120 }}>
+                        <div className="row" style={{ gap: '0.4rem' }}>
+                          <div className="progress grow">
+                            <span style={{ width: `${loan.metrics.progressPercent}%` }} />
+                          </div>
+                          <span className="numeric" style={{ fontSize: 11, color: 'var(--text-faint)' }}>
+                            {loan.metrics.progressPercent}%
+                          </span>
+                        </div>
+                      </td>
+                    )}
+                    {showColumn('status') && (
+                      <td>
+                        <StatusBadge map={loanStatus} value={loan.status} />
+                      </td>
+                    )}
                     <td className="cell-actions">
                       <Link to={`/app/prestamos/${loan.id}`} className="btn btn-sm">
                         <Eye size={13} />

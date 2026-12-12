@@ -19,7 +19,7 @@ const modules = [
     icon: Users,
     title: 'Clientes',
     description: 'Expediente completo con identificación, contactos, referencias, notas y documentos adjuntos.',
-    points: ['Búsqueda y filtros', 'Historial de préstamos y pagos', 'Estado del cliente', 'Exportación CSV'],
+    points: ['Búsqueda y filtros', 'Historial de préstamos y pagos', 'Estado del cliente', 'Exportación a Excel'],
   },
   {
     icon: Wallet,
@@ -55,7 +55,7 @@ const modules = [
     icon: FileBarChart,
     title: 'Reportes',
     description: 'Cartera, morosidad, envejecimiento de saldos, intereses y flujo de caja.',
-    points: ['Morosidad real', 'Aging de cartera', 'Pagos por período', 'Exportación CSV'],
+    points: ['Morosidad real', 'Aging de cartera', 'Pagos por período', 'Exportación a Excel'],
   },
   {
     icon: SlidersHorizontal,

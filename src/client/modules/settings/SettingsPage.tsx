@@ -1,6 +1,21 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { History, Palette, Plus, Settings2, ShieldCheck, SlidersHorizontal, Sparkles, Trash2, UserPlus, Users } from 'lucide-react';
+import {
+  Check,
+  Copy,
+  CreditCard,
+  History,
+  KeyRound,
+  Palette,
+  Plus,
+  Settings2,
+  ShieldCheck,
+  SlidersHorizontal,
+  Sparkles,
+  Trash2,
+  UserPlus,
+  Users,
+} from 'lucide-react';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Button } from '../../components/ui/Button';
 import { Checkbox, Input, Select } from '../../components/ui/Field';
@@ -9,11 +24,27 @@ import { EmptyState, LoadingBlock } from '../../components/ui/EmptyState';
 import { Modal } from '../../components/ui/Modal';
 import { api, errorMessage } from '../../lib/api';
 import { dateTime, relativeTime } from '../../lib/format';
-import { roleLabel } from '../../lib/status';
+import { roleLabel, subscriptionStatus } from '../../lib/status';
 import { useAuth } from '../../hooks/useAuth';
 import { useTheme } from '../../hooks/useTheme';
 import { useToast } from '../../components/ui/Toasts';
-import { PERMISSIONS } from '@shared/rbac';
+import {
+  ASSIGNABLE_ROLE_KEYS,
+  MODULE_LABELS,
+  PERMISSIONS,
+  PERMISSION_GROUP_LABELS,
+  PERMISSION_LABELS,
+  ROLE_TEMPLATES,
+  permissionGroup,
+  roleModuleKeys,
+  type Permission,
+} from '@shared/rbac';
+
+interface PlanInfo {
+  key: string;
+  name: string;
+  status: string;
+}
 
 interface OrgResponse {
   organization: {
@@ -35,6 +66,7 @@ interface OrgResponse {
   role: string;
   permissions: string[];
   limits: { planKey: string; limits: Record<string, number>; usage: Record<string, number> };
+  plan: PlanInfo | null;
 }
 
 interface MemberItem {
@@ -54,6 +86,16 @@ interface MembersResponse {
   invitations: Array<{ id: string; email: string; roleName: string; createdAt: string; expiresAt: string }>;
   roles: Array<{ id: string; key: string; name: string; description: string | null; isSystem: number }>;
   usage: { members: number; clients: number; activeLoans: number; collectors: number; storageBytes: number };
+  modules: string[];
+  plan: PlanInfo | null;
+}
+
+interface CreatedAccount {
+  fullName: string;
+  email: string;
+  roleName: string;
+  generatedEmail: boolean;
+  temporaryPassword: string;
 }
 
 interface AuditResponse {
@@ -63,7 +105,26 @@ interface AuditResponse {
   total: number;
 }
 
-type Tab = 'business' | 'team' | 'audit' | 'appearance';
+type Tab = 'business' | 'team' | 'roles' | 'audit' | 'appearance';
+
+const PLAN_DISPLAY_NAMES: Record<string, string> = {
+  trial: 'Prueba',
+  starter: 'Simple (Starter)',
+  professional: 'Profesional (Professional)',
+  business: 'Business',
+};
+
+function planDisplayName(plan: PlanInfo | null | undefined): string {
+  if (!plan) return 'Sin plan';
+  return PLAN_DISPLAY_NAMES[plan.key] ?? 'Personalizado';
+}
+
+function formatLimit(metric: string, value: number | undefined): string {
+  if (value === undefined) return '—';
+  if (value < 0) return 'Ilimitado';
+  if (metric === 'storage_mb') return value >= 1024 ? `${Math.round(value / 1024)} GB` : `${value} MB`;
+  return value.toLocaleString('es-NI');
+}
 
 const timezones = [
   'America/Managua',
@@ -107,6 +168,10 @@ export function SettingsPage() {
 
   const [tab, setTab] = useState<Tab>('business');
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createForm, setCreateForm] = useState({ fullName: '', email: '', roleKey: 'collector' });
+  const [createdAccount, setCreatedAccount] = useState<CreatedAccount | null>(null);
+  const [copied, setCopied] = useState<'email' | 'password' | 'all' | null>(null);
   const [saving, setSaving] = useState(false);
 
   const [businessForm, setBusinessForm] = useState({
@@ -132,7 +197,7 @@ export function SettingsPage() {
   const membersQuery = useQuery({
     queryKey: ['org-members'],
     queryFn: () => api.get<MembersResponse>('/api/organizations/members'),
-    enabled: tab === 'team' && hasPermission(PERMISSIONS.membersRead),
+    enabled: (tab === 'team' || tab === 'roles') && hasPermission(PERMISSIONS.membersRead),
   });
 
   const auditQuery = useQuery({
@@ -204,6 +269,51 @@ export function SettingsPage() {
     }
   };
 
+  const openCreate = () => {
+    setCreateForm({ fullName: '', email: '', roleKey: 'collector' });
+    setCreatedAccount(null);
+    setCopied(null);
+    setCreateOpen(true);
+  };
+
+  const closeCreate = () => {
+    setCreateOpen(false);
+    setCreatedAccount(null);
+    setCopied(null);
+  };
+
+  const createMember = async () => {
+    if (createForm.fullName.trim().length < 2) {
+      toast.error('Ingresa el nombre completo del usuario.');
+      return;
+    }
+    setSaving(true);
+    try {
+      const result = await api.post<{ member: CreatedAccount }>('/api/organizations/members', {
+        fullName: createForm.fullName.trim(),
+        email: createForm.email.trim() || undefined,
+        roleKey: createForm.roleKey,
+      });
+      setCreatedAccount(result.member);
+      await queryClient.invalidateQueries({ queryKey: ['org-members'] });
+      await queryClient.invalidateQueries({ queryKey: ['org-current'] });
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const copyCredential = async (value: string, field: 'email' | 'password' | 'all') => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(field);
+      window.setTimeout(() => setCopied(null), 1800);
+    } catch {
+      toast.error('No se pudo copiar. Selecciona el texto y cópialo manualmente.');
+    }
+  };
+
   const changeRole = async (member: MemberItem, roleKey: string) => {
     try {
       await api.patch(`/api/organizations/members/${member.memberId}`, { roleKey });
@@ -240,6 +350,9 @@ export function SettingsPage() {
   }
 
   const org = orgQuery.data.organization;
+  const plan = orgQuery.data.plan;
+  const activeModules = membersQuery.data?.modules ?? [];
+  const selectedTemplate = ROLE_TEMPLATES.find((role) => role.key === createForm.roleKey) ?? ROLE_TEMPLATES[0];
 
   return (
     <>
@@ -250,7 +363,7 @@ export function SettingsPage() {
         actions={
           <Badge tone="accent">
             <ShieldCheck size={13} />
-            Plan {orgQuery.data.limits.planKey}
+            Plan {orgQuery.data.plan ? planDisplayName(orgQuery.data.plan) : orgQuery.data.limits.planKey}
           </Badge>
         }
       />
@@ -263,6 +376,12 @@ export function SettingsPage() {
           {hasPermission(PERMISSIONS.membersRead) && (
             <button type="button" role="tab" className="tab" aria-selected={tab === 'team'} onClick={() => setTab('team')}>
               Equipo
+            </button>
+          )}
+          {hasPermission(PERMISSIONS.membersRead) && (
+            <button type="button" role="tab" className="tab" aria-selected={tab === 'roles'} onClick={() => setTab('roles')}>
+              <ShieldCheck size={13} />
+              Roles y permisos
             </button>
           )}
           {hasPermission(PERMISSIONS.auditRead) && (
@@ -322,10 +441,11 @@ export function SettingsPage() {
                 value={businessForm.dateFormat}
                 onChange={(event) => setBusinessForm({ ...businessForm, dateFormat: event.target.value })}
                 options={[
-                  { value: 'dd/MM/yyyy', label: 'dd/MM/yyyy' },
-                  { value: 'MM/dd/yyyy', label: 'MM/dd/yyyy' },
-                  { value: 'yyyy-MM-dd', label: 'yyyy-MM-dd' },
+                  { value: 'dd/MM/yyyy', label: 'Día/Mes/Año (31/12/2026)' },
+                  { value: 'MM/dd/yyyy', label: 'Mes/Día/Año (12/31/2026)' },
+                  { value: 'yyyy-MM-dd', label: 'Año-Mes-Día (2026-12-31)' },
                 ]}
+                hint="Se aplica a las fechas que se muestran en toda la aplicación."
               />
             </div>
           </section>
@@ -474,9 +594,14 @@ export function SettingsPage() {
               </div>
             </div>
             {hasPermission(PERMISSIONS.membersInvite) && (
-              <Button variant="primary" size="sm" icon={<UserPlus size={14} />} onClick={() => setInviteOpen(true)}>
-                Invitar
-              </Button>
+              <div className="row" style={{ gap: 8 }}>
+                <Button variant="primary" size="sm" icon={<UserPlus size={14} />} onClick={openCreate}>
+                  Crear usuario
+                </Button>
+                <Button variant="secondary" size="sm" icon={<Plus size={14} />} onClick={() => setInviteOpen(true)}>
+                  Invitar por correo
+                </Button>
+              </div>
             )}
           </div>
 
@@ -564,6 +689,147 @@ export function SettingsPage() {
         </section>
       )}
 
+      {tab === 'roles' &&
+        (membersQuery.isLoading ? (
+          <LoadingBlock label="Cargando roles y permisos…" />
+        ) : (
+          <div className="detail-grid">
+            <section className="card">
+              <div className="card-header">
+                <div>
+                  <div className="card-title">
+                    <span className="icon-chip">
+                      <CreditCard size={13} />
+                    </span>
+                    Plan del negocio
+                  </div>
+                  <div className="card-subtitle">
+                    El plan decide qué módulos se abren; el rol decide qué puede hacer cada usuario dentro de ellos.
+                  </div>
+                </div>
+                <Badge tone="accent">Plan {planDisplayName(plan)}</Badge>
+              </div>
+
+              <div className="stack">
+                <div className="field-grid">
+                  <div className="panel" style={{ padding: '0.75rem' }}>
+                    <span className="field-label">Estado del plan</span>
+                    <Badge tone={subscriptionStatus[plan?.status ?? '']?.tone ?? 'neutral'} dot>
+                      {subscriptionStatus[plan?.status ?? '']?.label ?? 'Sin plan'}
+                    </Badge>
+                  </div>
+                  <div className="panel" style={{ padding: '0.75rem' }}>
+                    <span className="field-label">Usuarios</span>
+                    <strong style={{ fontSize: 13 }}>
+                      {membersQuery.data?.usage.members ?? 0} de {formatLimit('users', orgQuery.data.limits.limits.users)}
+                    </strong>
+                  </div>
+                  <div className="panel" style={{ padding: '0.75rem' }}>
+                    <span className="field-label">Cobradores</span>
+                    <strong style={{ fontSize: 13 }}>
+                      {membersQuery.data?.usage.collectors ?? 0} de{' '}
+                      {formatLimit('collectors', orgQuery.data.limits.limits.collectors)}
+                    </strong>
+                  </div>
+                  <div className="panel" style={{ padding: '0.75rem' }}>
+                    <span className="field-label">Clientes</span>
+                    <strong style={{ fontSize: 13 }}>
+                      {membersQuery.data?.usage.clients ?? 0} de {formatLimit('clients', orgQuery.data.limits.limits.clients)}
+                    </strong>
+                  </div>
+                </div>
+
+                <div className="field">
+                  <span className="field-label">Módulos incluidos en el plan</span>
+                  <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                    {activeModules.length === 0 ? (
+                      <Badge tone="warning">Sin módulos activos</Badge>
+                    ) : (
+                      activeModules.map((moduleKey) => (
+                        <Badge key={moduleKey} tone="success">
+                          {MODULE_LABELS[moduleKey] ?? moduleKey}
+                        </Badge>
+                      ))
+                    )}
+                  </div>
+                </div>
+
+                {plan && planDisplayName(plan) === 'Personalizado' && (
+                  <p className="field-hint">Plan personalizado del catálogo: {plan.name}.</p>
+                )}
+              </div>
+            </section>
+
+            <section className="card">
+              <div className="card-header">
+                <div>
+                  <div className="card-title">
+                    <span className="icon-chip">
+                      <ShieldCheck size={13} />
+                    </span>
+                    Roles y permisos
+                  </div>
+                  <div className="card-subtitle">
+                    Cada rol muestra solo los módulos y permisos que otorga; el plan puede dejar un módulo fuera.
+                  </div>
+                </div>
+              </div>
+
+              <div className="stack">
+                {ROLE_TEMPLATES.map((role) => {
+                  const groups = new Map<string, Permission[]>();
+                  for (const permission of role.permissions) {
+                    const group = permissionGroup(permission);
+                    groups.set(group, [...(groups.get(group) ?? []), permission]);
+                  }
+
+                  return (
+                    <div key={role.key} className="panel" style={{ display: 'grid', gap: '0.65rem' }}>
+                      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                        <div>
+                          <strong style={{ fontSize: 13 }}>{role.name}</strong>
+                          <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{role.description}</div>
+                        </div>
+                        <div className="row" style={{ gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                          {role.key === 'owner' && <Badge tone="accent">Propietario</Badge>}
+                          <Badge tone="neutral">{role.permissions.length} permisos</Badge>
+                        </div>
+                      </div>
+
+                      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                        {roleModuleKeys(role.key).map((moduleKey) => {
+                          const included = activeModules.includes(moduleKey);
+                          return (
+                            <Badge key={moduleKey} tone={included ? 'success' : 'neutral'}>
+                              {MODULE_LABELS[moduleKey] ?? moduleKey}
+                              {included ? '' : ' · no incluido en el plan'}
+                            </Badge>
+                          );
+                        })}
+                      </div>
+
+                      <div style={{ display: 'grid', gap: 5 }}>
+                        {[...groups.entries()].map(([group, permissions]) => (
+                          <div key={group} className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                            <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-faint)', minWidth: 78 }}>
+                              {PERMISSION_GROUP_LABELS[group] ?? group}
+                            </span>
+                            {permissions.map((permission) => (
+                              <Badge key={permission} tone="neutral" style={{ fontSize: 10 }}>
+                                {PERMISSION_LABELS[permission]}
+                              </Badge>
+                            ))}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          </div>
+        ))}
+
       {tab === 'audit' && (
         <section className="card">
           <div className="card-header">
@@ -601,6 +867,143 @@ export function SettingsPage() {
           )}
         </section>
       )}
+
+      <Modal
+        open={createOpen}
+        onClose={closeCreate}
+        title={createdAccount ? 'Cuenta creada' : 'Crear usuario'}
+        subtitle={
+          createdAccount
+            ? 'Comparte estas credenciales con la persona; la contraseña no se volverá a mostrar.'
+            : 'El rol define los módulos y permisos. Si no indicas correo, Credibas lo genera con el nombre.'
+        }
+        footer={
+          createdAccount ? (
+            <>
+              <Button variant="ghost" onClick={closeCreate}>
+                Listo
+              </Button>
+              <Button
+                variant="primary"
+                icon={copied === 'all' ? <Check size={15} /> : <Copy size={15} />}
+                aria-label="Copiar credenciales"
+                onClick={() =>
+                  copyCredential(
+                    `${createdAccount.fullName}\nCorreo: ${createdAccount.email}\nContraseña temporal: ${createdAccount.temporaryPassword}\nRol: ${createdAccount.roleName}`,
+                    'all',
+                  )
+                }
+              >
+                Copiar todo
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button variant="ghost" onClick={closeCreate}>
+                Cancelar
+              </Button>
+              <Button variant="primary" onClick={createMember} loading={saving} icon={<UserPlus size={15} />}>
+                Crear usuario
+              </Button>
+            </>
+          )
+        }
+      >
+        {createdAccount ? (
+          <div className="stack">
+            <div className="alert alert-accent">
+              <ShieldCheck size={16} />
+              <span>
+                {createdAccount.fullName} ya tiene acceso como {createdAccount.roleName}. Puede iniciar sesión de
+                inmediato.
+              </span>
+            </div>
+
+            <div className="panel" style={{ display: 'grid', gap: '0.75rem' }}>
+              <div className="row" style={{ justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
+                <div style={{ display: 'grid', minWidth: 0 }}>
+                  <span className="field-label">Correo para iniciar sesión</span>
+                  <strong style={{ fontSize: 13, overflowWrap: 'anywhere' }}>{createdAccount.email}</strong>
+                </div>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={copied === 'email' ? <Check size={14} /> : <Copy size={14} />}
+                  aria-label="Copiar correo"
+                  onClick={() => copyCredential(createdAccount.email, 'email')}
+                >
+                  Copiar
+                </Button>
+              </div>
+
+              <div className="row" style={{ justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
+                <div style={{ display: 'grid', minWidth: 0 }}>
+                  <span className="field-label">Contraseña temporal</span>
+                  <strong style={{ fontFamily: 'var(--font-mono, monospace)', fontSize: 14 }}>
+                    {createdAccount.temporaryPassword}
+                  </strong>
+                </div>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={copied === 'password' ? <Check size={14} /> : <KeyRound size={14} />}
+                  aria-label="Copiar contraseña"
+                  onClick={() => copyCredential(createdAccount.temporaryPassword, 'password')}
+                >
+                  Copiar
+                </Button>
+              </div>
+            </div>
+
+            <p className="field-hint">
+              {createdAccount.generatedEmail
+                ? 'El correo es interno de Credibas (@credibas.nic): sirve para iniciar sesión y no recibe mensajes.'
+                : 'La contraseña se muestra una sola vez. Guárdala antes de cerrar este cuadro.'}
+            </p>
+          </div>
+        ) : (
+          <div className="stack">
+            <Input
+              label="Nombre completo"
+              value={createForm.fullName}
+              onChange={(event) => setCreateForm({ ...createForm, fullName: event.target.value })}
+              placeholder="Edgard Téllez"
+              required
+            />
+            <Select
+              label="Rol"
+              value={createForm.roleKey}
+              onChange={(event) => setCreateForm({ ...createForm, roleKey: event.target.value })}
+              options={ROLE_TEMPLATES.filter((role) => ASSIGNABLE_ROLE_KEYS.includes(role.key)).map((role) => ({
+                value: role.key,
+                label: role.name,
+              }))}
+              hint={selectedTemplate?.description}
+            />
+            <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+              {selectedTemplate &&
+                roleModuleKeys(selectedTemplate.key).map((moduleKey) => (
+                  <Badge key={moduleKey} tone={activeModules.includes(moduleKey) ? 'success' : 'neutral'}>
+                    {MODULE_LABELS[moduleKey] ?? moduleKey}
+                    {activeModules.includes(moduleKey) ? '' : ' · no incluido en el plan'}
+                  </Badge>
+                ))}
+            </div>
+            <Input
+              label="Correo (opcional)"
+              type="email"
+              value={createForm.email}
+              onChange={(event) => setCreateForm({ ...createForm, email: event.target.value })}
+              placeholder="edgardtellez@credibas.nic"
+              hint="Si lo dejas vacío, se genera con el nombre del usuario. Si escribes uno real, comparte la contraseña por un medio seguro."
+            />
+            <div className="alert">
+              <ShieldCheck size={15} />
+              <span>Solo puedes crear roles con permisos iguales o menores a los tuyos.</span>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       <Modal
         open={inviteOpen}

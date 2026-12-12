@@ -19,8 +19,8 @@ export const installmentStatus: Record<string, { label: string; tone: BadgeTone 
 };
 
 export const paymentStatus: Record<string, { label: string; tone: BadgeTone }> = {
-  confirmed: { label: 'Confirmado', tone: 'success' },
-  reversed: { label: 'Revertido', tone: 'danger' },
+  confirmed: { label: 'Pagado', tone: 'success' },
+  reversed: { label: 'Anulado', tone: 'danger' },
 };
 
 export const paymentMethod: Record<string, string> = {
@@ -44,11 +44,25 @@ export const methodLabel: Record<string, string> = {
   declining_principal: 'Saldo insoluto',
 };
 
-export const clientStatus: Record<string, { label: string; tone: BadgeTone }> = {
+export const clientStatus = {
   active: { label: 'Activo', tone: 'success' },
   inactive: { label: 'Inactivo', tone: 'neutral' },
   blocked: { label: 'Bloqueado', tone: 'danger' },
-};
+} as const satisfies Record<string, { label: string; tone: BadgeTone }>;
+
+/**
+ * Estado visible del cliente: se deduce de sus préstamos. El bloqueo manual
+ * manda sobre todo lo demás.
+ */
+export function clientDisplayStatus(
+  status: string,
+  stats?: { activeLoans?: number; totalLoans?: number },
+): { label: string; tone: BadgeTone } {
+  if (status === 'blocked') return clientStatus.blocked;
+  if ((stats?.activeLoans ?? 0) > 0) return clientStatus.active;
+  if ((stats?.totalLoans ?? 0) > 0) return clientStatus.inactive;
+  return { label: 'Sin préstamos', tone: 'neutral' };
+}
 
 export const subscriptionStatus: Record<string, { label: string; tone: BadgeTone }> = {
   trialing: { label: 'En prueba', tone: 'accent' },

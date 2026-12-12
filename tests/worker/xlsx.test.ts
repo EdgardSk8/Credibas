@@ -73,7 +73,7 @@ function readZip(bytes: Uint8Array): ZipEntry[] {
 
 function buildSample(currency: 'NIO' | 'USD' = 'NIO'): ZipEntry[] {
   const rows: XlsxCell[][] = [
-    [{ value: 'Financiera Demo', bold: true, size: 16 }],
+    [{ value: 'Financiera Credibas', bold: true, size: 16 }],
     [{ value: 'Reporte de cartera', bold: true }],
     [],
     [{ value: 'Indicador', bold: true, fill: 'F1E0A6', border: true }, { value: 'Valor', bold: true, border: true }],
@@ -117,7 +117,7 @@ describe('exportación a Excel', () => {
   it('escribe textos, números, combinaciones y panel inmovilizado', () => {
     const sheet = buildSample().find((entry) => entry.name === 'xl/worksheets/sheet1.xml');
 
-    expect(sheet?.text).toContain('Financiera Demo');
+    expect(sheet?.text).toContain('Financiera Credibas');
     expect(sheet?.text).toContain('Saldo pendiente');
     expect(sheet?.text).toContain('<v>1234.56</v>');
     expect(sheet?.text).toContain('<v>12</v>');
@@ -136,7 +136,7 @@ describe('exportación a Excel', () => {
   });
 
   it('normaliza el nombre del archivo con la empresa', () => {
-    expect(safeFileName('Financiera Demo')).toBe('Financiera Demo');
+    expect(safeFileName('Financiera Credibas')).toBe('Financiera Credibas');
     expect(safeFileName('Créditos / Ándres: S.A.')).toBe('Creditos Andres S.A.');
   });
 });

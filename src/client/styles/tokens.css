@@ -51,6 +51,7 @@
   /* Estados funcionales (no forman parte de la identidad de marca) */
   --success: #35d6a0;
   --success-soft: rgba(53, 214, 160, 0.12);
+  --success-border: rgba(53, 214, 160, 0.32);
   --danger: #e86a5f;
   --danger-soft: rgba(232, 106, 95, 0.12);
   --warning: #e2b65c;

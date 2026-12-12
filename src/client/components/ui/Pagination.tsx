@@ -15,7 +15,7 @@ export function Pagination({ page, totalPages, total, pageSize, onPageChange, it
 
   return (
     <div className="pagination">
-      <span>
+      <span className="pagination-summary">
         Mostrando {from}–{to} de {total} {itemLabel}
       </span>
       <div className="pagination-controls">
@@ -27,7 +27,7 @@ export function Pagination({ page, totalPages, total, pageSize, onPageChange, it
           aria-label="Página anterior"
         >
           <ChevronLeft size={14} />
-          Anterior
+          <span className="pagination-button-label">Anterior</span>
         </button>
         <span className="numeric">
           {page} / {Math.max(1, totalPages)}
@@ -39,7 +39,7 @@ export function Pagination({ page, totalPages, total, pageSize, onPageChange, it
           disabled={page >= totalPages}
           aria-label="Página siguiente"
         >
-          Siguiente
+          <span className="pagination-button-label">Siguiente</span>
           <ChevronRight size={14} />
         </button>
       </div>

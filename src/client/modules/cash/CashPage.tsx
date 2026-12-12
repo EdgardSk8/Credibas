@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowDownLeft, ArrowRightLeft, ArrowUpRight, History, Landmark, Lock, Plus, Unlock } from 'lucide-react';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Button } from '../../components/ui/Button';
+import { ColumnSelector } from '../../components/ui/ColumnSelector';
 import { Input, Select, Textarea } from '../../components/ui/Field';
 import { Badge } from '../../components/ui/Badge';
 import { EmptyState, LoadingBlock } from '../../components/ui/EmptyState';
@@ -11,15 +12,29 @@ import { api, errorMessage } from '../../lib/api';
 import { dateTime, money } from '../../lib/format';
 import { cashCategory } from '../../lib/status';
 import { useAuth } from '../../hooks/useAuth';
+import { useHiddenColumns } from '../../hooks/useHiddenColumns';
 import { useToast } from '../../components/ui/Toasts';
 import { PERMISSIONS } from '@shared/rbac';
 import type { CashMovementSummary, CashRegisterSummary } from '@shared/types';
+
+const MOVEMENT_COLUMNS = [
+  { key: 'time', label: 'Hora' },
+  { key: 'type', label: 'Tipo' },
+  { key: 'category', label: 'Categoría' },
+  { key: 'description', label: 'Descripción' },
+  { key: 'amount', label: 'Monto' },
+  { key: 'createdBy', label: 'Registró' },
+] as const;
+
+const HIDDEN_COLUMNS_KEY = 'credibas.cash.hiddenColumns';
 
 export function CashPage() {
   const { activeMembership, hasPermission } = useAuth();
   const currency = activeMembership?.currency ?? 'NIO';
   const queryClient = useQueryClient();
   const toast = useToast();
+  const { hidden: hiddenColumns, isVisible: showColumn, toggle: toggleColumn, reset: resetColumns } =
+    useHiddenColumns(HIDDEN_COLUMNS_KEY, MOVEMENT_COLUMNS);
 
   const [openModal, setOpenModal] = useState(false);
   const [closeModal, setCloseModal] = useState(false);
@@ -204,11 +219,19 @@ export function CashPage() {
                 </div>
                 <div className="card-subtitle">Cada cobro y desembolso queda vinculado a su operación.</div>
               </div>
-              {hasPermission(PERMISSIONS.cashWrite) && (
-                <Button variant="secondary" size="sm" icon={<Plus size={14} />} onClick={() => setMovementModal(true)}>
-                  Movimiento manual
-                </Button>
-              )}
+              <div className="row" style={{ gap: '0.4rem', flexWrap: 'wrap' }}>
+                <ColumnSelector
+                  columns={MOVEMENT_COLUMNS}
+                  hidden={hiddenColumns}
+                  onToggle={toggleColumn}
+                  onReset={resetColumns}
+                />
+                {hasPermission(PERMISSIONS.cashWrite) && (
+                  <Button variant="secondary" size="sm" icon={<Plus size={14} />} onClick={() => setMovementModal(true)}>
+                    Movimiento manual
+                  </Button>
+                )}
+              </div>
             </div>
 
             {movementsQuery.isLoading ? (
@@ -220,29 +243,40 @@ export function CashPage() {
                 <table className="table table-compact">
                   <thead>
                     <tr>
-                      <th>Hora</th>
-                      <th>Tipo</th>
-                      <th>Categoría</th>
-                      <th>Descripción</th>
-                      <th className="text-right">Monto</th>
-                      <th>Registró</th>
+                      {showColumn('time') && <th>Hora</th>}
+                      {showColumn('type') && <th>Tipo</th>}
+                      {showColumn('category') && <th>Categoría</th>}
+                      {showColumn('description') && <th>Descripción</th>}
+                      {showColumn('amount') && <th className="text-right">Monto</th>}
+                      {showColumn('createdBy') && <th>Registró</th>}
                     </tr>
                   </thead>
                   <tbody>
                     {movementsQuery.data?.items.map((movement) => (
                       <tr key={movement.id}>
-                        <td>{dateTime(movement.createdAt)}</td>
-                        <td>
-                          <Badge tone={movement.direction === 'in' ? 'success' : 'danger'} dot>
-                            {movement.direction === 'in' ? 'Ingreso' : 'Egreso'}
-                          </Badge>
-                        </td>
-                        <td>{cashCategory[movement.category] ?? movement.category}</td>
-                        <td style={{ fontSize: 12 }}>{movement.description ?? '—'}</td>
-                        <td className="text-right numeric" style={{ color: movement.direction === 'in' ? 'var(--accent-ink)' : 'var(--danger)' }}>
-                          {movement.direction === 'in' ? '+' : '−'} {money(movement.amountCents, movement.currency)}
-                        </td>
-                        <td style={{ fontSize: 12 }}>{movement.createdByName ?? '—'}</td>
+                        {showColumn('time') && <td>{dateTime(movement.createdAt)}</td>}
+                        {showColumn('type') && (
+                          <td>
+                            <Badge tone={movement.direction === 'in' ? 'success' : 'danger'} dot>
+                              {movement.direction === 'in' ? 'Ingreso' : 'Egreso'}
+                            </Badge>
+                          </td>
+                        )}
+                        {showColumn('category') && <td>{cashCategory[movement.category] ?? movement.category}</td>}
+                        {showColumn('description') && (
+                          <td style={{ fontSize: 12 }}>{movement.description ?? '—'}</td>
+                        )}
+                        {showColumn('amount') && (
+                          <td
+                            className="text-right numeric"
+                            style={{ color: movement.direction === 'in' ? 'var(--accent-ink)' : 'var(--danger)' }}
+                          >
+                            {movement.direction === 'in' ? '+' : '−'} {money(movement.amountCents, movement.currency)}
+                          </td>
+                        )}
+                        {showColumn('createdBy') && (
+                          <td style={{ fontSize: 12 }}>{movement.createdByName ?? '—'}</td>
+                        )}
                       </tr>
                     ))}
                   </tbody>

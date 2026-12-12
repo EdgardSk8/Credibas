@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarClock, ClipboardList, ListChecks, Phone, Plus, UserCheck } from 'lucide-react';
-import { PageHeader } from '../../components/ui/PageHeader';
+import { CalendarClock, ClipboardList, Phone, Plus, UserCheck } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { Input, Select, Textarea } from '../../components/ui/Field';
 import { Badge } from '../../components/ui/Badge';
@@ -161,27 +160,7 @@ export function CollectionsPage() {
 
   return (
     <>
-      <PageHeader
-        icon={<ListChecks size={16} />}
-        title="Gestión de cobros"
-        description="Agenda del día, asignaciones por cobrador y seguimiento de promesas."
-        actions={
-          <>
-            {hasPermission(PERMISSIONS.collectionsWrite) && (
-              <Button variant="secondary" icon={<ClipboardList size={16} />} onClick={() => setActivityOpen(true)}>
-                Registrar gestión
-              </Button>
-            )}
-            {hasPermission(PERMISSIONS.collectionsWrite) && (
-              <Button variant="primary" icon={<UserCheck size={16} />} onClick={() => setAssignmentOpen(true)}>
-                Asignar cobrador
-              </Button>
-            )}
-          </>
-        }
-      />
-
-      <div className="toolbar">
+      <div className="toolbar toolbar--records toolbar--collections">
         <div className="tabs" role="tablist">
           {[
             { key: 'agenda', label: 'Agenda', icon: CalendarClock },
@@ -208,6 +187,18 @@ export function CollectionsPage() {
             <option value={30}>Próximos 30 días</option>
           </select>
         )}
+        <div className="toolbar-end">
+          {hasPermission(PERMISSIONS.collectionsWrite) && (
+            <Button variant="secondary" icon={<ClipboardList size={16} />} onClick={() => setActivityOpen(true)}>
+              Registrar gestión
+            </Button>
+          )}
+          {hasPermission(PERMISSIONS.collectionsWrite) && (
+            <Button variant="primary" icon={<UserCheck size={16} />} onClick={() => setAssignmentOpen(true)}>
+              Asignar cobrador
+            </Button>
+          )}
+        </div>
       </div>
 
       {tab === 'agenda' && (

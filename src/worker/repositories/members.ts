@@ -66,6 +66,24 @@ export async function findMemberByUserId(db: Db, orgId: string, userId: string):
   );
 }
 
+/**
+ * Agrega a un usuario ya existente como miembro activo. Se usa cuando el
+ * administrador crea la cuenta directamente (sin invitación por correo).
+ */
+export async function createActiveMember(
+  db: Db,
+  input: { orgId: string; userId: string; roleId: string; invitedBy: string },
+  now: number,
+): Promise<string> {
+  const id = newId('mem');
+  await db.run(
+    `INSERT INTO organization_members (id, org_id, user_id, role_id, status, invited_by, invited_at, accepted_at, created_at, updated_at)
+     VALUES (?, ?, ?, ?, 'active', ?, ?, ?, ?, ?)`,
+    [id, input.orgId, input.userId, input.roleId, input.invitedBy, now, now, now, now],
+  );
+  return id;
+}
+
 export async function updateMemberRole(db: Db, orgId: string, memberId: string, roleId: string, now: number): Promise<void> {
   await db.run(`UPDATE organization_members SET role_id = ?, updated_at = ? WHERE org_id = ? AND id = ?`, [
     roleId,

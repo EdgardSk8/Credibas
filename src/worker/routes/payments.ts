@@ -11,10 +11,10 @@ import { getInstallment } from '../repositories/loans';
 import { registerPayment, reversePaymentService } from '../services/payment-service';
 import { consumeExportQuota } from '../services/limits';
 import { writeAudit } from '../repositories/audit';
-import { mapPayment, toCsv } from './mappers';
+import { mapPayment } from './mappers';
 import { buildLoanContext } from './helpers';
-import { formatMoney } from '../../shared/finance/money';
 import { todayInTimezone } from '../../shared/finance/dates';
+import { buildXlsx, safeFileName, type XlsxCell } from '../lib/xlsx';
 import type { AppEnv } from '../types';
 
 export const paymentRoutes = new Hono<AppEnv>();
@@ -54,38 +54,72 @@ paymentRoutes.post('/', requirePermission(PERMISSIONS.paymentsWrite), async (c) 
   return c.json({ ok: true, ...result }, 201);
 });
 
-paymentRoutes.get('/export.csv', requirePermission(PERMISSIONS.reportsExport), async (c) => {
+const paymentMethodLabel: Record<string, string> = {
+  cash: 'Efectivo',
+  transfer: 'Transferencia',
+  card: 'Tarjeta',
+  other: 'Otro',
+};
+
+const paymentStatusLabel: Record<string, string> = {
+  confirmed: 'Pagado',
+  reversed: 'Anulado',
+};
+
+paymentRoutes.get('/export.xlsx', requirePermission(PERMISSIONS.reportsExport), async (c) => {
   const db = dbFrom(c.env.DB);
   const orgId = c.get('orgId') as string;
+  const orgName = (c.get('orgName') as string | null) ?? 'Credibas';
   const today = todayInTimezone(c.get('orgTimezone'));
 
   await consumeExportQuota(db, orgId, c.get('orgTimezone'));
 
   const { items } = await listPayments(db, orgId, { page: 1, pageSize: 5_000 });
 
-  const rows = items.map((item) => [
-    item.paid_at,
-    item.loan_code,
-    item.client_name,
-    formatMoney(item.amount_cents, item.currency),
-    item.method,
-    item.reference,
-    item.status,
-    item.created_by_name,
-  ]);
-
-  const csv = toCsv(['Fecha', 'Préstamo', 'Cliente', 'Monto', 'Método', 'Referencia', 'Estado', 'Registrado por'], rows);
+  const headers = ['Fecha', 'Préstamo', 'Cliente', 'Monto', 'Moneda', 'Método', 'Referencia', 'Estado', 'Registró'];
+  const headerCells: XlsxCell[] = headers.map((value) => ({
+    value,
+    bold: true,
+    color: '3B2E00',
+    fill: 'F1E0A6',
+    border: true,
+  }));
+  const rows: XlsxCell[][] = [
+    headerCells,
+    ...items.map((item): XlsxCell[] => [
+      { value: item.paid_at, border: true },
+      { value: item.loan_code, border: true },
+      { value: item.client_name, border: true },
+      { value: item.amount_cents / 100, align: 'right', border: true },
+      { value: item.currency, border: true },
+      { value: paymentMethodLabel[item.method] ?? item.method, border: true },
+      { value: item.reference ?? '', border: true },
+      { value: paymentStatusLabel[item.status] ?? item.status, border: true },
+      { value: item.created_by_name ?? '', border: true },
+    ]),
+  ];
+  const workbook = buildXlsx(
+    {
+      name: 'Pagos',
+      columns: [{ width: 14 }, { width: 16 }, { width: 30 }, { width: 15 }, { width: 10 }, { width: 16 }, { width: 22 }, { width: 14 }, { width: 24 }],
+      rows,
+      freezeRows: 1,
+    },
+    { creator: orgName },
+  );
 
   await writeAudit(
     db,
-    { orgId, actorUserId: c.get('userId'), action: 'payment.exported', entityType: 'payment', entityId: null, ip: c.get('clientIp') },
+    { orgId, actorUserId: c.get('userId'), action: 'payment.exported', entityType: 'payment', entityId: null, after: { format: 'xlsx', count: items.length }, ip: c.get('clientIp') },
     Date.now(),
   );
 
-  return new Response(csv, {
+  const fileName = `Pagos - ${safeFileName(orgName)} - ${today}.xlsx`;
+  return new Response(workbook as unknown as BodyInit, {
     headers: {
-      'content-type': 'text/csv; charset=utf-8',
-      'content-disposition': `attachment; filename="pagos-${today}.csv"`,
+      'content-type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'content-disposition': `attachment; filename="${fileName}"; filename*=UTF-8''${encodeURIComponent(fileName)}`,
+      'content-length': String(workbook.byteLength),
     },
   });
 });

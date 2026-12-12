@@ -36,15 +36,33 @@ export async function findUserById(db: Db, id: string): Promise<UserRow | null> 
 
 export async function createUser(
   db: Db,
-  input: { email: string; fullName: string; passwordHash: string; passwordSalt: string; passwordIterations: number },
+  input: {
+    email: string;
+    fullName: string;
+    passwordHash: string;
+    passwordSalt: string;
+    passwordIterations: number;
+    /** Las cuentas creadas por un administrador ya están confirmadas. */
+    emailVerifiedAt?: number | null;
+  },
   now: number,
 ): Promise<string> {
   const id = newId('usr');
   await db.run(
     `INSERT INTO users (id, email, full_name, password_hash, password_salt, password_iterations,
                         email_verified_at, is_platform_admin, status, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, NULL, 0, 'active', ?, ?)`,
-    [id, input.email.toLowerCase(), input.fullName, input.passwordHash, input.passwordSalt, input.passwordIterations, now, now],
+     VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'active', ?, ?)`,
+    [
+      id,
+      input.email.toLowerCase(),
+      input.fullName,
+      input.passwordHash,
+      input.passwordSalt,
+      input.passwordIterations,
+      input.emailVerifiedAt ?? null,
+      now,
+      now,
+    ],
   );
   return id;
 }

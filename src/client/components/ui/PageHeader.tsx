@@ -1,39 +1,29 @@
 import type { ReactNode } from 'react';
 
 interface PageHeaderProps {
-  title: string;
+  /** @deprecated El topbar de la aplicación ya muestra el título de la página. */
+  title?: string;
+  /** @deprecated El encabezado ya no muestra descripciones. */
   description?: string;
   actions?: ReactNode;
+  /** @deprecated El encabezado ya no muestra etiquetas. */
   eyebrow?: ReactNode;
-  /** El identificador puede mostrarse arriba o debajo del nombre. */
+  /** @deprecated */
   eyebrowPosition?: 'above' | 'below';
+  /** @deprecated El topbar ya identifica la página con su icono. */
   icon?: ReactNode;
 }
 
-export function PageHeader({
-  title,
-  description,
-  actions,
-  eyebrow,
-  eyebrowPosition = 'above',
-  icon,
-}: PageHeaderProps) {
-  const eyebrowNode = eyebrow ? <span className="eyebrow">{eyebrow}</span> : null;
+/**
+ * Barra de acciones de la página. El título, la descripción y el icono los
+ * muestra el topbar; aquí solo quedan las acciones alineadas a la derecha.
+ */
+export function PageHeader({ actions }: PageHeaderProps) {
+  if (!actions) return null;
 
   return (
-    <div className="page-header">
-      <div style={{ minWidth: 0 }}>
-        {eyebrowPosition === 'above' && eyebrowNode}
-        <div className="page-heading">
-          {icon && <span className="page-icon">{icon}</span>}
-          <div style={{ minWidth: 0 }}>
-            <h1>{title}</h1>
-            {description && <p>{description}</p>}
-          </div>
-        </div>
-        {eyebrowPosition === 'below' && eyebrowNode}
-      </div>
-      {actions && <div className="page-actions">{actions}</div>}
+    <div className="page-header page-header-actions-only">
+      <div className="page-actions">{actions}</div>
     </div>
   );
 }

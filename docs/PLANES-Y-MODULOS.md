@@ -35,14 +35,14 @@ Los módulos core están disponibles en todos los planes; Caja, Cobros y reporte
 | Módulo | Qué hace |
 | --- | --- |
 | **Panel** | KPIs de cartera, colocación vs. cobranza, próximos vencimientos y actividad reciente |
-| **Clientes** | Expediente con identificación, teléfonos, referencias, notas, documentos y estado |
-| **Préstamos** | Capital, tasa, frecuencia y método (cuota fija, interés plano, capital constante); calendario, comisiones, mora, días de gracia, reestructuración versionada y cancelación |
+| **Clientes** | Expediente con identificación, teléfonos, referencias, notas, documentos y estado; exportación a Excel |
+| **Préstamos** | Capital, tasa, frecuencia y método (cuota fija, interés plano, capital constante); calendario, comisiones, mora, días de gracia, reestructuración versionada, cancelación y exportación a Excel |
 | **Simulador** | Cálculo de cuotas antes de desembolsar; no guarda nada |
 | **Cuotas** | Calendario global con filtros por estado y fecha, mora acumulada |
-| **Pagos** | Registro con distribución automática (mora → interés → capital → comisión), abonos a capital, comprobante por correo y reversión auditada |
+| **Pagos** | Registro con distribución automática (mora → interés → capital → comisión), abonos a capital, comprobante por correo, reversión auditada y exportación a Excel |
 | **Cobros** | Agenda por rango de días, asignación a cobradores, gestiones y promesas de pago |
 | **Caja** | Apertura, movimientos manuales y automáticos, cierre con arqueo y diferencia |
-| **Reportes** | Cartera, morosidad, envejecimiento (aging), pagos por período y flujo de caja; exportación CSV |
+| **Reportes** | Cartera, morosidad, envejecimiento (aging), pagos por período y flujo de caja; exportación a Excel |
 | **Configuración** | Datos del negocio, preferencias financieras (mora, gracia, orden de aplicación), equipo, roles e invitaciones |
 | **Suscripción** | Plan actual, uso, días restantes, facturas, plan gratis y solicitudes de cambio |
 | **Administración** | Solo administrador de plataforma: resumen (MRR/ARR), organizaciones, planes y solicitudes |

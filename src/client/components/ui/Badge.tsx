@@ -8,6 +8,7 @@ interface BadgeProps {
   dot?: boolean;
   className?: string;
   style?: CSSProperties;
+  title?: string;
 }
 
 const toneClass: Record<BadgeTone, string> = {
@@ -18,9 +19,9 @@ const toneClass: Record<BadgeTone, string> = {
   danger: 'badge-danger',
 };
 
-export function Badge({ children, tone = 'neutral', dot = false, className = '', style }: BadgeProps) {
+export function Badge({ children, tone = 'neutral', dot = false, className = '', style, title }: BadgeProps) {
   return (
-    <span className={`badge ${toneClass[tone]} ${className}`.trim()} style={style}>
+    <span className={`badge ${toneClass[tone]} ${className}`.trim()} style={style} title={title}>
       {dot && <span className="dot" />}
       {children}
     </span>
@@ -35,8 +36,8 @@ interface StatusBadgeProps {
 export function StatusBadge({ map, value }: StatusBadgeProps) {
   const entry = map[value] ?? { label: value, tone: 'neutral' as BadgeTone };
   return (
-    <Badge tone={entry.tone} dot>
-      {entry.label}
+    <Badge tone={entry.tone} dot className="badge-status" title={entry.label}>
+      <span className="badge-label">{entry.label}</span>
     </Badge>
   );
 }

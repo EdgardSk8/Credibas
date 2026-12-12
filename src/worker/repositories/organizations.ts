@@ -36,6 +36,7 @@ export interface MembershipListItem {
   orgSlug: string;
   currency: 'NIO' | 'USD';
   timezone: string;
+  dateFormat: string;
   roleKey: string;
   roleName: string;
   subscriptionStatus: string;
@@ -147,7 +148,7 @@ export async function createOrganization(db: Db, input: CreateOrgInput, now: num
 export async function listMembershipsForUser(db: Db, userId: string): Promise<MembershipListItem[]> {
   return db.all<MembershipListItem>(
     `SELECT o.id AS orgId, m.id AS memberId, o.name AS orgName, o.slug AS orgSlug, o.currency,
-            o.timezone, r.key AS roleKey, r.name AS roleName,
+            o.timezone, o.date_format AS dateFormat, r.key AS roleKey, r.name AS roleName,
             COALESCE(s.status, 'expired') AS subscriptionStatus
        FROM organization_members m
        JOIN organizations o ON o.id = m.org_id

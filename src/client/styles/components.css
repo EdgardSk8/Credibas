@@ -90,6 +90,25 @@
   background: rgba(var(--ink-rgb), 0.05);
 }
 
+/* Acciones de tabla con color propio: ver detalle y revertir. */
+.btn.btn-icon-view {
+  color: var(--info);
+}
+
+.btn.btn-icon-view:hover {
+  color: var(--info);
+  background: var(--info-soft);
+}
+
+.btn.btn-icon-reverse {
+  color: var(--danger);
+}
+
+.btn.btn-icon-reverse:hover {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
 .btn-danger {
   --btn-fg: var(--danger);
   --btn-border: rgba(232, 106, 95, 0.32);
@@ -151,6 +170,43 @@
 
 .field-control {
   display: grid;
+}
+
+/* Fechas: placeholder propio en lugar del formato técnico del navegador. */
+.date-input-wrap {
+  position: relative;
+  display: flex;
+  width: 100%;
+  min-width: 0;
+}
+
+.date-placeholder {
+  position: absolute;
+  inset: 0 auto 0 0.65rem;
+  display: none;
+  align-items: center;
+  padding-right: 2.2rem;
+  color: var(--text-faint);
+  font-size: var(--text-sm);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+@supports selector(input::-webkit-datetime-edit) {
+  .date-input-wrap.is-empty .date-placeholder {
+    display: inline-flex;
+  }
+}
+
+/* Mantiene el texto personalizado visible frente al formato nativo del navegador. */
+.date-input-wrap.is-empty input[type='date'] {
+  color: transparent;
+}
+
+@supports selector(input::-webkit-datetime-edit) {
+  .date-input-wrap.is-empty input[type='date']::-webkit-datetime-edit {
+    color: transparent;
+  }
 }
 
 .field-label {
@@ -382,6 +438,25 @@
   gap: var(--space-4);
 }
 
+/* Teléfono con prefijo: primero el país, luego el número formateado. */
+.phone-field {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.phone-field-country {
+  flex: 0 0 116px;
+  width: 116px;
+  min-width: 0;
+}
+
+.phone-field-number {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .field-grid-3 {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
@@ -522,9 +597,9 @@
 }
 
 .badge-success {
-  border-color: rgba(var(--accent-rgb), 0.32);
-  background: var(--accent-soft);
-  color: var(--accent-ink);
+  border-color: var(--success-border);
+  background: var(--success-soft);
+  color: var(--success);
 }
 
 .badge-warning {
@@ -578,7 +653,7 @@
   position: sticky;
   top: 0;
   z-index: 1;
-  padding: 0.5rem 0.7rem;
+  padding: 0.4rem 0.7rem;
   text-align: left;
   font-size: 10px;
   font-weight: 700;
@@ -591,7 +666,7 @@
 }
 
 .table td {
-  padding: 0.5rem 0.7rem;
+  padding: 0.4rem 0.7rem;
   border-bottom: 1px solid var(--border);
   color: var(--text-muted);
   vertical-align: middle;
@@ -877,6 +952,8 @@
 /* ------------------------------------------------------------------ Tabs */
 .tabs {
   display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   gap: 2px;
   padding: 3px;
   border: 1px solid var(--border);
@@ -1132,6 +1209,61 @@
   background: var(--border);
 }
 
+.menu-caption {
+  padding: 0.35rem 0.6rem 0.4rem;
+  color: var(--text-faint);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.menu-check {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  padding: 0.45rem 0.6rem;
+  border-radius: var(--radius-xs);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.menu-check:hover {
+  background: rgba(var(--ink-rgb), 0.06);
+  color: var(--text);
+}
+
+.menu-check-box {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: rgba(var(--ink-rgb), 0.045);
+  color: var(--accent-contrast);
+}
+
+.menu-check input:checked + .menu-check-box {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.menu-check input:focus-visible + .menu-check-box {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.table th.cell-center,
+.table td.cell-center {
+  text-align: center;
+}
+
 .dropdown {
   position: relative;
 }
@@ -1145,10 +1277,75 @@
   margin-bottom: var(--space-4);
 }
 
+.toolbar--payments {
+  flex-wrap: nowrap;
+  gap: 0.45rem;
+}
+
+.toolbar--records {
+  flex-wrap: nowrap;
+  gap: 0.45rem;
+}
+
+.toolbar--records > * {
+  min-width: 0;
+}
+
+.toolbar--records > .search {
+  flex: 1 1 220px;
+  max-width: 360px;
+}
+
+.toolbar--records .segmented-status {
+  display: inline-flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.toolbar--records .segmented-status .tab {
+  flex: 0 1 auto;
+}
+
+.toolbar--records .toolbar-end,
+.toolbar--records .page-actions {
+  flex-wrap: nowrap;
+  gap: 0.3rem;
+}
+
+.toolbar--records .toolbar-end {
+  flex: 0 1 auto;
+  margin-left: auto;
+}
+
+.toolbar--payments .search {
+  flex: 1 1 200px;
+  min-width: 150px;
+  max-width: none;
+}
+
+.app-shell .toolbar--payments > .select {
+  width: 150px;
+  min-width: 138px;
+  flex: 0 1 150px;
+}
+
 .toolbar .input,
 .toolbar .select {
   width: auto;
   min-width: 160px;
+}
+
+.app-shell .toolbar--payments input[type='date'] {
+  width: 112px;
+  min-width: 0;
+  flex: 0 0 112px;
+}
+
+.toolbar--payments .date-placeholder {
+  inset-inline-start: 0.45rem;
+  padding-right: 1.65rem;
+  font-size: 11px;
 }
 
 .toolbar-spacer {
@@ -1238,6 +1435,19 @@
 }
 
 @media (max-width: 640px) {
+  .toolbar--payments {
+    flex-wrap: wrap;
+  }
+
+  .toolbar--records {
+    flex-wrap: wrap;
+  }
+
+  .app-shell .toolbar--payments > .search.search {
+    order: -1;
+    flex-basis: 100%;
+  }
+
   .toolbar-end {
     display: contents;
   }
@@ -1271,6 +1481,124 @@
   .filters-panel {
     right: -2px;
     width: min(330px, calc(100vw - 1.5rem));
+  }
+
+  /* El menú se abre alineado con el botón que lo abre, no con el borde de la fila. */
+  .toolbar--clients .page-actions > .dropdown .menu {
+    left: 0;
+    right: auto;
+    width: min(210px, calc(100vw - 16px));
+    max-height: calc(100dvh - 5rem);
+    overflow-y: auto;
+  }
+
+  .app-shell .toolbar.toolbar--clients > .search.search {
+    flex: 1 1 200px;
+    width: auto;
+    max-width: none;
+  }
+
+  /* Las acciones ocupan el ancho disponible: sin huecos ni modo solo-icono. */
+  .toolbar--clients .page-actions {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    width: 100%;
+    gap: 0.3rem;
+  }
+
+  .toolbar--clients .page-actions > * {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .toolbar--clients .page-actions > .dropdown {
+    display: grid;
+  }
+
+  .toolbar--clients .page-actions .btn,
+  .toolbar--clients .page-actions .filters-toggle-mobile {
+    display: inline-flex;
+    position: relative;
+    width: 100%;
+    min-width: 0;
+    min-height: 30px;
+    height: 30px;
+    padding-inline: 0.4rem;
+    gap: 0.25rem;
+  }
+
+  .toolbar--clients .page-actions .btn.is-icon-only .btn-text {
+    display: inline;
+  }
+
+  .toolbar--clients .page-actions .btn::before,
+  .toolbar--clients .page-actions .filters-toggle-mobile::before,
+  .client-list-wrap > .pagination .pagination-controls .btn::before {
+    position: absolute;
+    inset: -5px;
+    content: '';
+  }
+
+  .toolbar--clients .page-actions .btn {
+    overflow: visible;
+  }
+
+  .toolbar--clients .page-actions .btn > svg,
+  .toolbar--clients .page-actions .filters-toggle-mobile > svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  .client-list-wrap > .pagination {
+    min-height: 40px;
+    padding: 2px 6px;
+    gap: 0.25rem;
+  }
+
+  /* En móvil se conserva el mensaje completo, solo con tipografía menor. */
+  .client-list-wrap > .pagination .pagination-button-label {
+    display: none;
+  }
+
+  .client-list-wrap > .pagination .pagination-summary {
+    font-size: 9.5px;
+    line-height: 1.3;
+  }
+
+  .client-list-wrap > .pagination .pagination-controls {
+    width: auto;
+    margin-left: auto;
+    justify-content: center;
+    gap: 0.25rem;
+  }
+
+  .client-list-wrap > .pagination .pagination-controls .btn {
+    position: relative;
+    width: 32px;
+    min-width: 32px;
+    min-height: 32px;
+    height: 32px;
+    padding: 0;
+    overflow: visible;
+  }
+
+  .client-list-wrap > .pagination .pagination-controls .btn > svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  .client-list-wrap > .pagination .pagination-controls .numeric {
+    min-width: 2.5rem;
+    text-align: center;
+    font-size: 10px;
+  }
+
+  .app-shell .toolbar--clients .search .input {
+    height: 34px;
+    min-height: 34px;
+    padding-block: 0.25rem;
+    font-size: 13px;
   }
 }
 
@@ -1332,50 +1660,146 @@
 }
 
 /* ------------------------------------------------------------------ Gráficos */
-.bars {
-  display: flex;
-  align-items: flex-end;
-  gap: 6px;
-  height: 140px;
-  border-bottom: 1px solid var(--border);
-  background-image: repeating-linear-gradient(to top, var(--border) 0 1px, transparent 1px 25%);
-  background-position: 0 100%;
-}
-
-.bars-bar {
-  flex: 1;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 4px;
+.chart-canvas-wrap {
+  position: relative;
   height: 100%;
-  min-width: 0;
+  min-height: 190px;
 }
 
-.bars-bar > span {
-  flex: 1 1 0;
-  max-width: 18px;
-  min-height: 3px;
-  border-radius: 4px 4px 2px 2px;
-  background: var(--accent);
-  transition: height var(--slow) var(--ease);
-}
-
-.bars-bar > span.bar-muted {
-  background: rgba(var(--ink-rgb), 0.16);
-}
-
-.bars-labels {
-  display: flex;
-  gap: 6px;
-  margin-top: 0.4rem;
-}
-
-.bars-labels span {
-  flex: 1;
-  text-align: center;
-  font-size: 10px;
+.chart-status {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: var(--text-xs);
   color: var(--text-faint);
+}
+
+.chart-status-error {
+  color: var(--danger);
+}
+
+.chart-with-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(190px, 0.42fr);
+  gap: 1rem;
+  align-items: stretch;
+}
+
+.chart-panel {
+  display: grid;
+  align-content: start;
+  gap: 0.9rem;
+  min-width: 0;
+  padding: 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: rgba(var(--ink-rgb), 0.02);
+}
+
+.chart-panel-block {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.chart-panel-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.chart-panel-title {
+  font-size: var(--text-sm);
+  color: var(--text);
+}
+
+.chart-panel-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.chart-panel-row > strong {
+  margin-left: auto;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-panel-row .legend-swatch {
+  flex: none;
+}
+
+@media (max-width: 720px) {
+  .chart-with-panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .chart-canvas-wrap {
+    height: 190px;
+  }
+}
+
+.pie-chart {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.pie-canvas-wrap {
+  position: relative;
+  flex: none;
+  width: 150px;
+  height: 150px;
+}
+
+.pie-legend {
+  display: grid;
+  flex: 1;
+  min-width: 150px;
+  gap: 0.55rem;
+}
+
+.pie-legend-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 0.5rem;
+}
+
+.pie-legend-row .legend-swatch {
+  margin-top: 4px;
+}
+
+.pie-legend-row strong {
+  display: block;
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.pie-legend-row small {
+  font-size: 10.5px;
+  color: var(--text-faint);
+}
+
+.pie-total {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border);
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.pie-total strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
 }
 
 .donut {
@@ -1408,10 +1832,54 @@
     padding: var(--space-4);
   }
 
+  .modal-header {
+    padding: 0.35rem var(--space-4);
+  }
+
   .modal-body,
-  .modal-header,
   .modal-footer {
     padding-inline: var(--space-4);
+  }
+
+  /* Modal compacto: misma densidad que el resto de la app en móvil. */
+  .modal-body {
+    padding-block: 0.7rem;
+  }
+
+  .modal-footer {
+    padding-block: 0.55rem;
+    gap: var(--space-2);
+  }
+
+  .modal-title {
+    font-size: var(--text-md);
+  }
+
+  .modal-description {
+    margin-bottom: 0.65rem;
+    font-size: 11.5px;
+  }
+
+  .modal .input,
+  .modal .select {
+    height: 34px;
+    min-height: 34px;
+    font-size: 13px;
+  }
+
+  .modal .textarea {
+    min-height: 64px;
+    font-size: 13px;
+  }
+
+  .modal-footer .btn {
+    height: 32px;
+    font-size: 12px;
+  }
+
+  .phone-field-country {
+    flex-basis: 110px;
+    width: 110px;
   }
 
   .table {
@@ -1422,5 +1890,18 @@
   .toolbar .input {
     min-width: 0;
     flex: 1;
+  }
+}
+
+/* En pantallas muy estrechas el prefijo pasa encima del número. */
+@media (max-width: 360px) {
+  .phone-field {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .phone-field-country {
+    flex-basis: auto;
+    width: 100%;
   }
 }

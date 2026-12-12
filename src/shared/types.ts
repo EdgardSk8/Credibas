@@ -25,6 +25,7 @@ export interface MembershipSummary {
   orgSlug: string;
   currency: Currency;
   timezone: string;
+  dateFormat: string;
   role: RoleKey;
   roleName: string;
   permissions: Permission[];
@@ -156,6 +157,7 @@ export interface ClientSummary {
 
 export interface ClientStats {
   activeLoans: number;
+  totalLoans: number;
   outstandingCents: number;
   overdueCents: number;
   totalPaidCents: number;

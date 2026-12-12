@@ -74,6 +74,7 @@ clientRoutes.get('/', requirePermission(PERMISSIONS.clientsRead), async (c) => {
     ...mapClient(row),
     stats: statsByClient.get(row.id) ?? {
       activeLoans: 0,
+      totalLoans: 0,
       outstandingCents: 0,
       overdueCents: 0,
       totalPaidCents: 0,
@@ -186,6 +187,7 @@ clientRoutes.get('/export.xlsx', requirePermission(PERMISSIONS.reportsExport), a
   for (const row of items) {
     const stats = statsByClient.get(row.id) ?? {
       activeLoans: 0,
+      totalLoans: 0,
       outstandingCents: 0,
       overdueCents: 0,
       totalPaidCents: 0,

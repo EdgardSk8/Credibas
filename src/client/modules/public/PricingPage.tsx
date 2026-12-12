@@ -10,7 +10,7 @@ const comparisonRows: Array<{ label: string; values: Array<string | boolean> }> 
   { label: 'Préstamos activos', values: ['150', '1,000', '5,000'] },
   { label: 'Cobradores', values: [false, true, true] },
   { label: 'Caja y arqueos', values: [false, true, true] },
-  { label: 'Exportaciones CSV', values: [true, true, true] },
+  { label: 'Exportaciones a Excel', values: [true, true, true] },
   { label: 'Soporte prioritario', values: [false, false, true] },
 ];
 

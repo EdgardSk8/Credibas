@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
+import { setDateFormatPreference } from '../lib/format';
 import type { MeResponse, MembershipSummary } from '@shared/types';
 
 interface AuthContextValue {
@@ -17,7 +18,10 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 async function fetchMe(): Promise<MeResponse | null> {
   const result = await api.get<MeResponse | { user: null }>('/api/auth/me');
-  return result && result.user ? (result as MeResponse) : null;
+  const me = result && result.user ? (result as MeResponse) : null;
+  const active = me?.memberships.find((membership) => membership.orgId === me.activeOrgId);
+  setDateFormatPreference(active?.dateFormat);
+  return me;
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {

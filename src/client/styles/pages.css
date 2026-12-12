@@ -1005,9 +1005,13 @@
 /* ------------------------------------------------------------------ Dashboard */
 .kpi-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
+  gap: 0.5rem;
   margin-bottom: var(--space-3);
+  padding: 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface-1) 72%, var(--bg));
 }
 
 .kpi {
@@ -1418,6 +1422,89 @@
 
 /* ------------------------------------------------------------------ Responsive de páginas */
 @media (max-width: 1120px) {
+  .toolbar--records {
+    gap: 0.2rem;
+  }
+
+  .toolbar--records > .search {
+    flex-basis: 110px;
+    min-width: 72px;
+    max-width: none;
+  }
+
+  .toolbar--records .toolbar-end,
+  .toolbar--records .page-actions {
+    gap: 0.2rem;
+  }
+
+  .toolbar--clients .page-actions {
+    gap: 0.3rem;
+  }
+
+  .toolbar--records .toolbar-end .btn,
+  .toolbar--records .page-actions .btn {
+    gap: 0.25rem;
+    padding-inline: 0.45rem;
+    font-size: 11px;
+  }
+
+  .toolbar--clients .page-actions .btn {
+    font-size: clamp(9.5px, 1.55vw + 4px, 11px);
+  }
+
+  @media (max-width: 360px) {
+    .toolbar--clients .page-actions .btn {
+      gap: 0.2rem;
+      padding-inline: 0.3rem;
+      font-size: 9px;
+    }
+
+    .toolbar--clients .page-actions .btn > svg {
+      width: 12px;
+      height: 12px;
+    }
+  }
+
+  .toolbar--clients .segmented-4 {
+    flex: 0 1 240px;
+    min-width: 0;
+  }
+
+  .toolbar--clients .segmented-4 .tab,
+  .toolbar--loans .segmented-status .tab,
+  .toolbar--installments .segmented-status .tab {
+    padding-inline: 0.25rem;
+    font-size: 10px;
+  }
+
+  .toolbar--installments .toolbar-date-field {
+    flex: 0 0 108px;
+    width: 108px;
+  }
+
+  .toolbar--installments .toolbar-date-field .input {
+    width: 108px;
+    min-width: 0;
+  }
+
+  .toolbar--collections .tabs {
+    flex-wrap: nowrap;
+    gap: 1px;
+    padding: 2px;
+  }
+
+  .toolbar--collections .tabs .tab {
+    gap: 0.2rem;
+    padding-inline: 0.3rem;
+    font-size: 10px;
+  }
+
+  .toolbar--collections > .select {
+    width: 140px;
+    min-width: 130px;
+    flex: 0 1 140px;
+  }
+
   .hero-grid {
     grid-template-columns: 1fr;
   }
@@ -1447,7 +1534,26 @@
   }
 
   .kpi-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
+    gap: 0.4rem;
+  }
+
+  .kpi {
+    min-height: 64px;
+    padding: 0.5rem 0.6rem;
+    border-radius: 10px;
+  }
+
+  .kpi-value {
+    font-size: 1.05rem;
+  }
+
+  .kpi-label {
+    font-size: 8.5px;
+  }
+
+  .kpi-meta {
+    font-size: 9.5px;
   }
 
   .dashboard-grid,
@@ -1518,7 +1624,7 @@
 @media (max-width: 640px) {
   /* Contenedor y tarjetas: densidad de aplicación, no de landing */
   .app-shell .app-content {
-    padding: 14px 12px 72px;
+    padding: 12px 8px 72px;
   }
 
   .app-shell .card {
@@ -1554,20 +1660,6 @@
     margin-bottom: 0.75rem;
   }
 
-  .app-shell .page-header h1 {
-    font-size: 1.15rem;
-    line-height: 1.25;
-  }
-
-  .app-shell .page-header p {
-    font-size: 11.5px;
-  }
-
-  .app-shell .page-icon {
-    width: 26px;
-    height: 26px;
-  }
-
   .app-shell .page-actions {
     width: 100%;
     display: flex;
@@ -1586,25 +1678,27 @@
   /* Indicadores en dos columnas, más bajos */
   .app-shell .kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.5rem;
+    gap: 0.35rem;
+    padding: 0.35rem;
   }
 
   .app-shell .kpi {
-    padding: 0.65rem 0.7rem;
-    border-radius: 10px;
+    min-height: 64px;
+    padding: 0.45rem 0.5rem;
+    border-radius: 8px;
   }
 
   .app-shell .kpi-value {
-    font-size: 1.02rem;
+    font-size: 0.98rem;
     letter-spacing: -0.02em;
   }
 
   .app-shell .kpi-label {
-    font-size: 9px;
+    font-size: 8px;
   }
 
   .app-shell .kpi-meta {
-    font-size: 10px;
+    font-size: 9px;
   }
 
   /* Tablas: compactas, con la primera columna anclada */
@@ -1697,7 +1791,7 @@
     min-width: 0;
   }
 
-  .app-shell .toolbar .input,
+  .app-shell .toolbar .input:not([type='date']),
   .app-shell .toolbar .select {
     width: 100%;
     min-width: 0;
@@ -2112,16 +2206,44 @@
   margin-top: var(--space-3);
 }
 
+/* La lista de clientes mantiene la tabla en móvil y deja la paginación fija. */
+.client-list-wrap {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.client-table-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--accent) transparent;
+}
+
+.client-table-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.client-table-scroll::-webkit-scrollbar-thumb {
+  border-width: 1px;
+}
+
+.client-list-wrap > .pagination {
+  flex: none;
+}
+
 /* Tabla de clientes: todo centrado excepto Cliente y Contacto. */
 .client-table th,
 .client-table td {
   text-align: center;
 }
 
-.client-table th:nth-child(1),
-.client-table td:nth-child(1),
-.client-table th:nth-child(2),
-.client-table td:nth-child(2) {
+.client-table th:first-child,
+.client-table td:first-child,
+.client-table th.cell-contact,
+.client-table td.cell-contact {
   text-align: left;
 }
 
@@ -2129,8 +2251,122 @@
   text-align: center;
 }
 
+.client-table-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+}
+
+.client-table-summary > .badge {
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .client-table-summary {
+    flex-wrap: nowrap;
+  }
+}
+
 .client-table .cell-actions .icon-button {
   display: inline-grid;
+}
+
+.client-table .badge {
+  height: 18px;
+  padding: 0 0.42rem;
+  gap: 0.25rem;
+  font-size: 10.5px;
+}
+
+/* El teléfono se mantiene en una sola línea. */
+.client-table .cell-contact-value {
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* El nombre abre la ficha en modal; se mantiene el aspecto de enlace. */
+.client-table .cell-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.client-table .cell-button:hover {
+  text-decoration: underline;
+}
+
+/* Ficha del cliente dentro del modal. */
+.client-detail {
+  display: grid;
+  gap: 0.9rem;
+  min-width: 0;
+}
+
+.client-detail > * {
+  min-width: 0;
+}
+
+.client-detail-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.client-detail-stats {
+  margin-bottom: 0;
+  padding: 0.6rem;
+}
+
+.client-detail-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.55rem 1rem;
+  margin: 0;
+}
+
+.client-detail-meta dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 11px;
+  color: var(--text-faint);
+}
+
+.client-detail-meta dd {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.client-detail-title {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-bottom: 0.4rem;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+/* La tabla de préstamos se adapta al ancho del modal. */
+.client-detail-loans .table {
+  min-width: 0;
+  width: 100%;
+}
+
+.client-detail-notes p {
+  font-size: 13px;
+  color: var(--text-muted);
+  white-space: pre-wrap;
 }
 
 /* Tabla de préstamos del cliente centrada. */
@@ -2188,135 +2424,64 @@
   color: var(--text);
 }
 
-/* Clientes en móvil: tarjetas con los datos importantes */
-.client-cards {
-  display: none;
-}
-
-/* Distintivos compactos dentro del módulo de clientes. */
-.client-table .badge,
-.client-card .badge {
-  height: 18px;
-  padding: 0 0.42rem;
-  gap: 0.25rem;
-  font-size: 10.5px;
-}
-
-@media (max-width: 900px) {
-  .client-table {
-    display: none;
+@media (max-width: 640px) {
+  .app-shell .client-table {
+    min-width: 460px;
+    width: 100%;
+    font-size: 10px;
   }
 
-  .client-cards {
-    display: grid;
-    gap: 0.5rem;
-    padding: 0.5rem;
+  .app-shell .client-table th,
+  .app-shell .client-table td {
+    padding: 0.28rem 0.35rem;
   }
-}
 
-.client-card {
-  display: grid;
-  gap: 0.35rem;
-  padding: 0.6rem 0.7rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface-1);
-  color: inherit;
-  transition: border-color var(--fast) var(--ease);
-}
+  .app-shell .client-table th {
+    font-size: 8.5px;
+    letter-spacing: 0.04em;
+  }
 
-.client-card:hover {
-  border-color: var(--border-accent);
-}
+  .app-shell .client-table th:first-child,
+  .app-shell .client-table td:first-child {
+    position: static;
+    left: auto;
+    z-index: auto;
+  }
 
-.client-card-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
+  .app-shell .client-table td:first-child .cell-strong {
+    display: block;
+    overflow: hidden;
+    max-width: 38vw;
+    font-size: 10px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 
-.client-card-id {
-  min-width: 0;
-}
+  .app-shell .client-table .badge {
+    height: 17px;
+    padding-inline: 0.35rem;
+    font-size: 9px;
+  }
 
-.client-card-head strong {
-  display: block;
-  font-size: var(--text-base);
-  line-height: 1.15;
-  letter-spacing: -0.01em;
-}
+  .app-shell .client-table .cell-contact-value {
+    font-size: 10px;
+  }
 
-.client-card-code {
-  display: block;
-  font-size: 11px;
-  line-height: 1.2;
-  color: var(--text-faint);
-}
+  .app-shell .client-table .cell-actions .icon-button {
+    width: 18px;
+    height: 18px;
+    border: 0;
+  }
 
-.client-card-side {
-  display: grid;
-  justify-items: end;
-  gap: 0.2rem;
-  flex: none;
-}
+  /* Se conserva un área táctil cómoda aunque el icono sea compacto. */
+  .app-shell .client-table .cell-actions .icon-button::before {
+    position: absolute;
+    inset: -6px;
+    content: '';
+  }
 
-.client-card-meta {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-  font-size: var(--text-xs);
-  color: var(--text-muted);
-}
-
-.client-card-meta span {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-}
-
-.client-card-phone {
-  font-weight: 700;
-  color: var(--text);
-}
-
-.client-card-money {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.5rem;
-  padding-top: 0.35rem;
-  border-top: 1px solid var(--border);
-}
-
-.client-card-money div {
-  display: grid;
-  gap: 0.05rem;
-}
-
-.client-card-money span {
-  font-size: 10px;
-  font-weight: 650;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text-faint);
-}
-
-.client-card-money strong {
-  font-size: var(--text-sm);
-  font-variant-numeric: tabular-nums;
-}
-
-.client-card-money .is-danger {
-  color: var(--danger);
-}
-
-.client-card-cta {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  justify-self: end;
-  font-size: 11.5px;
-  font-weight: 650;
-  color: var(--accent-ink);
+  .app-shell .client-table .cell-actions .icon-button > svg {
+    width: 18px;
+    height: 18px;
+  }
 }

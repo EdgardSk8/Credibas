@@ -67,6 +67,22 @@ export const inviteMemberSchema = z.object({
   roleKey: z.enum(['admin', 'supervisor', 'collector', 'viewer']),
 });
 
+/**
+ * Alta directa de un colaborador. Si no se indica correo, el servidor genera
+ * uno interno con el nombre del usuario (por ejemplo, edgardtellez@credibas.nic).
+ */
+export const createMemberSchema = z.object({
+  fullName: z.string().trim().min(2, 'Ingresa el nombre completo').max(120),
+  email: z
+    .string()
+    .trim()
+    .max(254)
+    .optional()
+    .transform((value) => (value ? value.toLowerCase() : undefined))
+    .refine((value) => value === undefined || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value), 'Ingresa un correo válido'),
+  roleKey: z.enum(['admin', 'supervisor', 'collector', 'viewer']),
+});
+
 export const updateMemberSchema = z.object({
   roleKey: z.enum(['owner', 'admin', 'supervisor', 'collector', 'viewer']),
   status: z.enum(['active', 'suspended']).optional(),

@@ -4,10 +4,19 @@ import { AppError } from '../lib/errors';
 import { hashToken, randomToken } from '../lib/crypto';
 import { parseBody } from '../middleware/core';
 import { requireAuth, requireOrg, requirePermission, requireVerifiedEmail } from '../middleware/guards';
-import { PERMISSIONS, ROLE_LABELS } from '../../shared/rbac';
-import { createOrganizationSchema, inviteMemberSchema, organizationSettingsSchema, updateMemberSchema } from '../../shared/validation';
+import { PERMISSIONS, ROLE_LABELS, roleTemplate, type Permission } from '../../shared/rbac';
+import {
+  createMemberSchema,
+  createOrganizationSchema,
+  inviteMemberSchema,
+  organizationSettingsSchema,
+  updateMemberSchema,
+} from '../../shared/validation';
+import { hashPassword, resolvePasswordIterations } from '../lib/passwords';
 import { createUserOrganization, sendInvitationEmail } from '../services/auth-service';
-import { assertCanAdd, getLimitState } from '../services/limits';
+import { assertCanAdd, getActiveModuleKeys, getLimitState } from '../services/limits';
+import { generateMemberEmail, generateTemporaryPassword } from '../services/member-service';
+import { createUser, findUserByEmail } from '../repositories/users';
 import {
   getOrgSetting,
   getOrgById,
@@ -16,6 +25,7 @@ import {
   updateOrganization,
 } from '../repositories/organizations';
 import {
+  createActiveMember,
   createInvitation,
   findMemberById,
   findRoleByKey,
@@ -26,7 +36,7 @@ import {
   updateMemberRole,
   updateMemberStatus,
 } from '../repositories/members';
-import { getOrgUsage } from '../repositories/subscriptions';
+import { getOrgUsage, getSubscription } from '../repositories/subscriptions';
 import { listAudit, writeAudit } from '../repositories/audit';
 import type { AppEnv } from '../types';
 
@@ -71,6 +81,7 @@ organizationRoutes.get('/current', requireAuth, async (c) => {
 
   const preferences = await getOrgSetting<Record<string, unknown>>(db, orgId, 'org.preferences');
   const limits = await getLimitState(db, orgId);
+  const subscription = await getSubscription(db, orgId);
 
   return c.json({
     organization: {
@@ -89,6 +100,9 @@ organizationRoutes.get('/current', requireAuth, async (c) => {
     role: c.get('roleKey'),
     permissions: c.get('permissions'),
     limits,
+    plan: subscription
+      ? { key: subscription.plan.key, name: subscription.plan.name, status: subscription.status }
+      : null,
   });
 });
 
@@ -161,6 +175,8 @@ organizationRoutes.get('/members', requireAuth, requireOrg, requirePermission(PE
   const invitations = await listPendingInvitations(db, orgId, Date.now());
   const roles = await listRoles(db, orgId);
   const usage = await getOrgUsage(db, orgId);
+  const subscription = await getSubscription(db, orgId);
+  const modules = [...(await getActiveModuleKeys(db, orgId))];
 
   return c.json({
     items: members.map((member) => ({
@@ -183,7 +199,100 @@ organizationRoutes.get('/members', requireAuth, requireOrg, requirePermission(PE
     })),
     roles,
     usage,
+    modules,
+    plan: subscription
+      ? { key: subscription.plan.key, name: subscription.plan.name, status: subscription.status }
+      : null,
   });
+});
+
+organizationRoutes.post('/members', requireAuth, requireOrg, requirePermission(PERMISSIONS.membersInvite), async (c) => {
+  const db = dbFrom(c.env.DB);
+  const orgId = c.get('orgId') as string;
+  const input = await parseBody(c, createMemberSchema);
+  const now = Date.now();
+  const actorPermissions = (c.get('permissions') ?? []) as Permission[];
+
+  // Nadie puede crear un usuario con más permisos que los propios.
+  const targetTemplate = roleTemplate(input.roleKey);
+  if (!targetTemplate.permissions.every((permission) => actorPermissions.includes(permission))) {
+    throw AppError.forbidden('No puedes crear un usuario con más permisos que los tuyos');
+  }
+
+  const state = await getLimitState(db, orgId);
+  const userLimit = state.limits.users;
+  if (userLimit !== undefined && userLimit >= 0 && (state.usage.users ?? 0) + 1 > userLimit) {
+    throw AppError.limitExceeded(`Tu plan permite ${userLimit} usuario(s). Actualiza tu plan para crear más.`, {
+      metric: 'users',
+      limit: userLimit,
+    });
+  }
+  if (input.roleKey === 'collector') await assertCanAdd(db, orgId, 'collectors');
+
+  const role = await findRoleByKey(db, orgId, input.roleKey);
+  if (!role) throw AppError.badRequest('Rol inválido');
+
+  const email = input.email ?? (await generateMemberEmail(db, c.env, input.fullName, input.roleKey));
+  const existingUser = await findUserByEmail(db, email);
+  if (existingUser) {
+    throw AppError.conflict(
+      input.email
+        ? 'Ese correo ya tiene una cuenta. Usa «Invitar» para agregarla a tu equipo.'
+        : 'No se pudo generar un correo único. Intenta de nuevo.',
+    );
+  }
+
+  const temporaryPassword = generateTemporaryPassword();
+  const password = await hashPassword(temporaryPassword, resolvePasswordIterations(c.env.PASSWORD_ITERATIONS));
+  const userId = await createUser(
+    db,
+    {
+      email,
+      fullName: input.fullName,
+      passwordHash: password.hash,
+      passwordSalt: password.salt,
+      passwordIterations: password.iterations,
+      emailVerifiedAt: now,
+    },
+    now,
+  );
+  const memberId = await createActiveMember(
+    db,
+    { orgId, userId, roleId: role.id, invitedBy: c.get('userId') as string },
+    now,
+  );
+
+  await writeAudit(
+    db,
+    {
+      orgId,
+      actorUserId: c.get('userId'),
+      action: 'member.created',
+      entityType: 'organization_member',
+      entityId: memberId,
+      after: { email, role: input.roleKey, generatedEmail: input.email === undefined },
+      ip: c.get('clientIp'),
+      userAgent: c.req.header('user-agent') ?? null,
+    },
+    now,
+  );
+
+  return c.json(
+    {
+      ok: true,
+      member: {
+        memberId,
+        userId,
+        fullName: input.fullName,
+        email,
+        roleKey: input.roleKey,
+        roleName: targetTemplate.name,
+        generatedEmail: input.email === undefined,
+        temporaryPassword,
+      },
+    },
+    201,
+  );
 });
 
 organizationRoutes.post('/members/invite', requireAuth, requireOrg, requirePermission(PERMISSIONS.membersInvite), async (c) => {

@@ -10,6 +10,9 @@ PAYMENTS_PROVIDER=manual
 # Iteraciones PBKDF2. 100000 es el valor recomendado; puedes bajarlo en local.
 PASSWORD_ITERATIONS=100000
 
+# Dominio de los correos que se generan al crear usuarios desde Equipo.
+# MEMBER_EMAIL_DOMAIN=credibas.nic
+
 # Turnstile (obligatorio en producción)
 # TURNSTILE_SITE_KEY=1x00000000000000000000AA
 # TURNSTILE_SECRET=1x0000000000000000000000000000000AA

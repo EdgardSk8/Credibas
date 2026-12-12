@@ -1,6 +1,6 @@
 # Cuenta de demostración
 
-La organización **Financiera Demo** sirve para que cualquier visitante explore Credibas
+La organización **Financiera Credibas** sirve para que cualquier visitante explore Credibas
 sin crear cuenta. Se abre desde el botón **Ver demo** de la portada.
 
 ## Cómo funciona

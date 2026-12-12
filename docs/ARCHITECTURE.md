@@ -61,6 +61,7 @@ Se implementó autenticación propia sobre primitivas estándar de la plataforma
 - Cada organización tiene sus roles (`roles`) y la relación `role_permissions`.
 - Al crear una organización se siembran cinco roles del sistema: Propietario, Administrador, Supervisor, Cobrador y Consulta.
 - El frontend oculta acciones sin permiso, pero **el backend siempre vuelve a validar** (`requirePermission`).
+- El administrador puede crear cuentas directamente desde Configuración → Equipo (`POST /api/organizations/members`): si no indica correo se genera `nombre@credibas.nic` (`MEMBER_EMAIL_DOMAIN`) y la respuesta entrega una contraseña temporal una sola vez. La acción queda auditada como `member.created`.
 
 ## Motor financiero
 
