@@ -165,7 +165,7 @@ clientRoutes.get('/export.xlsx', requirePermission(PERMISSIONS.reportsExport), a
     [{ value: 'Listado de clientes', bold: true, size: 12, color: '4A5A55' }],
     [
       {
-        value: `Al ${today.slice(8, 10)}/${today.slice(5, 7)}/${today.slice(0, 4)} · ${items.length} cliente(s) · ${currency === 'USD' ? 'Dólares (USD)' : 'Córdobas (NIO)'}`,
+        value: `Al ${today.slice(8, 10)}/${today.slice(5, 7)}/${today.slice(0, 4)} · ${items.length} cliente(s) · ${currency === 'USD' ? 'Dólares' : 'Córdobas'}`,
         color: '6C7B76',
       },
     ],

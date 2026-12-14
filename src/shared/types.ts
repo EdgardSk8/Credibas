@@ -268,7 +268,13 @@ export interface DashboardMetrics {
     totalCents: number;
     overdue: boolean;
   }>;
-  monthly: Array<{ month: string; disbursedCents: number; collectedCents: number }>;
+  monthly: Array<{
+    month: string;
+    disbursedCents: number;
+    collectedCents: number;
+    dueLoans: number;
+    paidLoans: number;
+  }>;
   recentActivity: Array<{
     id: string;
     type: string;
@@ -276,6 +282,8 @@ export interface DashboardMetrics {
     amountCents: number | null;
     createdAt: string;
     actorName: string | null;
+    clientId: string | null;
+    clientName: string | null;
   }>;
 }
 

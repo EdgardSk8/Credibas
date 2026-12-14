@@ -424,8 +424,8 @@ export function SettingsPage() {
                   value={businessForm.currency}
                   onChange={(event) => setBusinessForm({ ...businessForm, currency: event.target.value })}
                   options={[
-                    { value: 'NIO', label: 'Córdoba (NIO)' },
-                    { value: 'USD', label: 'Dólar (USD)' },
+                    { value: 'NIO', label: 'Córdobas' },
+                    { value: 'USD', label: 'Dólares' },
                   ]}
                   hint="Los reportes nunca suman monedas distintas."
                 />

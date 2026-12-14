@@ -5,7 +5,7 @@ import { Modal } from '../../components/ui/Modal';
 import { Button } from '../../components/ui/Button';
 import { Input, Select, FieldHint } from '../../components/ui/Field';
 import { api, buildQuery, errorMessage } from '../../lib/api';
-import { money, todayDateOnly } from '../../lib/format';
+import { money, todayDateOnly, currencyLabel } from '../../lib/format';
 import { createUuid } from '../../lib/ids';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../components/ui/Toasts';
@@ -150,7 +150,7 @@ export function PaymentModal({
             value={amount}
             onChange={(event) => setAmount(event.target.value)}
             placeholder="0.00"
-            suffix={currency}
+            suffix={currencyLabel(currency)}
             hint="Si el pago excede el saldo, se rechazará."
           />
           <Input label="Fecha de pago" type="date" required value={paidAt} onChange={(event) => setPaidAt(event.target.value)} />

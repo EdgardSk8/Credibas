@@ -9,7 +9,7 @@ import { Badge } from '../../components/ui/Badge';
 import { EmptyState, LoadingBlock } from '../../components/ui/EmptyState';
 import { Modal } from '../../components/ui/Modal';
 import { api, errorMessage } from '../../lib/api';
-import { dateTime, money } from '../../lib/format';
+import { dateTime, money, currencyLabel } from '../../lib/format';
 import { cashCategory } from '../../lib/status';
 import { useAuth } from '../../hooks/useAuth';
 import { useHiddenColumns } from '../../hooks/useHiddenColumns';
@@ -363,7 +363,7 @@ export function CashPage() {
             inputMode="decimal"
             value={openingForm.openingBalance}
             onChange={(event) => setOpeningForm({ ...openingForm, openingBalance: event.target.value })}
-            suffix={currency}
+            suffix={currencyLabel(currency)}
           />
           <Textarea
             label="Notas"
@@ -395,7 +395,7 @@ export function CashPage() {
             inputMode="decimal"
             value={closingForm.countedBalance}
             onChange={(event) => setClosingForm({ ...closingForm, countedBalance: event.target.value })}
-            suffix={currency}
+            suffix={currencyLabel(currency)}
             hint="Cuenta el efectivo físico antes de cerrar."
           />
           <Textarea
@@ -453,7 +453,7 @@ export function CashPage() {
             inputMode="decimal"
             value={movementForm.amount}
             onChange={(event) => setMovementForm({ ...movementForm, amount: event.target.value })}
-            suffix={currency}
+            suffix={currencyLabel(currency)}
           />
           <Textarea
             label="Descripción"

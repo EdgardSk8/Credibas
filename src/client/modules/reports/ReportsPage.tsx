@@ -4,7 +4,7 @@ import { ArrowDownUp, BadgeDollarSign, Download, FileBarChart, Layers, Percent }
 import { Button } from '../../components/ui/Button';
 import { LoadingBlock } from '../../components/ui/EmptyState';
 import { api, buildQuery, errorMessage } from '../../lib/api';
-import { dateShort, money, todayDateOnly } from '../../lib/format';
+import { dateShort, money, todayDateOnly, currencyLabel } from '../../lib/format';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../components/ui/Toasts';
 import { PERMISSIONS } from '@shared/rbac';
@@ -124,8 +124,8 @@ export function ReportsPage() {
     <>
       <div className="toolbar">
         <select className="select" value={currency} onChange={(event) => setCurrency(event.target.value as Currency)} aria-label="Moneda">
-          <option value="NIO">Córdobas (NIO)</option>
-          <option value="USD">Dólares (USD)</option>
+          <option value="NIO">Córdobas</option>
+          <option value="USD">Dólares</option>
         </select>
         <div className="toolbar-end">
           {hasPermission(PERMISSIONS.reportsExport) && (
@@ -182,7 +182,7 @@ export function ReportsPage() {
           </div>
 
           {aging.length === 0 || aging.every((bucket) => bucket.count === 0) ? (
-            <p className="field-hint">Sin cuotas vencidas en {currency}. Excelente señal.</p>
+            <p className="field-hint">Sin cuotas vencidas en {currencyLabel(currency)}. Excelente señal.</p>
           ) : (
             <div className="stack" style={{ gap: '0.8rem' }}>
               {aging.map((bucket) => (

@@ -9,7 +9,7 @@ import { StatusBadge } from '../../components/ui/Badge';
 import { EmptyState, TableSkeleton } from '../../components/ui/EmptyState';
 import { Pagination } from '../../components/ui/Pagination';
 import { api, buildQuery, errorMessage } from '../../lib/api';
-import { money, dateShort } from '../../lib/format';
+import { money, dateShort, currencyLabel } from '../../lib/format';
 import { loanStatus } from '../../lib/status';
 import { useAuth } from '../../hooks/useAuth';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
@@ -229,7 +229,7 @@ export function LoansPage() {
       </div>
 
       <p className="field-hint" style={{ marginTop: '0.75rem' }}>
-        Moneda principal del negocio: {currency}. Cada préstamo conserva su moneda original.
+        Moneda principal del negocio: {currencyLabel(currency)}. Cada préstamo conserva su moneda original.
       </p>
     </>
   );

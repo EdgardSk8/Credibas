@@ -20,13 +20,32 @@ export interface ChartConfiguration {
   type: 'bar' | 'pie' | 'doughnut';
   data: { labels: string[]; datasets: ChartDataset[] };
   options?: Record<string, unknown>;
+  plugins?: ChartPlugin[];
+}
+
+export type ChartConstructor = new (canvas: HTMLCanvasElement, config: ChartConfiguration) => ChartInstance;
+
+export interface ChartElementPosition {
+  x: number;
+  y: number;
+  base?: number;
+  startAngle?: number;
+  endAngle?: number;
+  innerRadius?: number;
+  outerRadius?: number;
 }
 
 export interface ChartInstance {
   destroy(): void;
+  ctx?: CanvasRenderingContext2D;
+  chartArea?: { top: number };
+  getDatasetMeta?(index: number): { data: ChartElementPosition[] };
 }
 
-export type ChartConstructor = new (canvas: HTMLCanvasElement, config: ChartConfiguration) => ChartInstance;
+export interface ChartPlugin {
+  id: string;
+  afterDatasetsDraw?(chart: ChartInstance): void;
+}
 
 export interface TooltipItem {
   dataIndex: number;
@@ -36,6 +55,7 @@ export interface TooltipContext {
   label?: string;
   dataset: { label?: string };
   raw: unknown;
+  dataIndex?: number;
 }
 
 export interface ClickElement {

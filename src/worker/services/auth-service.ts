@@ -13,7 +13,7 @@ import {
   issueVerificationCode,
   recordVerificationAttempt,
 } from '../repositories/tokens';
-import { countRecentFailedAttempts, hitRateLimit, recordLoginAttempt } from '../repositories/rate-limits';
+import { hitRateLimit, recordLoginAttempt } from '../repositories/rate-limits';
 import { createOrganization } from '../repositories/organizations';
 import { getPlanByKey } from '../repositories/subscriptions';
 import { writeAudit } from '../repositories/audit';
@@ -197,17 +197,15 @@ export async function authenticate(
   now: number,
 ): Promise<{ token: string; userId: string }> {
   await verifyTurnstile(env, input.turnstileToken, meta.ip);
-  await enforceRateLimit(db, `login:${meta.ip}:${input.email}`, 10, FIFTEEN_MINUTES, now);
-
-  const failures = await countRecentFailedAttempts(db, input.email, meta.ip, now - FIFTEEN_MINUTES);
-  if (failures >= 5) {
-    throw AppError.tooMany('Demasiados intentos fallidos. Espera 15 minutos o recupera tu contraseña.');
+  const limit = await hitRateLimit(db, `login:${meta.ip}:${input.email}`, 10, FIFTEEN_MINUTES, now);
+  if (!limit.allowed) {
+    throw AppError.tooMany('Demasiados intentos de inicio de sesión. ¿Olvidaste tu contraseña?');
   }
 
   const user = await findUserByEmail(db, input.email);
   if (!user) {
     await recordLoginAttempt(db, { identifier: input.email, ip: meta.ip, success: false }, now);
-    throw AppError.unauthorized('Correo o contraseña incorrectos');
+    throw AppError.unauthorized('Correo o contraseña incorrectos. ¿Olvidaste tu contraseña?');
   }
 
   const valid = await verifyPassword(input.password, {
@@ -218,11 +216,11 @@ export async function authenticate(
 
   if (!valid) {
     await recordLoginAttempt(db, { identifier: input.email, ip: meta.ip, success: false }, now);
-    throw AppError.unauthorized('Correo o contraseña incorrectos');
+    throw AppError.unauthorized('Correo o contraseña incorrectos. ¿Olvidaste tu contraseña?');
   }
 
   if (user.status === 'blocked') throw AppError.forbidden('Tu cuenta está bloqueada. Contacta a soporte.');
-  if (user.status === 'deleted') throw AppError.unauthorized('Correo o contraseña incorrectos');
+  if (user.status === 'deleted') throw AppError.unauthorized('Correo o contraseña incorrectos. ¿Olvidaste tu contraseña?');
 
   if (!user.email_verified_at) {
     throw new AppError(

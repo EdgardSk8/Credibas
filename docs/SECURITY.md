@@ -8,7 +8,7 @@
 - Comparación de hashes en tiempo constante.
 - Contraseña mínima: 8 caracteres con al menos una letra y un número (validado en cliente y servidor).
 - Verificación de correo con **código de 6 dígitos** generado con CSPRNG, almacenado solo como hash (`SHA-256(userId:código)`), vigencia de 10 minutos, 5 intentos máximo, cooldown de 60 segundos y 5 envíos por hora. El código nunca se registra en logs ni se devuelve al cliente.
-- **Bloqueo progresivo**: 5 intentos fallidos en 15 minutos bloquean el acceso temporalmente por correo o IP.
+- **Límite de intentos**: 10 intentos de inicio de sesión por IP y correo cada 15 minutos, más Turnstile cuando está configurado. La cuenta no se bloquea por correo, así un atacante no puede dejarla inutilizable.
 - **Rate limiting** atómico en D1 (`INSERT … ON CONFLICT … RETURNING`) por IP y por identificador.
 
 ### Sesiones

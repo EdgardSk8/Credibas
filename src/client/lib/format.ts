@@ -14,6 +14,10 @@ export function currencySymbol(currency: Currency): string {
   return CURRENCY_META[currency].symbol;
 }
 
+export function currencyLabel(currency: Currency): string {
+  return CURRENCY_META[currency].name;
+}
+
 export function percentFromBps(bps: number): string {
   return `${(bps / 100).toFixed(2)}%`;
 }

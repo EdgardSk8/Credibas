@@ -68,8 +68,8 @@ reportRoutes.get('/dashboard', requirePermission(PERMISSIONS.reportsRead), async
   const historyDays = await getHistoryDays(db, orgId);
 
   const totals = await getDashboardTotals(db, orgId, from, to, today, currency);
-  const upcoming = await getUpcomingInstallments(db, orgId, today, 8, currency);
-  const monthly = await getMonthlySeries(db, orgId, monthsWithinHistory(historyDays), currency);
+  const upcoming = await getUpcomingInstallments(db, orgId, today, 10, currency);
+  const monthly = await getMonthlySeries(db, orgId, monthsWithinHistory(historyDays), currency, today);
   const activity = await getRecentActivity(db, orgId, 10, currency);
 
   return c.json({
@@ -104,6 +104,8 @@ reportRoutes.get('/dashboard', requirePermission(PERMISSIONS.reportsRead), async
       amountCents: item.amount_cents,
       createdAt: new Date(item.created_at).toISOString(),
       actorName: item.actor_name,
+      clientId: item.client_id,
+      clientName: item.client_name,
     })),
   });
 });
@@ -177,7 +179,7 @@ reportRoutes.get('/export/portfolio.xlsx', requirePermission(PERMISSIONS.reports
     [{ value: 'Reporte de cartera', bold: true, size: 12, color: '4A5A55' }],
     [
       {
-        value: `Al ${today.slice(8, 10)}/${today.slice(5, 7)}/${today.slice(0, 4)} · ${currency === 'USD' ? 'Dólares (USD)' : 'Córdobas (NIO)'}`,
+        value: `Al ${today.slice(8, 10)}/${today.slice(5, 7)}/${today.slice(0, 4)} · ${currency === 'USD' ? 'Dólares' : 'Córdobas'}`,
         color: '6C7B76',
       },
     ],

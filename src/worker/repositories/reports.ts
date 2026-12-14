@@ -138,6 +138,7 @@ export async function getMonthlySeries(
   orgId: string,
   months: number,
   currency: 'NIO' | 'USD' = 'NIO',
+  today: string = new Date().toISOString().slice(0, 10),
 ) {
   const disbursed = await db.all<{ month: string; total: number }>(
     `SELECT substr(disbursement_date, 1, 7) AS month, COALESCE(SUM(principal_cents), 0) AS total
@@ -154,14 +155,53 @@ export async function getMonthlySeries(
     [orgId, currency, months],
   );
 
-  const map = new Map<string, { month: string; disbursedCents: number; collectedCents: number }>();
+  const dueLoans = await db.all<{ month: string; due_loans: number; paid_loans: number }>(
+    `WITH monthly AS (
+       SELECT i.loan_id,
+              substr(i.due_date, 1, 7) AS month,
+              SUM(CASE WHEN i.status IN ('paid', 'cancelled', 'restructured') THEN 0 ELSE 1 END) AS open_count
+         FROM installments i
+         JOIN loans l ON l.id = i.loan_id
+        WHERE l.org_id = ? AND l.currency = ? AND l.deleted_at IS NULL AND l.status <> 'cancelled'
+          AND i.due_date <= ?
+        GROUP BY i.loan_id, month
+     )
+     SELECT month, COUNT(*) AS due_loans,
+            SUM(CASE WHEN open_count = 0 THEN 1 ELSE 0 END) AS paid_loans
+       FROM monthly
+      GROUP BY month`,
+    [orgId, currency, today],
+  );
+
+  const map = new Map<
+    string,
+    { month: string; disbursedCents: number; collectedCents: number; dueLoans: number; paidLoans: number }
+  >();
   for (const row of disbursed) {
-    map.set(row.month, { month: row.month, disbursedCents: Number(row.total), collectedCents: 0 });
+    map.set(row.month, {
+      month: row.month,
+      disbursedCents: Number(row.total),
+      collectedCents: 0,
+      dueLoans: 0,
+      paidLoans: 0,
+    });
   }
   for (const row of collected) {
-    const entry = map.get(row.month) ?? { month: row.month, disbursedCents: 0, collectedCents: 0 };
+    const entry = map.get(row.month) ?? {
+      month: row.month,
+      disbursedCents: 0,
+      collectedCents: 0,
+      dueLoans: 0,
+      paidLoans: 0,
+    };
     entry.collectedCents = Number(row.total);
     map.set(row.month, entry);
+  }
+  for (const row of dueLoans) {
+    const entry = map.get(row.month);
+    if (!entry) continue;
+    entry.dueLoans = Number(row.due_loans);
+    entry.paidLoans = Number(row.paid_loans);
   }
 
   return [...map.values()].sort((a, b) => (a.month < b.month ? -1 : 1));
@@ -173,30 +213,27 @@ export async function getRecentActivity(
   limit = 10,
   currency: 'NIO' | 'USD' = 'NIO',
 ) {
-  return db.all<{ id: string; type: string; title: string; amount_cents: number | null; created_at: number; actor_name: string | null }>(
-    `SELECT * FROM (
-       SELECT p.id AS id, 'payment' AS type, 'Pago recibido · ' || l.code AS title,
-              p.amount_cents AS amount_cents, p.created_at AS created_at, u.full_name AS actor_name
-         FROM payments p
-         JOIN loans l ON l.id = p.loan_id
-         LEFT JOIN users u ON u.id = p.created_by
-        WHERE p.org_id = ? AND p.currency = ? AND p.status = 'confirmed'
-       UNION ALL
-       SELECT l.id, 'loan', 'Préstamo desembolsado · ' || l.code, l.principal_cents, l.created_at, u.full_name
-         FROM loans l
-         LEFT JOIN users u ON u.id = l.created_by
-        WHERE l.org_id = ? AND l.currency = ? AND l.deleted_at IS NULL
-       UNION ALL
-       SELECT c.id, 'client', 'Cliente registrado · ' || c.full_name, NULL, c.created_at, u.full_name
-         FROM clients c
-         LEFT JOIN users u ON u.id = c.created_by
-        WHERE c.org_id = ? AND c.deleted_at IS NULL
-          AND EXISTS (SELECT 1 FROM loans l2 WHERE l2.org_id = c.org_id AND l2.client_id = c.id
-            AND l2.currency = ? AND l2.deleted_at IS NULL)
-     ) AS activity
-     ORDER BY activity.created_at DESC
-     LIMIT ?`,
-    [orgId, currency, orgId, currency, orgId, currency, limit],
+  return db.all<{
+    id: string;
+    type: string;
+    title: string;
+    amount_cents: number | null;
+    created_at: number;
+    actor_name: string | null;
+    client_id: string;
+    client_name: string;
+  }>(
+    `SELECT p.id AS id, 'payment' AS type, l.code AS title,
+            p.amount_cents AS amount_cents, p.created_at AS created_at, u.full_name AS actor_name,
+            c.id AS client_id, c.full_name AS client_name
+       FROM payments p
+       JOIN loans l ON l.id = p.loan_id
+       JOIN clients c ON c.id = p.client_id
+       LEFT JOIN users u ON u.id = p.created_by
+      WHERE p.org_id = ? AND p.currency = ? AND p.status = 'confirmed'
+      ORDER BY p.created_at DESC
+      LIMIT ?`,
+    [orgId, currency, limit],
   );
 }
 

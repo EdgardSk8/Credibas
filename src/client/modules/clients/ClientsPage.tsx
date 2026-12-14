@@ -12,7 +12,7 @@ import { Pagination } from '../../components/ui/Pagination';
 import { ClientFormModal } from './ClientFormModal';
 import { ClientDetailModal } from './ClientDetailModal';
 import { api, buildQuery, errorMessage } from '../../lib/api';
-import { money } from '../../lib/format';
+import { money, currencyLabel } from '../../lib/format';
 import { useAuth } from '../../hooks/useAuth';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { useHiddenColumns } from '../../hooks/useHiddenColumns';
@@ -246,7 +246,7 @@ export function ClientsPage() {
                 </div>
 
                 <div className="filter-group">
-                  <span className="filter-label">Saldo pendiente ({currency})</span>
+                  <span className="filter-label">Saldo pendiente ({currencyLabel(currency)})</span>
                   <div className="filter-pair">
                     <Input
                       inputMode="decimal"

@@ -61,7 +61,7 @@ const modules = [
     icon: SlidersHorizontal,
     title: 'Configuración',
     description: 'Datos del negocio, monedas, políticas de mora, orden de distribución y usuarios.',
-    points: ['NIO y USD', 'Orden de aplicación de pagos', 'Roles y permisos', 'Período de gracia'],
+    points: ['Córdobas y dólares', 'Orden de aplicación de pagos', 'Roles y permisos', 'Período de gracia'],
   },
 ];
 

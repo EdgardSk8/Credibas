@@ -10,7 +10,7 @@ import { ScheduleTable } from '../../components/tables/ScheduleTable';
 import { LoanFormFields } from './LoanFormFields';
 import { buildLoanPayload, defaultLoanForm, previewLoan, type LoanFormValues } from './loan-form';
 import { api, buildQuery, errorMessage } from '../../lib/api';
-import { money, dateShort } from '../../lib/format';
+import { money, dateShort, currencyLabel } from '../../lib/format';
 import { createUuid } from '../../lib/ids';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../components/ui/Toasts';
@@ -107,7 +107,7 @@ export function NewLoanPage() {
               <div className="card-header">
                 <div>
                   <div className="card-title">Datos del préstamo</div>
-                  <div className="card-subtitle">Moneda: {currency}</div>
+                  <div className="card-subtitle">Moneda: {currencyLabel(currency)}</div>
                 </div>
               </div>
 

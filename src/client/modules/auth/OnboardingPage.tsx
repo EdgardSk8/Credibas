@@ -10,8 +10,8 @@ import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../components/ui/Toasts';
 
 const currencies = [
-  { value: 'NIO', label: 'Córdoba nicaragüense (NIO)' },
-  { value: 'USD', label: 'Dólar estadounidense (USD)' },
+  { value: 'NIO', label: 'Córdobas' },
+  { value: 'USD', label: 'Dólares' },
 ];
 
 const timezones = [

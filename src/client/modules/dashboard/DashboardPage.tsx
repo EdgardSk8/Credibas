@@ -1,15 +1,12 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  Activity,
-  ArrowRight,
-  ArrowUpRight,
   BadgeDollarSign,
   BarChart3,
   CalendarClock,
   CircleDollarSign,
-  PieChart,
+  ListChecks,
   TrendingDown,
   TrendingUp,
   Users,
@@ -18,16 +15,10 @@ import {
 import { EmptyState, LoadingBlock } from '../../components/ui/EmptyState';
 import { Badge } from '../../components/ui/Badge';
 import { api, errorMessage } from '../../lib/api';
-import { money, dateShort, relativeTime } from '../../lib/format';
+import { money, dateShort, dateLong, currencyLabel } from '../../lib/format';
 import { useAuth } from '../../hooks/useAuth';
 import type { DashboardMetrics } from '@shared/types';
 import { MonthlyBarChart, PortfolioPieChart } from './DashboardCharts';
-
-const activityIcons: Record<string, typeof Wallet> = {
-  payment: BadgeDollarSign,
-  loan: Wallet,
-  client: Users,
-};
 
 function sharePercent(value: number, total: number): string {
   if (total <= 0) return '0';
@@ -40,11 +31,28 @@ function monthLong(month: string): string {
 }
 
 function recoveryLabel(collected: number, disbursed: number): string {
-  return disbursed > 0 ? `${sharePercent(collected, disbursed)}%` : '—';
+  if (disbursed <= 0) return 'Sin colocación';
+  const percent = Math.min((collected / disbursed) * 100, 100);
+  return `${percent.toLocaleString('es-NI', { maximumFractionDigits: 1 })}%`;
+}
+
+function loanSummary(item: { dueLoans: number; paidLoans: number }) {
+  const due = item.dueLoans;
+  const paid = Math.min(item.paidLoans, due);
+  const missing = Math.max(due - paid, 0);
+  const percentText = (value: number) => `${value.toLocaleString('es-NI', { maximumFractionDigits: 1 })}%`;
+  return {
+    due,
+    paid,
+    missing,
+    paidPercent: due > 0 ? percentText((paid / due) * 100) : '—',
+    missingPercent: due > 0 ? percentText((missing / due) * 100) : '—',
+  };
 }
 
 export function DashboardPage() {
   const { activeMembership } = useAuth();
+  const navigate = useNavigate();
   const currency = activeMembership?.currency ?? 'NIO';
   const [activeMonth, setActiveMonth] = useState<string | null>(null);
 
@@ -77,6 +85,7 @@ export function DashboardPage() {
     { disbursed: 0, collected: 0 },
   );
   const selectedMonth = monthly.find((item) => item.month === activeMonth) ?? monthly[monthly.length - 1];
+  const selectedLoans = selectedMonth ? loanSummary(selectedMonth) : null;
 
   const overdueCents = Math.min(totals.overdueAmountCents, totals.portfolioOutstandingCents);
   const currentCents = Math.max(0, totals.portfolioOutstandingCents - overdueCents);
@@ -131,40 +140,27 @@ export function DashboardPage() {
       <div className="dashboard-grid">
         <div className="dashboard-stack">
           <section className="card">
-            <div className="card-header">
-              <div>
-                <div className="card-title">
-                  <span className="icon-chip">
-                    <BarChart3 size={13} />
-                  </span>
-                  Colocación vs. cobranza
+            <div className={monthly.length > 0 ? 'chart-with-panel' : undefined}>
+              <div className="chart-main">
+                <div className="card-header">
+                  <div className="card-title">Colocación vs cobranza</div>
                 </div>
-                <div className="card-subtitle">Últimos 3 meses · {currency}</div>
-              </div>
-              <div className="legend">
-                <span className="legend-item">
-                  <i className="legend-swatch" style={{ background: 'var(--accent)' }} /> Cobrado
-                </span>
-                <span className="legend-item">
-                  <i className="legend-swatch" style={{ background: 'rgba(var(--ink-rgb), 0.2)' }} /> Colocado
-                </span>
-              </div>
-            </div>
 
-            {monthly.length === 0 ? (
-              <EmptyState
-                icon={<BarChartFallback />}
-                title="Aún no hay historial"
-                description="Cuando registres préstamos y pagos verás aquí la evolución de tu cartera."
-              />
-            ) : (
-              <div className="chart-with-panel">
-                <MonthlyBarChart items={monthly} currency={currency} onSelectMonth={setActiveMonth} />
+                {monthly.length === 0 ? (
+                  <EmptyState
+                    icon={<BarChartFallback />}
+                    title="Aún no hay historial"
+                    description="Cuando registres préstamos y pagos verás aquí la evolución de tu cartera."
+                  />
+                ) : (
+                  <MonthlyBarChart items={monthly} currency={currency} onSelectMonth={setActiveMonth} />
+                )}
+              </div>
 
+              {monthly.length > 0 && (
                 <aside className="chart-panel">
-                  {selectedMonth && (
+                  {selectedMonth && selectedLoans && (
                     <div className="chart-panel-block">
-                      <span className="chart-panel-label">Mes seleccionado</span>
                       <strong className="chart-panel-title">{monthLong(selectedMonth.month)}</strong>
                       <div className="chart-panel-row">
                         <i className="legend-swatch" style={{ background: 'rgba(var(--ink-rgb), 0.2)' }} />
@@ -182,11 +178,23 @@ export function DashboardPage() {
                           {recoveryLabel(selectedMonth.collectedCents, selectedMonth.disbursedCents)}
                         </strong>
                       </div>
+                      <div className="chart-panel-row">
+                        <span>Cobrados</span>
+                        <strong className="numeric">
+                          {selectedLoans.paid} de {selectedLoans.due} · {selectedLoans.paidPercent}
+                        </strong>
+                      </div>
+                      <div className="chart-panel-row">
+                        <span>Faltaron por cobrar</span>
+                        <strong className="numeric">
+                          {selectedLoans.missing} · {selectedLoans.missingPercent}
+                        </strong>
+                      </div>
                     </div>
                   )}
 
                   <div className="chart-panel-block">
-                    <span className="chart-panel-label">Totales del período</span>
+                    <span className="chart-panel-label chart-panel-label-strong">Totales del período</span>
                     <div className="chart-panel-row">
                       <span>Colocado</span>
                       <strong className="numeric">{money(monthlyTotals.disbursed, currency)}</strong>
@@ -203,20 +211,15 @@ export function DashboardPage() {
                     </div>
                   </div>
                 </aside>
-              </div>
-            )}
+              )}
+            </div>
           </section>
 
           <section className="card card-upcoming">
             <div className="card-header">
-              <div>
-                <div className="card-title">
-                  <span className="icon-chip">
-                    <CalendarClock size={13} />
-                  </span>
-                  Próximos vencimientos
-                </div>
-                <div className="card-subtitle">Cuotas pendientes ordenadas por fecha</div>
+              <div className="card-title">
+                Próximos vencimientos
+                <span className="card-title-hint">10 próximos</span>
               </div>
               <Link to="/app/cuotas" className="link" style={{ fontSize: 'var(--text-xs)' }}>
                 Ver todas
@@ -230,29 +233,100 @@ export function DashboardPage() {
                 description="No hay cuotas por vencer en este momento."
               />
             ) : (
-              <div className="dash-list">
-                {data.upcoming.map((item) => (
-                  <Link to={`/app/prestamos/${item.loanId}`} key={item.installmentId} className="dash-row">
-                    <div className="dash-row-main">
-                      <strong>{item.clientName}</strong>
-                      <span>
-                        {item.loanCode} · vence {dateShort(item.dueDate)}
-                      </span>
-                    </div>
-                    <div className="dash-row-amount">
-                      {money(item.totalCents, currency)}
-                      <small>
-                        {item.overdue ? (
-                          <Badge tone="danger" dot>
-                            Vencida
+              <div className="dashboard-table-wrap">
+                <table className="dashboard-table">
+                  <thead>
+                    <tr>
+                      <th className="col-client">Cliente</th>
+                      <th className="col-date">Vence</th>
+                      <th className="col-status">Estado</th>
+                      <th className="col-amount">Monto</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.upcoming.map((item) => (
+                      <tr
+                        key={item.installmentId}
+                        role="link"
+                        tabIndex={0}
+                        onClick={() => navigate(`/app/prestamos/${item.loanId}`)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            navigate(`/app/prestamos/${item.loanId}`);
+                          }
+                        }}
+                      >
+                        <td className="col-client">{item.clientName}</td>
+                        <td className="col-date">{dateShort(item.dueDate)}</td>
+                        <td className="col-status">
+                          <Badge tone={item.overdue ? 'danger' : 'neutral'} dot>
+                            {item.overdue ? 'Vencida' : 'Pendiente'}
                           </Badge>
-                        ) : (
-                          dateShort(item.dueDate)
-                        )}
-                      </small>
-                    </div>
-                  </Link>
-                ))}
+                        </td>
+                        <td className="col-amount numeric">{money(item.totalCents, currency)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          <section className="card card-payments">
+            <div className="card-header">
+              <div className="card-title">
+                Pagos
+                <span className="card-title-hint">últimos 10 pagos</span>
+              </div>
+              <Link to="/app/pagos" className="link" style={{ fontSize: 'var(--text-xs)' }}>
+                Ver todas
+              </Link>
+            </div>
+            {data.recentActivity.length === 0 ? (
+              <p className="field-hint">Aún no hay pagos registrados.</p>
+            ) : (
+              <div className="dashboard-table-wrap">
+                <table className="dashboard-table">
+                  <thead>
+                    <tr>
+                      <th className="col-activity">Cliente</th>
+                      <th className="col-loan">Préstamo</th>
+                      <th className="col-date">Fecha</th>
+                      <th className="col-amount">Monto</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.recentActivity.map((item) => {
+                      const href = item.clientId ? `/app/clientes/${item.clientId}` : null;
+                      return (
+                        <tr
+                          key={item.id}
+                          role={href ? 'link' : undefined}
+                          tabIndex={href ? 0 : undefined}
+                          onClick={href ? () => navigate(href) : undefined}
+                          onKeyDown={
+                            href
+                              ? (event) => {
+                                  if (event.key === 'Enter' || event.key === ' ') {
+                                    event.preventDefault();
+                                    navigate(href);
+                                  }
+                                }
+                              : undefined
+                          }
+                        >
+                          <td className="col-activity">{item.clientName ?? '—'}</td>
+                          <td className="col-loan">{item.title}</td>
+                          <td className="col-date">{dateLong(item.createdAt, activeMembership?.timezone)}</td>
+                          <td className="col-amount numeric">
+                            {item.amountCents !== null ? money(item.amountCents, currency) : '—'}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
             )}
           </section>
@@ -261,12 +335,7 @@ export function DashboardPage() {
         <div className="dashboard-stack">
           <section className="card">
             <div className="card-header">
-              <div className="card-title">
-                <span className="icon-chip">
-                  <CircleDollarSign size={13} />
-                </span>
-                Cobranza de hoy
-              </div>
+              <div className="card-title">Cobranza de hoy</div>
             </div>
             <div className="stack" style={{ gap: '0.5rem' }}>
               <div className="row-between">
@@ -290,16 +359,11 @@ export function DashboardPage() {
             </div>
           </section>
 
-          <section className="card">
+          <section className="card card-portfolio">
             <div className="card-header">
               <div>
-                <div className="card-title">
-                  <span className="icon-chip">
-                    <PieChart size={13} />
-                  </span>
-                  Composición de la cartera
-                </div>
-                <div className="card-subtitle">Saldo pendiente por estado · {currency}</div>
+                <div className="card-title">Composición de la cartera</div>
+                <div className="card-subtitle">Saldo pendiente por estado · {currencyLabel(currency)}</div>
               </div>
             </div>
 
@@ -332,12 +396,7 @@ export function DashboardPage() {
 
           <section className="card">
             <div className="card-header">
-              <div className="card-title">
-                <span className="icon-chip">
-                  <Wallet size={13} />
-                </span>
-                Resumen del negocio
-              </div>
+              <div className="card-title">Resumen del negocio</div>
             </div>
             <div className="detail-meta">
               <div className="meta-row">
@@ -361,52 +420,13 @@ export function DashboardPage() {
             </div>
           </section>
 
-          <section className="card">
-            <div className="card-header">
-              <div className="card-title">
-                <span className="icon-chip">
-                  <Activity size={13} />
-                </span>
-                Actividad reciente
-              </div>
-            </div>
-            {data.recentActivity.length === 0 ? (
-              <p className="field-hint">Aún no hay movimientos registrados.</p>
-            ) : (
-              <div className="activity-list">
-                {data.recentActivity.map((item) => {
-                  const Icon = activityIcons[item.type] ?? CircleDollarSign;
-                  return (
-                    <div className="activity-item" key={item.id}>
-                      <span className="activity-icon">
-                        <Icon size={14} />
-                      </span>
-                      <div className="activity-main">
-                        <p>{item.title}</p>
-                        <span>
-                          {relativeTime(item.createdAt)}
-                          {item.actorName ? ` · ${item.actorName}` : ''}
-                        </span>
-                      </div>
-                      {item.amountCents !== null && (
-                        <strong className="numeric" style={{ fontSize: 'var(--text-xs)' }}>
-                          {money(item.amountCents, currency)}
-                        </strong>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-
           <Link to="/app/reportes" className="card" style={{ display: 'block' }}>
             <div className="row-between">
               <div>
                 <div className="card-title">Ver reportes completos</div>
                 <div className="card-subtitle">Morosidad, aging y flujo de caja</div>
               </div>
-              <ArrowUpRight size={18} color="var(--accent)" />
+              <BarChart3 size={18} color="var(--accent)" />
             </div>
           </Link>
 
@@ -416,7 +436,37 @@ export function DashboardPage() {
                 <div className="card-title">Agenda de cobros</div>
                 <div className="card-subtitle">Gestiona vencidos y promesas de pago</div>
               </div>
-              <ArrowRight size={18} color="var(--accent)" />
+              <ListChecks size={18} color="var(--accent)" />
+            </div>
+          </Link>
+
+          <Link to="/app/clientes" className="card" style={{ display: 'block' }}>
+            <div className="row-between">
+              <div>
+                <div className="card-title">Clientes</div>
+                <div className="card-subtitle">Consulta y gestiona tu cartera de clientes</div>
+              </div>
+              <Users size={18} color="var(--accent)" />
+            </div>
+          </Link>
+
+          <Link to="/app/prestamos" className="card" style={{ display: 'block' }}>
+            <div className="row-between">
+              <div>
+                <div className="card-title">Préstamos</div>
+                <div className="card-subtitle">Crea y da seguimiento a tus préstamos</div>
+              </div>
+              <Wallet size={18} color="var(--accent)" />
+            </div>
+          </Link>
+
+          <Link to="/app/pagos" className="card" style={{ display: 'block' }}>
+            <div className="row-between">
+              <div>
+                <div className="card-title">Pagos</div>
+                <div className="card-subtitle">Registra y consulta los pagos recibidos</div>
+              </div>
+              <BadgeDollarSign size={18} color="var(--accent)" />
             </div>
           </Link>
         </div>

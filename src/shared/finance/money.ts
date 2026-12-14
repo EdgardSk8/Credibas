@@ -13,9 +13,14 @@ export interface CurrencyMeta {
 }
 
 export const CURRENCY_META: Record<Currency, CurrencyMeta> = {
-  NIO: { code: 'NIO', name: 'Córdoba nicaragüense', symbol: 'C$', locale: 'es-NI' },
-  USD: { code: 'USD', name: 'Dólar estadounidense', symbol: 'US$', locale: 'en-US' },
+  NIO: { code: 'NIO', name: 'Córdobas', symbol: 'C$', locale: 'es-NI' },
+  USD: { code: 'USD', name: 'Dólares', symbol: 'US$', locale: 'en-US' },
 };
+
+/** Nombre visible de la moneda (nunca el código ISO). */
+export function currencyLabel(currency: Currency): string {
+  return CURRENCY_META[currency].name;
+}
 
 /**
  * Los importes se persisten y transportan siempre como enteros en la unidad

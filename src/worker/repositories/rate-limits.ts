@@ -51,16 +51,3 @@ export async function recordLoginAttempt(
     now,
   ]);
 }
-
-export async function countRecentFailedAttempts(
-  db: Db,
-  identifier: string,
-  ip: string | null,
-  sinceMs: number,
-): Promise<number> {
-  return db.count(
-    `SELECT COUNT(*) AS total FROM login_attempts
-      WHERE success = 0 AND created_at >= ? AND (identifier = ? OR (? IS NOT NULL AND ip = ?))`,
-    [sinceMs, identifier.toLowerCase(), ip, ip],
-  );
-}
