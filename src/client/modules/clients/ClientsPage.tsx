@@ -10,9 +10,9 @@ import { ClientStatusBadge } from '../../components/ui/ClientStatusBadge';
 import { EmptyState, TableSkeleton } from '../../components/ui/EmptyState';
 import { Pagination } from '../../components/ui/Pagination';
 import { ClientFormModal } from './ClientFormModal';
-import { ClientDetailModal } from './ClientDetailModal';
+import { useClientDetailModal } from './ClientDetailModal';
 import { api, buildQuery, errorMessage } from '../../lib/api';
-import { money, currencyLabel } from '../../lib/format';
+import { money, currencyLabel, plural } from '../../lib/format';
 import { useAuth } from '../../hooks/useAuth';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { useHiddenColumns } from '../../hooks/useHiddenColumns';
@@ -46,7 +46,7 @@ export function ClientsPage() {
   const [status, setStatus] = useState('active');
   const [page, setPage] = useState(1);
   const [modalOpen, setModalOpen] = useState(false);
-  const [detailId, setDetailId] = useState<string | null>(null);
+  const { openClientDetail } = useClientDetailModal();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [overdue, setOverdue] = useState(false);
   const [activeLoans, setActiveLoans] = useState<'all' | 'yes' | 'no'>('all');
@@ -324,7 +324,7 @@ export function ClientsPage() {
 
                 <div className="filter-actions">
                   <span className="filter-count">
-                    {activeFilterCount > 0 ? `${activeFilterCount} filtro(s) activo(s)` : 'Sin filtros'}
+                    {activeFilterCount > 0 ? plural(activeFilterCount, 'filtro activo', 'filtros activos') : 'Sin filtros'}
                   </span>
                   <button type="button" className="link" onClick={clearFilters} disabled={activeFilterCount === 0}>
                     Limpiar
@@ -391,7 +391,7 @@ export function ClientsPage() {
                             type="button"
                             className="cell-strong cell-button"
                             title={client.fullName}
-                            onClick={() => setDetailId(client.id)}
+                            onClick={() => openClientDetail(client.id)}
                           >
                             {client.fullName}
                           </button>
@@ -406,7 +406,7 @@ export function ClientsPage() {
                         <td>
                           <div className="client-table-summary">
                             <Badge tone={client.stats?.activeLoans ? 'accent' : 'neutral'}>
-                              {client.stats?.activeLoans ?? 0} activo(s)
+                              {plural(client.stats?.activeLoans ?? 0, 'activo', 'activos')}
                             </Badge>
                             <ClientStatusBadge status={client.status} stats={client.stats} />
                           </div>
@@ -428,7 +428,7 @@ export function ClientsPage() {
                           type="button"
                           className="icon-button"
                           aria-label={`Ver ficha de ${client.fullName}`}
-                          onClick={() => setDetailId(client.id)}
+                          onClick={() => openClientDetail(client.id)}
                         >
                           <Eye size={15} />
                         </button>
@@ -465,12 +465,6 @@ export function ClientsPage() {
       </div>
 
       <ClientFormModal open={modalOpen} onClose={() => setModalOpen(false)} onSaved={refresh} />
-
-      <ClientDetailModal
-        clientId={detailId}
-        onClose={() => setDetailId(null)}
-        onChanged={() => void queryClient.invalidateQueries({ queryKey: ['clients'] })}
-      />
     </>
   );
 }

@@ -123,7 +123,8 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
 }
 
 export function Input({ label, hint, error, suffix, fieldClassName, ...rest }: InputProps) {
-  const datePlaceholder = rest.type === 'date' && rest.placeholder ? rest.placeholder : null;
+  const isDate = rest.type === 'date';
+  const datePlaceholder = isDate ? (rest.placeholder ?? 'día/mes/año') : null;
   const hasValue = rest.value !== undefined && rest.value !== null && String(rest.value).length > 0;
 
   return (
@@ -136,6 +137,7 @@ export function Input({ label, hint, error, suffix, fieldClassName, ...rest }: I
             aria-invalid={error ? 'true' : undefined}
             aria-describedby={error ? `${id}-error` : undefined}
             {...rest}
+            {...(isDate ? { placeholder: datePlaceholder ?? undefined, title: rest.title ?? 'Día/Mes/Año' } : {})}
           />
         );
 

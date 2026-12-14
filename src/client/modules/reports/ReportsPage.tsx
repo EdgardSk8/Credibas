@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowDownUp, BadgeDollarSign, Download, FileBarChart, Layers, Percent } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
+import { Input } from '../../components/ui/Field';
 import { LoadingBlock } from '../../components/ui/EmptyState';
 import { api, buildQuery, errorMessage } from '../../lib/api';
-import { dateShort, money, todayDateOnly, currencyLabel } from '../../lib/format';
+import { dateShort, money, todayDateOnly, currencyLabel, plural } from '../../lib/format';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../components/ui/Toasts';
 import { PERMISSIONS } from '@shared/rbac';
@@ -145,14 +146,14 @@ export function ReportsPage() {
         <div className="kpi is-accent">
           <span className="kpi-label">Saldo pendiente</span>
           <span className="kpi-value">{money(portfolio.outstandingCents, currency)}</span>
-          <span className="kpi-meta">{portfolio.activeLoans} préstamo(s) activo(s)</span>
+          <span className="kpi-meta">{plural(portfolio.activeLoans, 'préstamo activo', 'préstamos activos')}</span>
         </div>
         <div className="kpi">
           <span className="kpi-label">Saldo vencido</span>
           <span className="kpi-value" style={{ color: portfolio.overdueCents > 0 ? 'var(--danger)' : undefined }}>
             {money(portfolio.overdueCents, currency)}
           </span>
-          <span className="kpi-meta">{portfolio.overdueLoans} préstamo(s) en mora</span>
+          <span className="kpi-meta">{plural(portfolio.overdueLoans, 'préstamo en mora', 'préstamos en mora')}</span>
         </div>
         <div className="kpi">
           <span className="kpi-label">Morosidad</span>
@@ -190,7 +191,7 @@ export function ReportsPage() {
                   <div className="usage-label">
                     <strong>{bucket.bucket} días</strong>
                     <span>
-                      {bucket.count} cuota(s) · {money(bucket.amountCents, currency)}
+                      {plural(bucket.count, 'cuota')} · {money(bucket.amountCents, currency)}
                     </span>
                   </div>
                   <div className={`progress ${bucket.bucket === '90+' ? 'progress-danger' : bucket.bucket === '61-90' ? 'progress-warning' : ''}`}>
@@ -268,8 +269,8 @@ export function ReportsPage() {
               </div>
             </div>
             <div className="row" style={{ gap: '0.4rem' }}>
-              <input className="input" type="date" value={from} onChange={(event) => setFrom(event.target.value)} style={{ minHeight: 32, padding: '0.2rem 0.5rem' }} />
-              <input className="input" type="date" value={to} onChange={(event) => setTo(event.target.value)} style={{ minHeight: 32, padding: '0.2rem 0.5rem' }} />
+              <Input type="date" value={from} onChange={(event) => setFrom(event.target.value)} aria-label="Desde" />
+              <Input type="date" value={to} onChange={(event) => setTo(event.target.value)} aria-label="Hasta" />
             </div>
           </div>
 

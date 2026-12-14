@@ -10,6 +10,7 @@ import { EmptyState, TableSkeleton } from '../../components/ui/EmptyState';
 import { Pagination } from '../../components/ui/Pagination';
 import { api, buildQuery, errorMessage } from '../../lib/api';
 import { money, dateShort, currencyLabel } from '../../lib/format';
+import { useLoanDetailModal } from './LoanDetailModal';
 import { loanStatus } from '../../lib/status';
 import { useAuth } from '../../hooks/useAuth';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
@@ -24,7 +25,7 @@ const LOAN_COLUMNS = [
   { key: 'total', label: 'Total' },
   { key: 'outstanding', label: 'Pendiente' },
   { key: 'overdue', label: 'Vencido' },
-  { key: 'progress', label: 'Progreso' },
+  // Oculta temporalmente la columna "Progreso".
   { key: 'status', label: 'Estado' },
 ] as const;
 
@@ -32,6 +33,7 @@ const HIDDEN_COLUMNS_KEY = 'credibas.loans.hiddenColumns';
 
 export function LoansPage() {
   const { activeMembership, hasPermission } = useAuth();
+  const { openLoanDetail } = useLoanDetailModal();
   const currency = activeMembership?.currency ?? 'NIO';
 
   const [search, setSearch] = useState('');
@@ -125,18 +127,17 @@ export function LoansPage() {
           </div>
         ) : query.data && query.data.items.length > 0 ? (
           <>
-            <table className="table">
+            <table className="table table-centered table-first-left">
               <thead>
                 <tr>
                   {showColumn('loan') && <th>Préstamo</th>}
                   {showColumn('client') && <th>Cliente</th>}
-                  {showColumn('capital') && <th className="text-right">Capital</th>}
-                  {showColumn('total') && <th className="text-right">Total</th>}
-                  {showColumn('outstanding') && <th className="text-right">Pendiente</th>}
-                  {showColumn('overdue') && <th className="text-right">Vencido</th>}
-                  {showColumn('progress') && <th>Progreso</th>}
+                  {showColumn('capital') && <th>Capital</th>}
+                  {showColumn('total') && <th>Total</th>}
+                  {showColumn('outstanding') && <th>Pendiente</th>}
+                  {showColumn('overdue') && <th>Vencido</th>}
                   {showColumn('status') && <th>Estado</th>}
-                  <th />
+                  <th>Acciones</th>
                 </tr>
               </thead>
               <tbody>
@@ -144,46 +145,38 @@ export function LoansPage() {
                   <tr key={loan.id}>
                     {showColumn('loan') && (
                       <td>
-                        <div style={{ display: 'grid' }}>
-                          <Link to={`/app/prestamos/${loan.id}`} className="cell-strong">
+                        <div className="cell-main">
+                          <button
+                            type="button"
+                            className="cell-strong cell-button"
+                            onClick={() => openLoanDetail(loan.id)}
+                          >
                             {loan.code}
-                          </Link>
-                          <span style={{ fontSize: 11, color: 'var(--text-faint)' }}>
+                          </button>
+                          <span className="cell-meta">
                             {dateShort(loan.disbursementDate)} · {loan.installmentCount} cuotas
                           </span>
                         </div>
                       </td>
                     )}
-                    {showColumn('client') && <td>{loan.clientName}</td>}
+                    {showColumn('client') && <td className="cell-strong">{loan.clientName}</td>}
                     {showColumn('capital') && (
-                      <td className="text-right numeric">{money(loan.principalCents, loan.currency)}</td>
+                      <td className="numeric">{money(loan.principalCents, loan.currency)}</td>
                     )}
                     {showColumn('total') && (
-                      <td className="text-right numeric">{money(loan.totalToPayCents, loan.currency)}</td>
+                      <td className="numeric">{money(loan.totalToPayCents, loan.currency)}</td>
                     )}
                     {showColumn('outstanding') && (
-                      <td className="text-right numeric cell-strong">
+                      <td className="numeric cell-strong">
                         {money(loan.metrics.outstandingCents, loan.currency)}
                       </td>
                     )}
                     {showColumn('overdue') && (
                       <td
-                        className="text-right numeric"
+                        className="numeric"
                         style={{ color: loan.metrics.overdueCents > 0 ? 'var(--danger)' : undefined }}
                       >
                         {money(loan.metrics.overdueCents, loan.currency)}
-                      </td>
-                    )}
-                    {showColumn('progress') && (
-                      <td style={{ minWidth: 120 }}>
-                        <div className="row" style={{ gap: '0.4rem' }}>
-                          <div className="progress grow">
-                            <span style={{ width: `${loan.metrics.progressPercent}%` }} />
-                          </div>
-                          <span className="numeric" style={{ fontSize: 11, color: 'var(--text-faint)' }}>
-                            {loan.metrics.progressPercent}%
-                          </span>
-                        </div>
                       </td>
                     )}
                     {showColumn('status') && (
@@ -192,10 +185,15 @@ export function LoansPage() {
                       </td>
                     )}
                     <td className="cell-actions">
-                      <Link to={`/app/prestamos/${loan.id}`} className="btn btn-sm">
-                        <Eye size={13} />
-                        Ver
-                      </Link>
+                      <button
+                        type="button"
+                        className="icon-button"
+                        aria-label={`Ver préstamo ${loan.code}`}
+                        title="Ver préstamo"
+                        onClick={() => openLoanDetail(loan.id)}
+                      >
+                        <Eye size={15} />
+                      </button>
                     </td>
                   </tr>
                 ))}

@@ -23,7 +23,7 @@ import { Badge } from '../../components/ui/Badge';
 import { EmptyState, LoadingBlock } from '../../components/ui/EmptyState';
 import { Modal } from '../../components/ui/Modal';
 import { api, errorMessage } from '../../lib/api';
-import { dateTime, relativeTime } from '../../lib/format';
+import { dateTime, relativeTime, plural } from '../../lib/format';
 import { roleLabel, subscriptionStatus } from '../../lib/status';
 import { useAuth } from '../../hooks/useAuth';
 import { useTheme } from '../../hooks/useTheme';
@@ -589,7 +589,7 @@ export function SettingsPage() {
                 Equipo
               </div>
               <div className="card-subtitle">
-                {membersQuery.data?.usage.members ?? 0} miembro(s) · límite del plan{' '}
+                {plural(membersQuery.data?.usage.members ?? 0, 'miembro')} · límite del plan{' '}
                 {orgQuery.data.limits.limits.users ?? '—'}
               </div>
             </div>
@@ -618,7 +618,7 @@ export function SettingsPage() {
                     <th>Rol</th>
                     <th>Último acceso</th>
                     <th>Estado</th>
-                    <th />
+                    <th>Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -654,9 +654,15 @@ export function SettingsPage() {
                       </td>
                       <td className="cell-actions">
                         {hasPermission(PERMISSIONS.membersRemove) && member.role !== 'owner' && (
-                          <Button variant="ghost" size="sm" onClick={() => setMemberToRemove(member)} aria-label="Remover">
-                            <Trash2 size={13} />
-                          </Button>
+                          <button
+                            type="button"
+                            className="icon-button icon-button-danger"
+                            onClick={() => setMemberToRemove(member)}
+                            aria-label="Remover"
+                            title="Remover"
+                          >
+                            <Trash2 size={15} />
+                          </button>
                         )}
                       </td>
                     </tr>

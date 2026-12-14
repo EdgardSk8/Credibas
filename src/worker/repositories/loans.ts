@@ -41,6 +41,7 @@ export interface LoanListRow extends LoanRow {
   outstanding_cents: number;
   overdue_cents: number;
   overdue_count: number;
+  remaining_installments: number;
   next_due_date: string | null;
 }
 
@@ -81,6 +82,9 @@ const LOAN_METRICS_SQL = `
   (SELECT COUNT(*) FROM installments i
     WHERE i.loan_id = l.id AND i.version = l.schedule_version
       AND i.status IN ('pending', 'partial', 'overdue') AND i.due_date < ?) AS overdue_count,
+  (SELECT COUNT(*) FROM installments i
+    WHERE i.loan_id = l.id AND i.version = l.schedule_version
+      AND i.status IN ('pending', 'partial', 'overdue')) AS remaining_installments,
   (SELECT MIN(i.due_date) FROM installments i
     WHERE i.loan_id = l.id AND i.version = l.schedule_version
       AND i.status IN ('pending', 'partial', 'overdue')) AS next_due_date`;

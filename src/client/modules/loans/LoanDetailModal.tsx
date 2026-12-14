@@ -1,22 +1,6 @@
-import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { createContext, useContext, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  AlertTriangle,
-  ArrowLeft,
-  ArrowRightLeft,
-  Ban,
-  Banknote,
-  CalendarClock,
-  CreditCard,
-  Receipt,
-  RefreshCcw,
-  SlidersHorizontal,
-  StickyNote,
-  Wallet,
-  Zap,
-} from 'lucide-react';
-import { PageHeader } from '../../components/ui/PageHeader';
+import { AlertTriangle, ArrowRightLeft, Ban, Eye, Receipt, RefreshCcw, User, Wallet } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { Badge, StatusBadge } from '../../components/ui/Badge';
 import { EmptyState, LoadingBlock } from '../../components/ui/EmptyState';
@@ -24,8 +8,9 @@ import { Modal } from '../../components/ui/Modal';
 import { Input, Textarea } from '../../components/ui/Field';
 import { ScheduleTable } from '../../components/tables/ScheduleTable';
 import { PaymentModal } from '../payments/PaymentModal';
+import { useClientDetailModal } from '../clients/ClientDetailModal';
 import { api, errorMessage } from '../../lib/api';
-import { dateShort, money, percentFromBps } from '../../lib/format';
+import { dateShort, money, percentFromBps, plural } from '../../lib/format';
 import { installmentStatus, loanStatus, methodLabel, frequencyLabel, paymentMethod, paymentStatus } from '../../lib/status';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../components/ui/Toasts';
@@ -38,9 +23,22 @@ interface LoanDetailResponse {
   payments: PaymentSummary[];
 }
 
-export function LoanDetailPage() {
-  const { loanId } = useParams();
+interface LoanDetailModalProps {
+  loanId: string | null;
+  onClose: () => void;
+}
+
+export const LoanDetailContext = createContext<{ openLoanDetail: (loanId: string) => void } | null>(null);
+
+export function useLoanDetailModal(): { openLoanDetail: (loanId: string) => void } {
+  const context = useContext(LoanDetailContext);
+  if (!context) throw new Error('useLoanDetailModal debe usarse dentro de LoanDetailProvider');
+  return context;
+}
+
+export function LoanDetailModal({ loanId, onClose }: LoanDetailModalProps) {
   const { hasPermission } = useAuth();
+  const { openClientDetail } = useClientDetailModal();
   const queryClient = useQueryClient();
   const toast = useToast();
 
@@ -60,10 +58,22 @@ export function LoanDetailPage() {
     enabled: Boolean(loanId),
   });
 
+  const close = () => {
+    setPaymentOpen(false);
+    setAdjustOpen(false);
+    setCancelOpen(false);
+    setReversePaymentId(null);
+    setDetailPayment(null);
+    setReason('');
+    onClose();
+  };
+
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['loan', loanId] });
     void queryClient.invalidateQueries({ queryKey: ['loans'] });
     void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    void queryClient.invalidateQueries({ queryKey: ['client'] });
+    void queryClient.invalidateQueries({ queryKey: ['clients'] });
   };
 
   const reversePayment = async () => {
@@ -131,71 +141,96 @@ export function LoanDetailPage() {
     }
   };
 
-  if (query.isLoading) return <LoadingBlock label="Cargando préstamo…" />;
-  if (query.isError || !query.data) {
-    return (
-      <div className="alert alert-danger">
-        <span>{errorMessage(query.error)}</span>
-      </div>
-    );
-  }
+  if (!loanId) return null;
 
-  const { loan, installments, payments } = query.data;
-  const isActive = loan.status === 'active';
+  const loan = query.data?.loan;
+  const installments = query.data?.installments ?? [];
+  const payments = query.data?.payments ?? [];
+  const isActive = loan?.status === 'active';
   const nextInstallment = installments.find((item) => ['pending', 'partial', 'overdue'].includes(item.status));
 
   return (
     <>
-      <PageHeader
-        icon={<CreditCard size={16} />}
-        eyebrow={loan.code}
-        title={loan.clientName}
-        description={`Desembolsado el ${dateShort(loan.disbursementDate)} · ${loan.installmentCount} cuotas ${frequencyLabel[loan.frequency]?.toLowerCase() ?? ''}`}
-        actions={
+      <Modal
+        open={Boolean(loanId)}
+        onClose={close}
+        size="xl"
+        title="Detalles del préstamo"
+        headerActions={
+          loan ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              className="btn-view"
+              icon={<User size={14} />}
+              aria-label="Ver cliente"
+              onClick={() => {
+                const clientId = loan.clientId;
+                close();
+                openClientDetail(clientId);
+              }}
+            >
+              Ver cliente
+            </Button>
+          ) : undefined
+        }
+        footer={
           <>
-            <Link to="/app/prestamos">
-              <Button variant="ghost" icon={<ArrowLeft size={16} />}>
-                Volver
-              </Button>
-            </Link>
-            <Link to={`/app/clientes/${loan.clientId}`}>
-              <Button variant="secondary">Ver cliente</Button>
-            </Link>
-            {isActive && hasPermission(PERMISSIONS.paymentsWrite) && (
-              <Button
-                variant="primary"
-                icon={<Banknote size={16} />}
-                onClick={() => setPaymentOpen(true)}
-              >
+            {loan && (
+              <Badge tone="neutral" className="modal-footer-badge">
+                <Wallet size={12} /> {installmentStatus['paid']?.label}:{' '}
+                {installments.filter((item) => item.status === 'paid').length}/{installments.length}
+              </Badge>
+            )}
+            <Button variant="danger" onClick={close}>
+              Cerrar
+            </Button>
+            {loan && isActive && hasPermission(PERMISSIONS.paymentsWrite) && (
+              <Button variant="primary" onClick={() => setPaymentOpen(true)}>
                 Registrar pago
               </Button>
             )}
           </>
         }
-      />
+      >
+        {query.isLoading && <LoadingBlock label="Cargando préstamo…" />}
+        {query.isError && (
+          <div className="alert alert-danger">
+            <span>{errorMessage(query.error)}</span>
+          </div>
+        )}
 
+        {loan && (
+          <>
+      <div className="loan-detail-head">
+        <span className="loan-detail-client">
+          <span className="loan-detail-label">Cliente:</span>
+          <strong className="loan-detail-name">{loan.clientName}</strong>
+        </span>
+        <span className="loan-detail-code">{loan.code}</span>
+      </div>
       <div className="summary-strip">
         <div className="stat">
           <span className="stat-label">Capital</span>
-          <span className="stat-value" style={{ fontSize: '1.2rem' }}>{money(loan.principalCents, loan.currency)}</span>
+          <span className="stat-value">{money(loan.principalCents, loan.currency)}</span>
         </div>
         <div className="stat">
           <span className="stat-label">Total a pagar</span>
-          <span className="stat-value" style={{ fontSize: '1.2rem' }}>{money(loan.totalToPayCents, loan.currency)}</span>
+          <span className="stat-value">{money(loan.totalToPayCents, loan.currency)}</span>
         </div>
         <div className="stat">
           <span className="stat-label">Pagado</span>
-          <span className="stat-value" style={{ fontSize: '1.2rem' }}>{money(loan.metrics.paidCents, loan.currency)}</span>
+          <span className="stat-value">{money(loan.metrics.paidCents, loan.currency)}</span>
         </div>
         <div className="stat">
           <span className="stat-label">Pendiente</span>
-          <span className="stat-value" style={{ fontSize: '1.2rem', color: 'var(--accent-ink)' }}>
+          <span className="stat-value" style={{ color: 'var(--accent-ink)' }}>
             {money(loan.metrics.outstandingCents, loan.currency)}
           </span>
         </div>
         <div className="stat">
           <span className="stat-label">Vencido</span>
-          <span className="stat-value" style={{ fontSize: '1.2rem', color: loan.metrics.overdueCents > 0 ? 'var(--danger)' : undefined }}>
+          <span className="stat-value" style={{ color: loan.metrics.overdueCents > 0 ? 'var(--danger)' : undefined }}>
             {money(loan.metrics.overdueCents, loan.currency)}
           </span>
         </div>
@@ -207,13 +242,16 @@ export function LoanDetailPage() {
             <div className="card-header">
               <div>
                 <div className="card-title">
-                  <span className="icon-chip">
-                    <CalendarClock size={13} />
-                  </span>
                   Calendario de cuotas
-                </div>
-                <div className="card-subtitle">
-                  Progreso {loan.metrics.progressPercent}% · {installments.filter((item) => item.status === 'paid').length} cuota(s) pagada(s)
+                  <span className="card-subtitle">
+                    {loan.installmentCount} cuotas {frequencyLabel[loan.frequency]?.toLowerCase() ?? ''} · Progreso{' '}
+                    {loan.metrics.progressPercent}% ·{' '}
+                    {plural(
+                      installments.filter((item) => item.status === 'paid').length,
+                      'cuota pagada',
+                      'cuotas pagadas',
+                    )}
+                  </span>
                 </div>
               </div>
               <StatusBadge map={loanStatus} value={loan.status} />
@@ -223,19 +261,16 @@ export function LoanDetailPage() {
               <span style={{ width: `${loan.metrics.progressPercent}%` }} />
             </div>
 
-            <ScheduleTable currency={loan.currency} installments={installments} />
+            <ScheduleTable currency={loan.currency} installments={installments} centered />
           </section>
 
           <section className="card">
             <div className="card-header">
               <div>
                 <div className="card-title">
-                  <span className="icon-chip">
-                    <Receipt size={13} />
-                  </span>
                   Pagos registrados
+                  <span className="card-subtitle">{plural(payments.length, 'pago')} · trazabilidad completa</span>
                 </div>
-                <div className="card-subtitle">{payments.length} pago(s) · trazabilidad completa</div>
               </div>
             </div>
 
@@ -247,35 +282,47 @@ export function LoanDetailPage() {
               />
             ) : (
               <div className="table-wrap" style={{ border: 0 }}>
-                <table className="table table-compact">
+                <table className="table table-compact table-centered">
                   <thead>
                     <tr>
                       <th>Fecha</th>
-                      <th className="text-right">Monto</th>
+                      <th>Monto</th>
                       <th>Método</th>
                       <th>Registró</th>
                       <th>Estado</th>
-                      <th />
+                      <th>Acciones</th>
                     </tr>
                   </thead>
                   <tbody>
                     {payments.map((payment) => (
                       <tr key={payment.id}>
                         <td>{dateShort(payment.paidAt)}</td>
-                        <td className="text-right numeric cell-strong">{money(payment.amountCents, payment.currency)}</td>
+                        <td className="numeric cell-strong">{money(payment.amountCents, payment.currency)}</td>
                         <td>{paymentMethod[payment.method] ?? payment.method}</td>
                         <td style={{ fontSize: 12 }}>{payment.createdByName ?? '—'}</td>
                         <td>
                           <StatusBadge map={paymentStatus} value={payment.status} />
                         </td>
                         <td className="cell-actions">
-                          <div className="row" style={{ gap: '0.3rem', justifyContent: 'flex-end' }}>
-                            <Button variant="ghost" size="sm" onClick={() => setDetailPayment(payment)}>
+                          <div className="row" style={{ gap: '0.45rem', justifyContent: 'center' }}>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="btn-info-text"
+                              icon={<Eye size={14} />}
+                              onClick={() => setDetailPayment(payment)}
+                            >
                               Detalle
                             </Button>
                             {payment.status === 'confirmed' && hasPermission(PERMISSIONS.paymentsReverse) && (
-                              <Button variant="ghost" size="sm" onClick={() => setReversePaymentId(payment.id)}>
-                                <RefreshCcw size={13} />
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="btn-danger-text"
+                                icon={<RefreshCcw size={14} />}
+                                onClick={() => setReversePaymentId(payment.id)}
+                              >
+                                Revertir
                               </Button>
                             )}
                           </div>
@@ -290,128 +337,130 @@ export function LoanDetailPage() {
         </div>
 
         <div className="dashboard-stack">
-          <section className="card">
-            <div className="card-header">
-              <div className="card-title">
-                <span className="icon-chip">
-                  <SlidersHorizontal size={13} />
-                </span>
-                Condiciones
-              </div>
-            </div>
-            <div className="detail-meta">
-              <div className="meta-row">
-                <span>Moneda</span>
-                <strong>{loan.currency}</strong>
-              </div>
-              <div className="meta-row">
-                <span>Tasa por período</span>
-                <strong>{percentFromBps(loan.interestRateBps)}</strong>
-              </div>
-              <div className="meta-row">
-                <span>Método</span>
-                <strong>{methodLabel[loan.amortizationMethod]}</strong>
-              </div>
-              <div className="meta-row">
-                <span>Frecuencia</span>
-                <strong>
-                  {frequencyLabel[loan.frequency]}
-                  {loan.frequency === 'custom' && loan.customDays ? ` (${loan.customDays} días)` : ''}
-                </strong>
-              </div>
-              <div className="meta-row">
-                <span>Intereses</span>
-                <strong>{money(loan.totalInterestCents, loan.currency)}</strong>
-              </div>
-              <div className="meta-row">
-                <span>Comisión</span>
-                <strong>{money(loan.totalFeeCents, loan.currency)}</strong>
-              </div>
-              <div className="meta-row">
-                <span>Mora diaria</span>
-                <strong>{percentFromBps(loan.lateFeeDailyBps)}</strong>
-              </div>
-              <div className="meta-row">
-                <span>Días de gracia</span>
-                <strong>{loan.graceDays}</strong>
-              </div>
-              <div className="meta-row">
-                <span>Próximo vencimiento</span>
-                <strong>{nextInstallment ? dateShort(nextInstallment.dueDate) : '—'}</strong>
-              </div>
-            </div>
-          </section>
-
-          {isActive && (
+          <div className="loan-detail-pair">
             <section className="card">
               <div className="card-header">
-                <div className="card-title">
-                  <span className="icon-chip">
-                    <Zap size={13} />
-                  </span>
-                  Acciones
+                <div className="card-title">Condiciones</div>
+              </div>
+              <div className="detail-meta">
+                <div className="meta-row">
+                  <span>Moneda</span>
+                  <strong>{loan.currency}</strong>
+                </div>
+                <div className="meta-row">
+                  <span>Tasa por período</span>
+                  <strong>{percentFromBps(loan.interestRateBps)}</strong>
+                </div>
+                <div className="meta-row">
+                  <span>Método</span>
+                  <strong>{methodLabel[loan.amortizationMethod]}</strong>
+                </div>
+                <div className="meta-row">
+                  <span>Frecuencia</span>
+                  <strong>
+                    {frequencyLabel[loan.frequency]}
+                    {loan.frequency === 'custom' && loan.customDays ? ` (${loan.customDays} días)` : ''}
+                  </strong>
+                </div>
+                <div className="meta-row">
+                  <span>Intereses</span>
+                  <strong>{money(loan.totalInterestCents, loan.currency)}</strong>
+                </div>
+                <div className="meta-row">
+                  <span>Comisión</span>
+                  <strong>{money(loan.totalFeeCents, loan.currency)}</strong>
+                </div>
+                <div className="meta-row">
+                  <span>Mora diaria</span>
+                  <strong>{percentFromBps(loan.lateFeeDailyBps)}</strong>
+                </div>
+                <div className="meta-row">
+                  <span>Días de gracia</span>
+                  <strong>{loan.graceDays}</strong>
+                </div>
+                <div className="meta-row">
+                  <span>Próximo vencimiento</span>
+                  <strong>{nextInstallment ? dateShort(nextInstallment.dueDate) : '—'}</strong>
                 </div>
               </div>
-              <div className="stack" style={{ gap: '0.5rem' }}>
-                {hasPermission(PERMISSIONS.loansAdjust) && (
-                  <Button
-                    variant="secondary"
-                    block
-                    icon={<ArrowRightLeft size={15} />}
-                    onClick={() => {
-                      setAdjustForm({
-                        installmentCount: String(loan.installmentCount),
-                        ratePercent: (loan.interestRateBps / 100).toFixed(2),
-                        firstDueDate: nextInstallment?.dueDate ?? loan.firstDueDate,
-                        reason: '',
-                      });
-                      setAdjustOpen(true);
-                    }}
-                  >
-                    Reestructurar saldo
-                  </Button>
-                )}
-                {hasPermission(PERMISSIONS.loansCancel) && (
-                  <Button variant="danger" block icon={<Ban size={15} />} onClick={() => setCancelOpen(true)}>
-                    Cancelar préstamo
-                  </Button>
-                )}
-              </div>
-              <p className="field-hint" style={{ marginTop: 'var(--space-3)' }}>
-                La reestructuración genera una nueva versión del calendario sobre el saldo insoluto y conserva el
-                historial de pagos.
-              </p>
             </section>
-          )}
 
-          {loan.notes && (
-            <section className="card">
-              <div className="card-header">
-                <div className="card-title">
-                  <span className="icon-chip">
-                    <StickyNote size={13} />
+            <div className="dashboard-stack">
+              {isActive && (
+                <section className="card">
+                  <div className="card-header">
+                    <div className="card-title">Acciones</div>
+                  </div>
+                  <div className="stack" style={{ gap: '0.5rem' }}>
+                    {hasPermission(PERMISSIONS.loansAdjust) && (
+                      <Button
+                        variant="secondary"
+                        block
+                        icon={<ArrowRightLeft size={15} />}
+                        onClick={() => {
+                          setAdjustForm({
+                            installmentCount: String(loan.installmentCount),
+                            ratePercent: (loan.interestRateBps / 100).toFixed(2),
+                            firstDueDate: nextInstallment?.dueDate ?? loan.firstDueDate,
+                            reason: '',
+                          });
+                          setAdjustOpen(true);
+                        }}
+                      >
+                        Reestructurar saldo
+                      </Button>
+                    )}
+                    {hasPermission(PERMISSIONS.loansCancel) && (
+                      <Button variant="danger" block icon={<Ban size={15} />} onClick={() => setCancelOpen(true)}>
+                        Cancelar préstamo
+                      </Button>
+                    )}
+                  </div>
+                  <p className="field-hint">
+                    La reestructuración genera una nueva versión del calendario sobre el saldo insoluto y conserva el
+                    historial de pagos.
+                  </p>
+                </section>
+              )}
+
+              {loan.notes && (
+                <section className="card">
+                  <div className="card-header">
+                    <div className="card-title">Notas</div>
+                  </div>
+                  <p className="text-muted" style={{ fontSize: 'var(--text-sm)', whiteSpace: 'pre-wrap' }}>
+                    {loan.notes}
+                  </p>
+                </section>
+              )}
+
+              {loan.metrics.overdueCount > 0 && (
+                <div className="alert alert-danger">
+                  <AlertTriangle size={17} />
+                  <span>
+                    {plural(loan.metrics.overdueCount, 'cuota vencida', 'cuotas vencidas')} por{' '}
+                    {money(loan.metrics.overdueCents, loan.currency)}. Revisa la
+                    agenda de cobros.
                   </span>
-                  Notas
                 </div>
-              </div>
-              <p className="text-muted" style={{ fontSize: 'var(--text-sm)', whiteSpace: 'pre-wrap' }}>
-                {loan.notes}
-              </p>
-            </section>
-          )}
-
-          {loan.metrics.overdueCount > 0 && (
-            <div className="alert alert-danger">
-              <AlertTriangle size={17} />
-              <span>
-                {loan.metrics.overdueCount} cuota(s) vencida(s) por {money(loan.metrics.overdueCents, loan.currency)}. Revisa la
-                agenda de cobros.
-              </span>
+              )}
             </div>
-          )}
+          </div>
         </div>
       </div>
 
+          {installments.some((item) => item.status === 'overdue') && (
+            <p className="field-hint" style={{ marginTop: 'var(--space-3)' }}>
+              Las cuotas vencidas acumulan mora diaria según las condiciones del préstamo.
+            </p>
+          )}
+
+          </>
+        )}
+      </Modal>
+
+      {loan && (
+        <>
       <PaymentModal
         open={paymentOpen}
         onClose={() => setPaymentOpen(false)}
@@ -594,24 +643,24 @@ export function LoanDetailPage() {
               </p>
             ) : (
               <div className="table-wrap" style={{ border: 0 }}>
-                <table className="table table-compact">
+                <table className="table table-compact table-centered">
                   <thead>
                     <tr>
                       <th>Cuota</th>
-                      <th className="text-right">Mora</th>
-                      <th className="text-right">Interés</th>
-                      <th className="text-right">Capital</th>
-                      <th className="text-right">Comisión</th>
+                      <th>Mora</th>
+                      <th>Interés</th>
+                      <th>Capital</th>
+                      <th>Comisión</th>
                     </tr>
                   </thead>
                   <tbody>
                     {detailPayment.allocations.map((allocation, index) => (
                       <tr key={`${allocation.installmentId}-${index}`}>
                         <td>#{allocation.installmentNumber || '—'}</td>
-                        <td className="text-right numeric">{money(allocation.lateFeeCents, detailPayment.currency)}</td>
-                        <td className="text-right numeric">{money(allocation.interestCents, detailPayment.currency)}</td>
-                        <td className="text-right numeric">{money(allocation.principalCents, detailPayment.currency)}</td>
-                        <td className="text-right numeric">{money(allocation.feeCents, detailPayment.currency)}</td>
+                        <td className="numeric">{money(allocation.lateFeeCents, detailPayment.currency)}</td>
+                        <td className="numeric">{money(allocation.interestCents, detailPayment.currency)}</td>
+                        <td className="numeric">{money(allocation.principalCents, detailPayment.currency)}</td>
+                        <td className="numeric">{money(allocation.feeCents, detailPayment.currency)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -622,19 +671,8 @@ export function LoanDetailPage() {
         )}
       </Modal>
 
-      {installments.some((item) => item.status === 'overdue') && (
-        <p className="field-hint" style={{ marginTop: 'var(--space-3)' }}>
-          <CalendarClock size={12} style={{ display: 'inline', marginRight: 4 }} />
-          Las cuotas vencidas acumulan mora diaria según las condiciones del préstamo.
-        </p>
+        </>
       )}
-
-      <div className="no-print" style={{ marginTop: 'var(--space-4)' }}>
-        <Badge tone="neutral">
-          <Wallet size={12} /> {installmentStatus['paid']?.label}: {installments.filter((item) => item.status === 'paid').length}/
-          {installments.length}
-        </Badge>
-      </div>
     </>
   );
 }

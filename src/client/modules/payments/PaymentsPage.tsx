@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { BadgeDollarSign, Download, Eye, RefreshCcw, Search } from 'lucide-react';
-import { PageHeader } from '../../components/ui/PageHeader';
 import { Button } from '../../components/ui/Button';
 import { ColumnSelector } from '../../components/ui/ColumnSelector';
 import { Input, Textarea } from '../../components/ui/Field';
@@ -118,38 +117,6 @@ export function PaymentsPage() {
 
   return (
     <>
-      <PageHeader
-        icon={<BadgeDollarSign size={16} />}
-        title="Pagos"
-        description="Cada cobro con su distribución, responsable y trazabilidad."
-        actions={
-          <>
-            <ColumnSelector
-              columns={PAYMENT_COLUMNS}
-              hidden={hiddenColumns}
-              onToggle={toggleColumn}
-              onReset={resetColumns}
-            />
-            {hasPermission(PERMISSIONS.reportsExport) && (
-              <Button
-                variant="secondary"
-                icon={<Download size={16} />}
-                onClick={() => {
-                  window.location.href = '/api/payments/export.xlsx';
-                }}
-              >
-                Exportar a Excel
-              </Button>
-            )}
-            {hasPermission(PERMISSIONS.paymentsWrite) && (
-              <Button variant="primary" icon={<BadgeDollarSign size={16} />} onClick={() => setNewOpen(true)}>
-                Registrar pago
-              </Button>
-            )}
-          </>
-        }
-      />
-
       <div className="toolbar toolbar--payments">
         <div className="search">
           <Search size={15} />
@@ -191,6 +158,30 @@ export function PaymentsPage() {
           title="Día/Mes/Año"
           aria-label="Fecha de fin"
         />
+        <div className="toolbar-end">
+          <ColumnSelector
+            columns={PAYMENT_COLUMNS}
+            hidden={hiddenColumns}
+            onToggle={toggleColumn}
+            onReset={resetColumns}
+          />
+          {hasPermission(PERMISSIONS.reportsExport) && (
+            <Button
+              variant="secondary"
+              icon={<Download size={16} />}
+              onClick={() => {
+                window.location.href = '/api/payments/export.xlsx';
+              }}
+            >
+              Exportar a Excel
+            </Button>
+          )}
+          {hasPermission(PERMISSIONS.paymentsWrite) && (
+            <Button variant="primary" icon={<BadgeDollarSign size={16} />} onClick={() => setNewOpen(true)}>
+              Registrar pago
+            </Button>
+          )}
+        </div>
       </div>
 
       <div className="table-wrap">
@@ -239,26 +230,25 @@ export function PaymentsPage() {
                     )}
                     <td className="cell-actions cell-center">
                       <div className="row" style={{ gap: '0.3rem', justifyContent: 'center' }}>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          forceIconOnly
-                          className="btn-icon-view"
-                          icon={<Eye size={13} />}
+                        <button
+                          type="button"
+                          className="icon-button"
+                          aria-label="Detalle"
+                          title="Detalle"
                           onClick={() => setDetailId(payment.id)}
                         >
-                          Detalle
-                        </Button>
+                          <Eye size={15} />
+                        </button>
                         {payment.status === 'confirmed' && hasPermission(PERMISSIONS.paymentsReverse) && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="btn-icon-reverse"
-                            onClick={() => setReverseId(payment.id)}
+                          <button
+                            type="button"
+                            className="icon-button icon-button-danger"
                             aria-label="Revertir"
+                            title="Revertir"
+                            onClick={() => setReverseId(payment.id)}
                           >
-                            <RefreshCcw size={13} />
-                          </Button>
+                            <RefreshCcw size={15} />
+                          </button>
                         )}
                       </div>
                     </td>

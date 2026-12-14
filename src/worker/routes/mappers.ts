@@ -98,6 +98,7 @@ export function mapLoan(row: LoanListRow): LoanSummary {
       outstandingCents: outstanding,
       overdueCents: Number(row.overdue_cents ?? 0),
       overdueCount: Number(row.overdue_count ?? 0),
+      remainingInstallments: Number(row.remaining_installments ?? 0),
       nextDueDate: row.next_due_date ?? null,
       progressPercent: Math.min(100, Math.round((paid / total) * 1000) / 10),
     },

@@ -215,6 +215,8 @@ export interface LoanMetrics {
   outstandingCents: number;
   overdueCents: number;
   overdueCount: number;
+  /** Cuotas aún no pagadas (pendientes, parciales o vencidas). */
+  remainingInstallments: number;
   nextDueDate: string | null;
   progressPercent: number;
 }

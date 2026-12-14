@@ -353,6 +353,9 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
+  /* La página ocupa el alto visible: solo el contenido desplaza, la topbar queda fija. */
+  height: 100dvh;
+  overflow: hidden;
 }
 
 /* Páginas con lista propia: la página no hace scroll, solo el listado. */
@@ -367,7 +370,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  padding-bottom: var(--space-4);
+  padding-bottom: 1rem;
 }
 
 .app-main[data-fill] .app-content > .table-wrap {
@@ -375,14 +378,12 @@
   min-height: 0;
 }
 
-/* Fichas de detalle: aprovechan todo el ancho disponible en escritorio. */
-.app-content[data-wide] {
-  max-width: none;
-  padding: var(--space-3) var(--space-3) var(--space-8);
-}
-
-.app-content[data-wide] .card {
-  padding: var(--space-4);
+/* Panel general: solo se desplaza el contenido; la topbar queda fija arriba. */
+.app-main[data-fill] .app-content:has(> .dashboard-grid) {
+  display: block;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: 1rem;
 }
 
 .demo-banner {
@@ -441,6 +442,7 @@
   border-bottom: 1px solid var(--border);
   background: var(--topbar-bg);
   backdrop-filter: blur(12px);
+  flex-shrink: 0;
 }
 
 .app-topbar-title {
@@ -505,10 +507,14 @@
 }
 
 .app-content {
-  padding: var(--space-4) var(--space-5) var(--space-12);
+  padding: 1rem;
   width: 100%;
   max-width: 1500px;
   margin-inline: auto;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .page-header {
@@ -569,7 +575,7 @@
   }
 
   .app-content {
-    padding: var(--space-5) var(--space-4) var(--space-16);
+    padding: 1rem;
   }
 
   .app-topbar {

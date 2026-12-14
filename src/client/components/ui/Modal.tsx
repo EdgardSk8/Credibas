@@ -8,11 +8,13 @@ interface ModalProps {
   title: string;
   subtitle?: string;
   children: ReactNode;
+  /** Acciones extra en la cabecera, a la izquierda del botón de cerrar. */
+  headerActions?: ReactNode;
   footer?: ReactNode;
-  size?: 'md' | 'lg';
+  size?: 'md' | 'lg' | 'xl';
 }
 
-export function Modal({ open, onClose, title, subtitle, children, footer, size = 'md' }: ModalProps) {
+export function Modal({ open, onClose, title, subtitle, headerActions, children, footer, size = 'md' }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const descriptionId = useId();
 
@@ -53,7 +55,7 @@ export function Modal({ open, onClose, title, subtitle, children, footer, size =
     >
       <div
         ref={panelRef}
-        className={`modal ${size === 'lg' ? 'modal-lg' : ''}`}
+        className={`modal ${size === 'lg' ? 'modal-lg' : ''} ${size === 'xl' ? 'modal-xl' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-label={title}
@@ -61,9 +63,12 @@ export function Modal({ open, onClose, title, subtitle, children, footer, size =
       >
         <div className="modal-header">
           <h2 className="modal-title">{title}</h2>
-          <button type="button" className="icon-button" onClick={onClose} aria-label="Cerrar">
-            <X size={18} />
-          </button>
+          <div className="modal-header-actions">
+            {headerActions}
+            <button type="button" className="icon-button modal-close" onClick={onClose} aria-label="Cerrar">
+              <X size={18} />
+            </button>
+          </div>
         </div>
         <div className="modal-body">
           {subtitle && (

@@ -196,7 +196,7 @@ export function AdminPaymentsPage() {
                     <th>Estado</th>
                     <th>Nota</th>
                     <th>Reintento</th>
-                    <th />
+                    <th>Acciones</th>
                   </tr>
                 </thead>
                 <tbody>

@@ -7,7 +7,7 @@ import { LoadingBlock } from '../../components/ui/EmptyState';
 import { Modal } from '../../components/ui/Modal';
 import { Textarea } from '../../components/ui/Field';
 import { api, errorMessage } from '../../lib/api';
-import { dateShort, money } from '../../lib/format';
+import { dateShort, money, plural } from '../../lib/format';
 import { useToast } from '../../components/ui/Toasts';
 
 interface AdminPlanRequest {
@@ -112,9 +112,12 @@ export function AdminRequestsPage() {
                       {request.planName}
                       {((request.moduleKeys?.length ?? 0) > 0 || (request.addons?.length ?? 0) > 0) && (
                         <span className="field-hint" style={{ display: 'block' }}>
-                          Personalizado: {request.moduleKeys?.length ?? 0} módulo(s)
+                          Personalizado: {plural(request.moduleKeys?.length ?? 0, 'módulo')}
                           {(request.addons?.length ?? 0) > 0
-                            ? ` · ${request.addons.reduce((sum, addon) => sum + addon.quantity, 0)} complemento(s)`
+                            ? ` · ${plural(
+                                request.addons.reduce((sum, addon) => sum + addon.quantity, 0),
+                                'complemento',
+                              )}`
                             : ''}
                         </span>
                       )}

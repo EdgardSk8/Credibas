@@ -23,6 +23,14 @@ export function percentFromBps(bps: number): string {
 }
 
 /**
+ * Conteo con concordancia: 0 y 1 usan singular, 2 o más el plural.
+ * `plural(1, 'activo', 'activos')` → "1 activo"; `plural(3, ...)` → "3 activos".
+ */
+export function plural(count: number, singular: string, pluralForm?: string): string {
+  return `${count} ${count > 1 ? (pluralForm ?? `${singular}s`) : singular}`;
+}
+
+/**
  * Formato de fecha del negocio (Configuración → Negocio). Se aplica a todas
  * las fechas visibles; el orden predeterminado es día/mes/año.
  *

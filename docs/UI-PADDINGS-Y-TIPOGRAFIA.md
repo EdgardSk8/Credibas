@@ -1,0 +1,173 @@
+# Paddings y tipografía de la app
+
+Guía de referencia tomada de la vista **Panel general** (`/app`). Define los paddings de
+contenedores y la escala de tamaños de letra que deben cumplir las demás vistas del área
+privada (clientes, préstamos, simulador, cuotas, pagos, cobros, caja, reportes,
+configuración, suscripción y fichas de detalle).
+
+La raíz tipográfica del proyecto es `15px` (`html { font-size: 93.75% }` en
+`src/client/styles/base.css`), así que **1rem = 15px**. Por eso las medidas se escriben en
+`rem` con tres decimales: el valor en px es el entero de referencia.
+
+## Escala de tamaños de letra
+
+| Uso | Tamaño | Elemento |
+|---|---|---|
+| Título de tarjeta | **15px** | `.card-title`, `.kpi-value`, título del topbar |
+| Secundario / panel de gráfica | **13px** | `.chart-panel-title`, `.chart-panel-row`, `.chart-panel-label` |
+| Subtítulos y datos de tabla | **12px** | `.card-subtitle`, `.table th`, `.table td`, `.dashboard-table th/td` |
+| Texto pequeño | **10px** | `small` de leyendas |
+| Meta de indicador | **9px** | `.kpi-meta` |
+| Rótulo de indicador | **8px** | `.kpi-label` |
+
+Tokens equivalentes en `tokens.css`:
+
+```css
+--text-xs: 0.8rem;    /* 12px */
+--text-sm: 0.867rem;  /* 13px */
+--text-base: 1rem;    /* 15px */
+--text-md: 1rem;      /* 15px (títulos de tarjeta) */
+```
+
+## Escala de paddings
+
+| Contenedor | Padding | px reales |
+|---|---|---|
+| `main.app-content` | `1rem` (4 lados) | 15px |
+| `.card` | `1.067rem` | 16px |
+| `.kpi`, `.card-upcoming`, `.card-payments` | `0.867rem` | 13px |
+| `.panel`, `.chart-panel`, `.summary-strip` | `0.8rem` | 12px |
+| `.kpi-grid` | `0.467rem` | 7px |
+| `.table th`, `.table td`, `.dashboard-table th/td` | `0.333rem 0.467rem` | 5px arriba/abajo · 7px a los lados |
+| `.dashboard-stack`, `.dashboard-grid`, `.card-header`, `.chart-with-panel`, `.chart-main`, `.dashboard-table-wrap` | `0` | 0 |
+
+Regla de redondeo: si un padding calculado termina en decimales (por ejemplo `15.75px`),
+se redondea al entero siguiente (`16px`) y se escribe en `rem` (`1.067rem`).
+
+## Tablas
+
+El diseño de la tabla del panel (`.dashboard-table`) se replica en las demás vistas
+mediante la clase genérica `.table` (sin reutilizar las clases del panel):
+
+- Datos y cabecera a **12px**; cabecera `font-weight: 600`, color `--text-faint`,
+  fondo `--surface-1`, sin mayúsculas forzadas ni `letter-spacing`.
+- Celdas con `padding: 0.333rem 0.467rem` (5px / 7px), `line-height: 1.4`, texto en
+  color `--text` y separador inferior de 1px.
+- Fila `:hover` con `rgba(var(--ink-rgb), 0.03)`; última fila sin borde inferior.
+- Cabecera `sticky` con línea inferior `box-shadow: inset 0 -1px 0 var(--border)` para
+  que el borde no desaparezca al hacer scroll.
+- `.table-wrap`: borde, radio `--radius-lg` y fondo `--surface-1` (actúa como tarjeta),
+  barra de scroll fina (`6px`) y `overscroll-behavior: contain`.
+- Cuando la tabla ya vive dentro de una `.card` (cobros, caja, reportes, suscripción),
+  `.card > .table-wrap` no repite borde, radio ni fondo.
+- Todas las filas de datos tienen la misma altura mínima (`32px`), con
+  `white-space: nowrap` para que no se partan en dos líneas; si la tabla no cabe a lo
+  ancho, se desplaza horizontalmente dentro de `.table-wrap`.
+- Los nombres (cliente) van en negrita (`font-weight: 600`): `.cell-strong` en
+  préstamos, pagos, cuotas, cobros, clientes y ficha de cliente.
+- Acciones compactas para que no inflen la fila: `.table .icon-button` de `22×22px`
+  sin borde, padding ni fondo, con el `svg` al `100%` del botón; `.table .btn-sm` de
+  `22px` de alto, con iconos de `14–15px` (legibles, no diminutos).
+- Celdas con código + dato secundario (préstamos): `.cell-main` en línea y `.cell-meta`
+  a `10px` (`line-height: 1.2`), sin aumentar el alto de la fila.
+- En el panel (`.card-upcoming`, `.card-payments`) se mantiene la cabecera `sticky`
+  dentro de `.dashboard-table-wrap` y su barra de scroll oculta.
+
+## Modales
+
+- `.modal`: fondo `--surface-1`, borde `--border`, radio `--radius-lg`.
+- `.modal-header`: `padding: 0.8rem 1rem`; `.modal-body`: `1rem`; `.modal-footer`: `0.8rem 1rem`
+  (equivalente a los `1rem` del contenedor general).
+- `.modal-title` a **15px**; `.modal-description` (subtítulo) a **12px**.
+- Ficha de cliente dentro del modal (`.client-detail*`): `.stat-value` a **15px**, etiquetas
+  `dt`/`stat-label` a **10px**, `dd` y notas a **12px**, títulos de sección a **12px**
+  seminegrita sin mayúsculas y sin icono, y estados como texto plano (sin píldora).
+- Los datos del cliente (ID, cédula, teléfono, correo, dirección) van dentro de
+  `.client-detail-card` (tarjeta con borde, fondo `--surface-2`, radio `--radius-lg` y
+  `padding: 0.8rem`, menos que una `.card`) con el título "Detalles del cliente".
+- La ficha del cliente es **solo modal** (`ClientDetailModal`, abierto desde clientes,
+  panel general, cuotas y detalle de préstamo con `useClientDetailModal`): contiene
+  resumen de saldos, "Información del usuario" (`.client-detail-card` + `.client-detail-meta`)
+  con botones rápidos `Llamar` / `WhatsApp`, la tabla de préstamos, Documentos (subir,
+  previsualizar, renombrar, descargar y eliminar), Referencias y Notas internas. La ruta
+  `/app/clientes/:id` ya no existe.
+- **≤640px**: el modal se monta en un portal fuera de `.app-shell`, así que replica la
+  escala móvil del panel con reglas propias (`.overlay` con `0.5rem`, `.modal` a ancho
+  completo, `.card` a `0.8rem`/radio 12px, `.table th` a 9px, `.badge` a 10px, `.alert`
+  a 12px, `.summary-strip` en columnas de `minmax(96px, 1fr)` con `.stat-value` a 0.95rem).
+- En la cabecera del detalle de préstamo (`.modal-xl`) el botón "Ver cliente" conserva su
+  texto hasta 340px de ancho; en el resto de modales los botones de cabecera quedan solo
+  con icono por debajo de 480px.
+
+## Excepciones responsive (se mantienen)
+
+- **Scroll en todas las vistas**: `.app-main` mide `100dvh` con `overflow: hidden` y la
+  topbar no se encoge (`flex-shrink: 0`), así que el único contenedor con scroll es
+  `main.app-content` (`flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain`).
+  El contenido nunca pasa por detrás de la topbar. Las vistas `data-fill` (panel y
+  clientes) conservan su scroll interno propio.
+- **Barras de herramientas (≥641px)**: buscador, selects, segmented (`radio`) y botones
+  (Columnas, Exportar, Filtros, Nuevo/Agregar) usan la escala de la tabla: `12px` de
+  texto y `30px` de alto; las pestañas del segmented miden `24px` (caja de `30px`).
+  Las barras usan `container-type: inline-size` y se reparten en **1, 2 o 3 filas** según
+  el ancho de la propia barra (≥955px / 561-954px / ≤560px), llenando siempre el ancho:
+  el buscador absorbe el espacio libre, el segmented reparte sus pestañas y las acciones
+  (Filtros, Columnas, Exportar, Nuevo) se estiran en columnas iguales cuando bajan de
+  línea. La barra de pagos hace lo mismo con su buscador, selects y fechas. En móvil se
+  mantienen los tamaños táctiles (`34px` / `38px`).
+- En **Cuotas** y **Pagos** las acciones (Columnas, Vencen hoy, Exportar, Registrar pago)
+  viven dentro de la propia barra (`.toolbar-end`), no en un `PageHeader` aparte, para que
+  todas las piezas se repartan juntas y no quede una fila con hueco.
+- **Fechas**: todo `Input type="date"` muestra el placeholder `día/mes/año` (title
+  `Día/Mes/Año`) mientras está vacío, en lugar del formato nativo `dd/mm/aaaa`. El
+  `Input` lo aplica por defecto y en la barra el placeholder usa el mismo tamaño (12px)
+  que el texto del campo.
+- **≤1120px**: `.kpi` pasa a `padding: 0.533rem 0.6rem` (8px / 9px) y el panel de la
+  gráfica se coloca debajo de la gráfica.
+- **≤760px**: el `dashboard-grid` pasa a una sola columna.
+- **≤640px**: densidad móvil (`.app-shell .card`, `.app-shell .table`, `.app-shell .kpi`,
+  `.app-content` con espacio para la barra inferior, etc.).
+- `.stat-value` es una cifra de exhibición de fichas/planes, fuera de la escala de
+  contenedores del panel.
+
+## Auditoría de vistas
+
+Valores computados verificado en navegador (ventana de escritorio, datos demo):
+
+| Vista | `app-content` | `.card` | `.card-title` | `.card-subtitle` | `.table th/td` | Estado |
+|---|---|---|---|---|---|---|
+| `/app` (referencia) | 15px | 16px | 15px | 12px | 12px · 5/7px | ✔ |
+| `/app/clientes` | 15px | — | — | — | 12px · 5/7px | ✔ |
+| `/app/clientes/:id` (ahora modal `ClientDetailModal`) | — | 12px | 15px | 12px | 12px · 5/7px | ✔ |
+| `/app/prestamos` | 15px | — | — | — | 12px · 5/7px | ✔ |
+| `/app/prestamos/nuevo` | 15px | 16px | 15px | 12px | — | ✔ |
+| Detalle de préstamo (modal `LoanDetailModal`, antes `/app/prestamos/:id`) | — | 16px | 15px | 12px | 12px · 5/7px | ✔ |
+| `/app/simulador` | 15px | 16px | 15px | 12px | — | ✔ |
+| `/app/cuotas` | 15px | — | — | — | 12px · 5/7px | ✔ |
+| `/app/pagos` | 15px | — | — | — | 12px · 5/7px | ✔ |
+| `/app/cobros` | 15px | 16px | — | — | 12px · 5/7px | ✔ |
+| `/app/caja` | 15px | 16px | 15px | 12px | 12px · 5/7px | ✔ |
+| `/app/reportes` | 15px | 16px | 15px | 12px | 12px · 5/7px | ✔ |
+| `/app/configuracion` | 15px | 16px | 15px | 12px | — | ✔ |
+| `/app/suscripcion` | 15px | 16px | 15px | 12px | 12px · 5/7px | ✔ |
+
+### Hallazgos corregidos
+
+1. `main.app-content` tenía `padding-bottom` de `0.45rem` en vistas `data-fill` (clientes)
+   y `padding` reducido en `data-wide` (ficha de cliente) → ahora `1rem` en los 4 lados.
+2. Los tokens de tipografía daban valores con decimales (`12.19px`, `13.13px`, `15.94px`)
+   → ajustados a `12px`, `13px` y `15px`.
+3. `.table` usaba `13.13px` en datos y cabecera `10px` en mayúsculas → ahora `12px`
+   ambos, cabecera en minúsculas normales.
+4. Celdas `.table` y `.table-compact` con `padding: 0.4rem 0.7rem` / `0.38rem 0.55rem`
+   → ahora `0.333rem 0.467rem` (5px / 7px).
+5. `.panel` y `.summary-strip` usaban `0.85rem` y `0.65rem` → ahora `0.8rem` (12px),
+   igual que `.chart-panel`.
+6. `.card` ya estaba en `1.067rem` (16px) por el ajuste previo del panel.
+
+## Archivos implicados
+
+- `src/client/styles/tokens.css` — tokens de tipografía.
+- `src/client/styles/layout.css` — `app-content`, `data-fill`, `data-wide`.
+- `src/client/styles/components.css` — `.card`, `.panel`, `.table`, `.table-compact`.
+- `src/client/styles/pages.css` — panel, tablas del panel, escala tipográfica del panel.

@@ -7,7 +7,7 @@ import { StatusBadge } from '../../components/ui/Badge';
 import { LoadingBlock } from '../../components/ui/EmptyState';
 import { Modal } from '../../components/ui/Modal';
 import { api, errorMessage } from '../../lib/api';
-import { dateShort, daysUntil, money } from '../../lib/format';
+import { dateShort, daysUntil, money, plural } from '../../lib/format';
 import { subscriptionStatus } from '../../lib/status';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../components/ui/Toasts';
@@ -477,8 +477,8 @@ export function SubscriptionPage() {
                     {(pendingRequest.moduleKeys?.length ?? 0) > 0 || (pendingRequest.addons?.length ?? 0) > 0 ? (
                       <>
                         {' '}
-                        · {pendingRequest.moduleKeys?.length ?? 0} módulo(s) · {pendingRequest.addons?.length ?? 0}{' '}
-                        complemento(s)
+                        · {plural(pendingRequest.moduleKeys?.length ?? 0, 'módulo')} ·{' '}
+                        {plural(pendingRequest.addons?.length ?? 0, 'complemento')}
                       </>
                     ) : null}
                     {pendingRequest.amountCents > 0 ? <> · {money(pendingRequest.amountCents, asPlanCurrency(pendingRequest.currency))}</> : null}

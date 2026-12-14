@@ -142,7 +142,7 @@ export function AdminOrganizationsPage() {
                   <th className="text-right">Clientes</th>
                   <th className="text-right">Cartera</th>
                   <th>Estado</th>
-                  <th />
+                  <th>Acciones</th>
                 </tr>
               </thead>
               <tbody>

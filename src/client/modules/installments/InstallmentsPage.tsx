@@ -1,8 +1,6 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { CalendarClock, Search } from 'lucide-react';
-import { PageHeader } from '../../components/ui/PageHeader';
 import { Input } from '../../components/ui/Field';
 import { StatusBadge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
@@ -14,6 +12,8 @@ import { dateShort, money, todayDateOnly } from '../../lib/format';
 import { installmentStatus } from '../../lib/status';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { useHiddenColumns } from '../../hooks/useHiddenColumns';
+import { useLoanDetailModal } from '../loans/LoanDetailModal';
+import { useClientDetailModal } from '../clients/ClientDetailModal';
 import type { InstallmentSummary, Paginated } from '@shared/types';
 
 interface InstallmentRow extends InstallmentSummary {
@@ -38,6 +38,8 @@ const INSTALLMENT_COLUMNS = [
 const HIDDEN_COLUMNS_KEY = 'credibas.installments.hiddenColumns';
 
 export function InstallmentsPage() {
+  const { openLoanDetail } = useLoanDetailModal();
+  const { openClientDetail } = useClientDetailModal();
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('all');
   const [from, setFrom] = useState('');
@@ -74,39 +76,6 @@ export function InstallmentsPage() {
 
   return (
     <>
-      <PageHeader
-        icon={<CalendarClock size={16} />}
-        title="Cuotas"
-        description="Todos los vencimientos de tu cartera, con saldo pendiente y estado real."
-        actions={
-          <>
-            <ColumnSelector
-              columns={INSTALLMENT_COLUMNS}
-              hidden={hiddenColumns}
-              onToggle={toggleColumn}
-              onReset={resetColumns}
-            />
-            <Button
-              variant={isDueTodayActive ? 'primary' : 'secondary'}
-              aria-pressed={isDueTodayActive}
-              onClick={() => {
-                if (isDueTodayActive) {
-                  setFrom('');
-                  setTo('');
-                } else {
-                  setFrom(dueToday);
-                  setTo(dueToday);
-                  setStatus('all');
-                }
-                setPage(1);
-              }}
-            >
-              Vencen hoy
-            </Button>
-          </>
-        }
-      />
-
       <div className="toolbar toolbar--records toolbar--installments">
         <div className="search">
           <Search size={15} />
@@ -138,6 +107,31 @@ export function InstallmentsPage() {
             </button>
           ))}
         </div>
+        <div className="toolbar-end">
+          <ColumnSelector
+            columns={INSTALLMENT_COLUMNS}
+            hidden={hiddenColumns}
+            onToggle={toggleColumn}
+            onReset={resetColumns}
+          />
+          <Button
+            variant={isDueTodayActive ? 'primary' : 'secondary'}
+            aria-pressed={isDueTodayActive}
+            onClick={() => {
+              if (isDueTodayActive) {
+                setFrom('');
+                setTo('');
+              } else {
+                setFrom(dueToday);
+                setTo(dueToday);
+                setStatus('all');
+              }
+              setPage(1);
+            }}
+          >
+            Vencen hoy
+          </Button>
+        </div>
       </div>
 
       <div className="table-wrap">
@@ -167,16 +161,25 @@ export function InstallmentsPage() {
                   <tr key={installment.id}>
                     {showColumn('client') && (
                       <td>
-                        <Link to={`/app/clientes/${installment.clientId}`} className="cell-strong">
+                        <button
+                          type="button"
+                          className="cell-strong cell-button"
+                          onClick={() => openClientDetail(installment.clientId)}
+                        >
                           {installment.clientName}
-                        </Link>
+                        </button>
                       </td>
                     )}
                     {showColumn('loan') && (
                       <td>
-                        <Link to={`/app/prestamos/${installment.loanId}`} className="mono" style={{ fontSize: 12 }}>
+                        <button
+                          type="button"
+                          className="mono cell-button"
+                          style={{ fontSize: 12 }}
+                          onClick={() => openLoanDetail(installment.loanId)}
+                        >
                           {installment.loanCode}
-                        </Link>
+                        </button>
                       </td>
                     )}
                     {showColumn('number') && (

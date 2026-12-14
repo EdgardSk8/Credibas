@@ -10,21 +10,23 @@ interface ScheduleTableProps {
   >;
   currency: Currency;
   compact?: boolean;
+  centered?: boolean;
 }
 
-export function ScheduleTable({ installments, currency, compact = false }: ScheduleTableProps) {
+export function ScheduleTable({ installments, currency, compact = false, centered = false }: ScheduleTableProps) {
+  const align = centered ? '' : 'text-right';
   return (
     <div className="table-wrap" style={{ border: 0 }}>
-      <table className={`table ${compact ? 'table-compact' : ''}`}>
+      <table className={`table ${compact ? 'table-compact' : ''} ${centered ? 'table-centered' : ''}`}>
         <thead>
           <tr>
             <th>#</th>
             <th>Vence</th>
-            <th className="text-right">Capital</th>
-            <th className="text-right">Interés</th>
-            <th className="text-right">Comisión</th>
-            <th className="text-right">Cuota</th>
-            <th className="text-right">Pendiente</th>
+            <th className={align}>Capital</th>
+            <th className={align}>Interés</th>
+            <th className={align}>Comisión</th>
+            <th className={align}>Cuota</th>
+            <th className={align}>Pendiente</th>
             <th>Estado</th>
           </tr>
         </thead>
@@ -33,11 +35,11 @@ export function ScheduleTable({ installments, currency, compact = false }: Sched
             <tr key={installment.id}>
               <td className="numeric">{String(installment.number).padStart(2, '0')}</td>
               <td>{dateShort(installment.dueDate)}</td>
-              <td className="text-right numeric">{money(installment.principalCents, currency)}</td>
-              <td className="text-right numeric">{money(installment.interestCents, currency)}</td>
-              <td className="text-right numeric">{money(installment.feeCents, currency)}</td>
-              <td className="text-right numeric cell-strong">{money(installment.totalCents, currency)}</td>
-              <td className="text-right numeric">{money(installment.outstandingCents, currency)}</td>
+              <td className={`${align} numeric`}>{money(installment.principalCents, currency)}</td>
+              <td className={`${align} numeric`}>{money(installment.interestCents, currency)}</td>
+              <td className={`${align} numeric`}>{money(installment.feeCents, currency)}</td>
+              <td className={`${align} numeric cell-strong`}>{money(installment.totalCents, currency)}</td>
+              <td className={`${align} numeric`}>{money(installment.outstandingCents, currency)}</td>
               <td>
                 <StatusBadge map={installmentStatus} value={installment.status} />
               </td>

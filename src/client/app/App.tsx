@@ -22,11 +22,7 @@ import { NotFoundPage } from '../modules/public/NotFoundPage';
 // Las páginas privadas se cargan bajo demanda para mantener liviano el sitio público.
 const DashboardPage = lazy(() => import('../modules/dashboard/DashboardPage').then((m) => ({ default: m.DashboardPage })));
 const ClientsPage = lazy(() => import('../modules/clients/ClientsPage').then((m) => ({ default: m.ClientsPage })));
-const ClientDetailPage = lazy(() =>
-  import('../modules/clients/ClientDetailPage').then((m) => ({ default: m.ClientDetailPage })),
-);
 const LoansPage = lazy(() => import('../modules/loans/LoansPage').then((m) => ({ default: m.LoansPage })));
-const LoanDetailPage = lazy(() => import('../modules/loans/LoanDetailPage').then((m) => ({ default: m.LoanDetailPage })));
 const NewLoanPage = lazy(() => import('../modules/loans/NewLoanPage').then((m) => ({ default: m.NewLoanPage })));
 const SimulatorPage = lazy(() => import('../modules/loans/SimulatorPage').then((m) => ({ default: m.SimulatorPage })));
 const InstallmentsPage = lazy(() =>
@@ -142,10 +138,8 @@ export function App() {
       >
         <Route index element={<DashboardPage />} />
         <Route path="clientes" element={<ClientsPage />} />
-        <Route path="clientes/:clientId" element={<ClientDetailPage />} />
         <Route path="prestamos" element={<LoansPage />} />
         <Route path="prestamos/nuevo" element={<NewLoanPage />} />
-        <Route path="prestamos/:loanId" element={<LoanDetailPage />} />
         <Route path="simulador" element={<SimulatorPage />} />
         <Route path="cuotas" element={<InstallmentsPage />} />
         <Route path="pagos" element={<PaymentsPage />} />

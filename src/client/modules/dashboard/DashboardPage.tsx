@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   BadgeDollarSign,
@@ -13,9 +13,10 @@ import {
   Wallet,
 } from 'lucide-react';
 import { EmptyState, LoadingBlock } from '../../components/ui/EmptyState';
-import { Badge } from '../../components/ui/Badge';
 import { api, errorMessage } from '../../lib/api';
-import { money, dateShort, dateLong, currencyLabel } from '../../lib/format';
+import { money, dateShort, dateLong, currencyLabel, plural } from '../../lib/format';
+import { useLoanDetailModal } from '../loans/LoanDetailModal';
+import { useClientDetailModal } from '../clients/ClientDetailModal';
 import { useAuth } from '../../hooks/useAuth';
 import type { DashboardMetrics } from '@shared/types';
 import { MonthlyBarChart, PortfolioPieChart } from './DashboardCharts';
@@ -52,7 +53,8 @@ function loanSummary(item: { dueLoans: number; paidLoans: number }) {
 
 export function DashboardPage() {
   const { activeMembership } = useAuth();
-  const navigate = useNavigate();
+  const { openLoanDetail } = useLoanDetailModal();
+  const { openClientDetail } = useClientDetailModal();
   const currency = activeMembership?.currency ?? 'NIO';
   const [activeMonth, setActiveMonth] = useState<string | null>(null);
 
@@ -132,7 +134,7 @@ export function DashboardPage() {
           </span>
           <span className="kpi-meta">
             <TrendingDown size={13} color={totals.overdueAmountCents > 0 ? 'var(--danger)' : 'var(--text-faint)'} />
-            {totals.overdueInstallments} cuota(s) vencida(s)
+            {plural(totals.overdueInstallments, 'cuota vencida', 'cuotas vencidas')}
           </span>
         </div>
       </div>
@@ -249,20 +251,20 @@ export function DashboardPage() {
                         key={item.installmentId}
                         role="link"
                         tabIndex={0}
-                        onClick={() => navigate(`/app/prestamos/${item.loanId}`)}
+                        onClick={() => openLoanDetail(item.loanId)}
                         onKeyDown={(event) => {
                           if (event.key === 'Enter' || event.key === ' ') {
                             event.preventDefault();
-                            navigate(`/app/prestamos/${item.loanId}`);
+                            openLoanDetail(item.loanId);
                           }
                         }}
                       >
                         <td className="col-client">{item.clientName}</td>
                         <td className="col-date">{dateShort(item.dueDate)}</td>
                         <td className="col-status">
-                          <Badge tone={item.overdue ? 'danger' : 'neutral'} dot>
+                          <span className={item.overdue ? 'status-text status-text-danger' : 'status-text'}>
                             {item.overdue ? 'Vencida' : 'Pendiente'}
-                          </Badge>
+                          </span>
                         </td>
                         <td className="col-amount numeric">{money(item.totalCents, currency)}</td>
                       </tr>
@@ -298,19 +300,19 @@ export function DashboardPage() {
                   </thead>
                   <tbody>
                     {data.recentActivity.map((item) => {
-                      const href = item.clientId ? `/app/clientes/${item.clientId}` : null;
+                      const clientId = item.clientId ?? null;
                       return (
                         <tr
                           key={item.id}
-                          role={href ? 'link' : undefined}
-                          tabIndex={href ? 0 : undefined}
-                          onClick={href ? () => navigate(href) : undefined}
+                          role={clientId ? 'link' : undefined}
+                          tabIndex={clientId ? 0 : undefined}
+                          onClick={clientId ? () => openClientDetail(clientId) : undefined}
                           onKeyDown={
-                            href
+                            clientId
                               ? (event) => {
                                   if (event.key === 'Enter' || event.key === ' ') {
                                     event.preventDefault();
-                                    navigate(href);
+                                    openClientDetail(clientId);
                                   }
                                 }
                               : undefined
@@ -339,10 +341,10 @@ export function DashboardPage() {
             </div>
             <div className="stack" style={{ gap: '0.5rem' }}>
               <div className="row-between">
-                <span className="text-muted" style={{ fontSize: 'var(--text-sm)' }}>
+                <span className="text-muted" style={{ fontSize: '13px' }}>
                   {money(totals.collectedTodayCents, currency)} de {money(totals.expectedTodayCents, currency)}
                 </span>
-                <strong className="numeric" style={{ fontSize: 'var(--text-sm)' }}>
+                <strong className="numeric" style={{ fontSize: '13px' }}>
                   {collectionProgress}%
                 </strong>
               </div>

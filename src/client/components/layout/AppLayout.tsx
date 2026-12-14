@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { LoanDetailContext, LoanDetailModal } from '../../modules/loans/LoanDetailModal';
+import { ClientDetailContext, ClientDetailModal } from '../../modules/clients/ClientDetailModal';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   LayoutDashboard,
@@ -86,10 +88,8 @@ interface NotificationResponse {
 
 const pageTitles: Array<{ match: RegExp; title: string }> = [
   { match: /^\/app$/, title: 'Panel general' },
-  { match: /^\/app\/clientes\/[^/]+$/, title: 'Detalle del cliente' },
   { match: /^\/app\/clientes$/, title: 'Clientes' },
   { match: /^\/app\/prestamos\/nuevo$/, title: 'Nuevo préstamo' },
-  { match: /^\/app\/prestamos\/[^/]+$/, title: 'Detalle del préstamo' },
   { match: /^\/app\/prestamos$/, title: 'Préstamos' },
   { match: /^\/app\/simulador$/, title: 'Simulador de crédito' },
   { match: /^\/app\/cuotas$/, title: 'Cuotas' },
@@ -143,8 +143,7 @@ export function AppLayout() {
     return found ?? { title: 'Credibas' };
   }, [location.pathname]);
 
-  const fillLayout = /^\/app\/clientes\/?$/.test(location.pathname);
-  const wideLayout = /^\/app\/clientes\/[^/]+$/.test(location.pathname);
+  const fillLayout = /^\/app\/?$/.test(location.pathname) || /^\/app\/clientes\/?$/.test(location.pathname);
 
   const notificationsQuery = useQuery({
     queryKey: ['notifications'],
@@ -243,6 +242,7 @@ export function AppLayout() {
   };
 
   return (
+    <DetailModalsProvider>
     <div className="app-shell">
       <aside className="app-sidebar" data-open={sidebarOpen}>
         <div className="sidebar-brand">
@@ -490,10 +490,7 @@ export function AppLayout() {
           </div>
         )}
 
-        <main
-          className="app-content"
-          data-wide={wideLayout ? 'true' : undefined}
-        >
+        <main className="app-content">
           <Outlet />
         </main>
 
@@ -543,9 +540,29 @@ export function AppLayout() {
         </Modal>
       </div>
     </div>
+    </DetailModalsProvider>
   );
 }
 
 export function BrandOnly() {
   return <LogoMark size={22} />;
+}
+
+/** Ficha de cliente y detalle de préstamo: dos modales que se abren entre sí. */
+function DetailModalsProvider({ children }: { children: ReactNode }) {
+  const [loanId, setLoanId] = useState<string | null>(null);
+  const [clientId, setClientId] = useState<string | null>(null);
+
+  const loanValue = useMemo(() => ({ openLoanDetail: (id: string) => setLoanId(id) }), []);
+  const clientValue = useMemo(() => ({ openClientDetail: (id: string) => setClientId(id) }), []);
+
+  return (
+    <LoanDetailContext.Provider value={loanValue}>
+      <ClientDetailContext.Provider value={clientValue}>
+        {children}
+        <LoanDetailModal loanId={loanId} onClose={() => setLoanId(null)} />
+        <ClientDetailModal clientId={clientId} onClose={() => setClientId(null)} />
+      </ClientDetailContext.Provider>
+    </LoanDetailContext.Provider>
+  );
 }

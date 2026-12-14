@@ -12,6 +12,7 @@ import { buildLoanPayload, defaultLoanForm, previewLoan, type LoanFormValues } f
 import { api, buildQuery, errorMessage } from '../../lib/api';
 import { money, dateShort, currencyLabel } from '../../lib/format';
 import { createUuid } from '../../lib/ids';
+import { useLoanDetailModal } from './LoanDetailModal';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../components/ui/Toasts';
 import type { ClientSummary, Paginated } from '@shared/types';
@@ -21,6 +22,7 @@ export function NewLoanPage() {
   const currency = activeMembership?.currency ?? 'NIO';
   const navigate = useNavigate();
   const toast = useToast();
+  const { openLoanDetail } = useLoanDetailModal();
   const [searchParams] = useSearchParams();
   const preselectedClient = searchParams.get('clientId') ?? '';
 
@@ -61,7 +63,8 @@ export function NewLoanPage() {
       const payload = { ...buildLoanPayload(values, clientId, currency), idempotencyKey };
       const response = await api.post<{ loanId: string }>('/api/loans', payload);
       toast.success('Préstamo creado con su calendario de cuotas.');
-      navigate(`/app/prestamos/${response.loanId}`);
+      navigate('/app/prestamos');
+      openLoanDetail(response.loanId);
     } catch (error) {
       toast.error(errorMessage(error));
     } finally {
