@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDownLeft, ArrowUpRight, Landmark, Lock, Plus } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Info, Landmark, Lock, Plus } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { ColumnSelector } from '../../components/ui/ColumnSelector';
 import { Input, Select, Textarea } from '../../components/ui/Field';
@@ -27,7 +27,18 @@ const MOVEMENT_COLUMNS = [
   { key: 'createdBy', label: 'Registró' },
 ] as const;
 
+const HISTORY_COLUMNS = [
+  { key: 'openedAt', label: 'Fecha de apertura' },
+  { key: 'closedAt', label: 'Fecha de cierre' },
+  { key: 'openingBalance', label: 'Saldo de apertura' },
+  { key: 'expectedBalance', label: 'Esperado' },
+  { key: 'countedBalance', label: 'Contado' },
+  { key: 'difference', label: 'Diferencia' },
+  { key: 'status', label: 'Estado' },
+] as const;
+
 const HIDDEN_COLUMNS_KEY = 'credibas.cash.hiddenColumns';
+const HISTORY_HIDDEN_COLUMNS_KEY = 'credibas.cash.historyHiddenColumns';
 
 export function CashPage() {
   const { activeMembership, hasPermission } = useAuth();
@@ -36,6 +47,12 @@ export function CashPage() {
   const toast = useToast();
   const { hidden: hiddenColumns, isVisible: showColumn, toggle: toggleColumn, reset: resetColumns } =
     useHiddenColumns(HIDDEN_COLUMNS_KEY, MOVEMENT_COLUMNS);
+  const {
+    hidden: hiddenHistoryColumns,
+    isVisible: showHistoryColumn,
+    toggle: toggleHistoryColumn,
+    reset: resetHistoryColumns,
+  } = useHiddenColumns(HISTORY_HIDDEN_COLUMNS_KEY, HISTORY_COLUMNS);
 
   const [openModal, setOpenModal] = useState(false);
   const [closeModal, setCloseModal] = useState(false);
@@ -193,12 +210,21 @@ export function CashPage() {
           </div>
 
           <section className="card">
-            <div className="card-header">
-              <div>
-                <div className="card-title">Movimientos de la caja</div>
-                <div className="card-subtitle">Cada cobro y desembolso queda vinculado a su operación.</div>
+            <div className="toolbar">
+              <div className="card-title">
+                Movimientos de la caja
+                <button
+                  type="button"
+                  className="hint-tip"
+                  aria-label="Cada cobro y desembolso queda vinculado a su operación."
+                >
+                  <Info size={12} aria-hidden="true" />
+                  <span className="hint-tip-bubble" role="tooltip">
+                    Cada cobro y desembolso queda vinculado a su operación.
+                  </span>
+                </button>
               </div>
-              <div className="row" style={{ gap: '0.4rem', flexWrap: 'wrap' }}>
+              <div className="toolbar-end" style={{ marginLeft: 'auto' }}>
                 <ColumnSelector
                   columns={MOVEMENT_COLUMNS}
                   hidden={hiddenColumns}
@@ -217,13 +243,19 @@ export function CashPage() {
                 )}
               </div>
             </div>
+          </section>
 
+          <div className="table-wrap">
             {movementsQuery.isLoading ? (
               <LoadingBlock />
             ) : (movementsQuery.data?.items.length ?? 0) === 0 ? (
-              <p className="field-hint">Sin movimientos todavía.</p>
+              <EmptyState
+                icon={<ArrowDownLeft size={20} />}
+                title="Sin movimientos todavía"
+                description="Los cobros y egresos de esta caja aparecerán aquí."
+              />
             ) : (
-              <div className="table-wrap" style={{ border: 0 }}>
+              <>
                 <table className="table">
                   <thead>
                     <tr>
@@ -274,53 +306,79 @@ export function CashPage() {
                   onPageSizeChange={movementsPage.setPageSize}
                   itemLabel="movimientos"
                 />
-              </div>
+              </>
             )}
-          </section>
+          </div>
         </>
       )}
 
       <section className="card">
-        <div className="card-header">
+        <div className="toolbar">
           <div className="card-title">Historial de cajas</div>
+          <div className="toolbar-end" style={{ marginLeft: 'auto' }}>
+            <ColumnSelector
+              columns={HISTORY_COLUMNS}
+              hidden={hiddenHistoryColumns}
+              onToggle={toggleHistoryColumn}
+              onReset={resetHistoryColumns}
+            />
+          </div>
         </div>
+      </section>
+      <div className="table-wrap">
         {(historyQuery.data?.items.length ?? 0) === 0 ? (
-          <p className="field-hint">Aún no hay cajas registradas.</p>
+          <EmptyState
+            icon={<Landmark size={20} />}
+            title="Aún no hay cajas registradas"
+            description="El historial de aperturas y cierres aparecerá aquí."
+          />
         ) : (
-          <div className="table-wrap" style={{ border: 0 }}>
+          <>
             <table className="table">
               <thead>
                 <tr>
-                  <th>Apertura</th>
-                  <th>Cierre</th>
-                  <th className="text-right">Apertura</th>
-                  <th className="text-right">Esperado</th>
-                  <th className="text-right">Contado</th>
-                  <th className="text-right">Diferencia</th>
-                  <th>Estado</th>
+                  {showHistoryColumn('openedAt') && <th>Apertura</th>}
+                  {showHistoryColumn('closedAt') && <th>Cierre</th>}
+                  {showHistoryColumn('openingBalance') && <th className="text-right">Apertura</th>}
+                  {showHistoryColumn('expectedBalance') && <th className="text-right">Esperado</th>}
+                  {showHistoryColumn('countedBalance') && <th className="text-right">Contado</th>}
+                  {showHistoryColumn('difference') && <th className="text-right">Diferencia</th>}
+                  {showHistoryColumn('status') && <th>Estado</th>}
                 </tr>
               </thead>
               <tbody>
                 {historyPage.pageItems.map((item) => (
                   <tr key={item.id}>
-                    <td>{dateTime(item.openedAt)}</td>
-                    <td>{item.closedAt ? dateTime(item.closedAt) : '—'}</td>
-                    <td className="text-right numeric">{money(item.openingBalanceCents, currency)}</td>
-                    <td className="text-right numeric">
-                      {item.expectedBalanceCents !== null ? money(item.expectedBalanceCents, currency) : '—'}
-                    </td>
-                    <td className="text-right numeric">
-                      {item.countedBalanceCents !== null ? money(item.countedBalanceCents, currency) : '—'}
-                    </td>
-                    <td
-                      className="text-right numeric"
-                      style={{ color: (item.differenceCents ?? 0) !== 0 ? 'var(--danger)' : undefined }}
-                    >
-                      {item.differenceCents !== null ? money(item.differenceCents, currency) : '—'}
-                    </td>
-                    <td>
-                      <Badge tone={item.status === 'open' ? 'accent' : 'neutral'}>{item.status === 'open' ? 'Abierta' : 'Cerrada'}</Badge>
-                    </td>
+                    {showHistoryColumn('openedAt') && <td>{dateTime(item.openedAt)}</td>}
+                    {showHistoryColumn('closedAt') && <td>{item.closedAt ? dateTime(item.closedAt) : '—'}</td>}
+                    {showHistoryColumn('openingBalance') && (
+                      <td className="text-right numeric">{money(item.openingBalanceCents, currency)}</td>
+                    )}
+                    {showHistoryColumn('expectedBalance') && (
+                      <td className="text-right numeric">
+                        {item.expectedBalanceCents !== null ? money(item.expectedBalanceCents, currency) : '—'}
+                      </td>
+                    )}
+                    {showHistoryColumn('countedBalance') && (
+                      <td className="text-right numeric">
+                        {item.countedBalanceCents !== null ? money(item.countedBalanceCents, currency) : '—'}
+                      </td>
+                    )}
+                    {showHistoryColumn('difference') && (
+                      <td
+                        className="text-right numeric"
+                        style={{ color: (item.differenceCents ?? 0) !== 0 ? 'var(--danger)' : undefined }}
+                      >
+                        {item.differenceCents !== null ? money(item.differenceCents, currency) : '—'}
+                      </td>
+                    )}
+                    {showHistoryColumn('status') && (
+                      <td>
+                        <Badge tone={item.status === 'open' ? 'accent' : 'neutral'}>
+                          {item.status === 'open' ? 'Abierta' : 'Cerrada'}
+                        </Badge>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -334,9 +392,9 @@ export function CashPage() {
               onPageSizeChange={historyPage.setPageSize}
               itemLabel="cajas"
             />
-          </div>
+          </>
         )}
-      </section>
+      </div>
       </div>
 
       <Modal

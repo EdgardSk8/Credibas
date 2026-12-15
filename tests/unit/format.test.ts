@@ -18,10 +18,16 @@ describe('formato de fecha del negocio', () => {
 
   it('aplica el orden elegido a las marcas de tiempo', () => {
     const iso = '2026-12-31T18:30:00.000Z';
-    expect(dateTime(iso, 'America/Managua')).toBe('31/12/2026, 12:30');
+    expect(dateTime(iso, 'America/Managua')).toBe('31/12/2026, 12:30 p. m.');
 
     setDateFormatPreference('MM/dd/yyyy');
-    expect(dateTime(iso, 'America/Managua')).toBe('12/31/2026, 12:30');
+    expect(dateTime(iso, 'America/Managua')).toBe('12/31/2026, 12:30 p. m.');
+  });
+
+  it('muestra la hora en formato de 12 horas', () => {
+    expect(dateTime('2026-12-31T15:05:00.000Z', 'America/Managua')).toBe('31/12/2026, 9:05 a. m.');
+    expect(dateTime('2026-12-31T06:00:00.000Z', 'America/Managua')).toBe('31/12/2026, 12:00 a. m.');
+    expect(dateTime('2026-12-31T02:15:00.000Z', 'America/Managua')).toBe('30/12/2026, 8:15 p. m.');
   });
 
   it('vuelve al formato día/mes/año si el valor no es válido', () => {

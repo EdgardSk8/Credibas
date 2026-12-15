@@ -1088,6 +1088,10 @@
   margin-bottom: 0;
 }
 
+.dashboard-grid > .toolbar {
+  margin-bottom: 0;
+}
+
 .dashboard-stack {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

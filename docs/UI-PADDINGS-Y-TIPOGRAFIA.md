@@ -59,6 +59,9 @@ unificadas en `.table`:
   vuelve a la página 1. El contenedor `.table-wrap` es flex en columna y la barra
   `.pagination` se ancla al fondo (`margin-top: auto`); las vistas de listado ocupan
   toda la altura disponible para que la barra no suba cuando hay pocos datos.
+- El contenedor `.table-wrap` nunca se encoge: su `min-height` equivale siempre a
+  **10 filas + cabecera + paginación** (~`400px`), aunque haya menos datos o esté
+  vacío. Dentro de `.card` o modales conserva su alto natural (`min-height: 0`).
 - Datos y cabecera a **12px**; cabecera `font-weight: 600`, color `--text-faint`,
   fondo `--surface-1`, sin mayúsculas forzadas ni `letter-spacing`.
 - Celdas con `padding: 0.333rem 0.467rem` (5px / 7px), `line-height: 1.4`, texto en
@@ -68,7 +71,7 @@ unificadas en `.table`:
   que el borde no desaparezca al hacer scroll.
 - `.table-wrap`: borde, radio `--radius-lg` y fondo `--surface-1` (actúa como tarjeta),
   barra de scroll fina (`6px`) y `overscroll-behavior: contain`.
-- Cuando la tabla ya vive dentro de una `.card` (caja, reportes, suscripción),
+- Cuando la tabla ya vive dentro de una `.card` (reportes, suscripción),
   `.card > .table-wrap` no repite borde, radio ni fondo.
 - Las vistas de listado (clientes, préstamos, cuotas, pagos y cobros) ponen
   `.table-wrap` directamente bajo la toolbar, sin `.card` intermedia, para que la

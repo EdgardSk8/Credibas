@@ -125,7 +125,10 @@ export function dateTime(iso: string | null | undefined, timezone = 'America/Man
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '—';
   const parts = zonedParts(date, timezone);
-  return `${formatDateParts(parts.year, parts.month, parts.day)}, ${parts.hour}:${parts.minute}`;
+  const hour24 = Number(parts.hour);
+  const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
+  const suffix = hour24 < 12 ? 'a. m.' : 'p. m.';
+  return `${formatDateParts(parts.year, parts.month, parts.day)}, ${hour12}:${parts.minute} ${suffix}`;
 }
 
 export function relativeTime(iso: string | null | undefined): string {

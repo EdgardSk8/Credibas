@@ -315,16 +315,6 @@ export function AppLayout() {
             </div>
           ))}
         </nav>
-
-        <div className="sidebar-foot">
-          <div className="sidebar-user">
-            <span className="avatar">{initials(me?.user.fullName ?? 'U')}</span>
-            <span className="sidebar-user-meta">
-              <strong>{me?.user.fullName}</strong>
-              <span>{me?.user.email}</span>
-            </span>
-          </div>
-        </div>
       </aside>
 
       <div className="sidebar-backdrop" data-open={sidebarOpen} onClick={() => setSidebarOpen(false)} />
@@ -434,14 +424,17 @@ export function AppLayout() {
             <div className="dropdown" ref={userMenuRef}>
               <button
                 type="button"
-                className="icon-button"
+                className="topbar-user"
                 onClick={() => setUserMenuOpen((open) => !open)}
-                aria-label="Cuenta"
+                aria-label={`Cuenta de ${me?.user.fullName ?? 'usuario'}`}
                 aria-expanded={userMenuOpen}
               >
-                <span className="avatar" style={{ width: 26, height: 26, fontSize: 10 }}>
-                  {initials(me?.user.fullName ?? 'U')}
+                <span className="avatar">{initials(me?.user.fullName ?? 'U')}</span>
+                <span className="topbar-user-meta">
+                  <strong>{me?.user.fullName}</strong>
+                  <span>{activeMembership?.roleName ?? 'Propietario'}</span>
                 </span>
+                <ChevronsUpDown size={14} aria-hidden="true" />
               </button>
 
               {userMenuOpen && (
