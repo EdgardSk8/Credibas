@@ -23,6 +23,12 @@ const LIMIT_FIELDS: Array<{ key: string; label: string }> = [
   { key: 'history_days', label: 'Días de historial' },
 ];
 
+/** -1 (o negativo) significa ilimitado en el motor de límites. */
+function limitText(value: number | undefined): string {
+  if (value === undefined) return '∞';
+  return value < 0 ? '∞' : value.toLocaleString('es-NI');
+}
+
 interface PlanForm {
   key: string;
   name: string;
@@ -172,9 +178,9 @@ export function AdminPlansPage() {
             </div>
 
             <p className="field-hint" style={{ display: 'flex', gap: '0.8rem', flexWrap: 'wrap' }}>
-              <span>Usuarios: {plan.limits.users ?? '∞'}</span>
-              <span>Clientes: {plan.limits.clients ?? '∞'}</span>
-              <span>Préstamos: {plan.limits.active_loans ?? '∞'}</span>
+              <span>Usuarios: {limitText(plan.limits.users)}</span>
+              <span>Clientes: {limitText(plan.limits.clients)}</span>
+              <span>Préstamos: {limitText(plan.limits.active_loans)}</span>
             </p>
 
             <Button variant="secondary" size="sm" onClick={() => openEdit(plan)}>
@@ -287,7 +293,7 @@ export function AdminPlansPage() {
                   key={field.key}
                   label={field.label}
                   type="number"
-                  min={0}
+                  min={-1}
                   value={form.limits[field.key] ?? '0'}
                   onChange={(event) =>
                     setForm({ ...form, limits: { ...form.limits, [field.key]: event.target.value } })

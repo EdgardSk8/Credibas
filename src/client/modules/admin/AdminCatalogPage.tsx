@@ -266,12 +266,12 @@ export function AdminCatalogPage() {
               <tr>
                 <th>Módulo</th>
                 <th>Clave</th>
-                <th className="text-right">Mensual</th>
-                <th className="text-right">Anual</th>
+                <th>Mensual</th>
+                <th>Anual</th>
                 <th>Incluido en</th>
                 <th>Depende de</th>
                 <th>Estado</th>
-                <th className="text-right">Acciones</th>
+                <th>Acciones</th>
               </tr>
             </thead>
             <tbody>
@@ -282,8 +282,8 @@ export function AdminCatalogPage() {
                     {module.isCore && <span className="badge badge-accent" style={{ marginLeft: 6 }}>Núcleo</span>}
                   </td>
                   <td className="mono">{module.key}</td>
-                  <td className="text-right numeric">{money(module.priceMonthlyCents, 'USD')}</td>
-                  <td className="text-right numeric">{money(module.priceYearlyCents, 'USD')}</td>
+                  <td className="numeric">{money(module.priceMonthlyCents, 'USD')}</td>
+                  <td className="numeric">{money(module.priceYearlyCents, 'USD')}</td>
                   <td>
                     {module.planKeys.length === 0
                       ? '—'
@@ -333,11 +333,11 @@ export function AdminCatalogPage() {
               <tr>
                 <th>Complemento</th>
                 <th>Límite</th>
-                <th className="text-right">Mensual</th>
-                <th className="text-right">Anual</th>
+                <th>Mensual</th>
+                <th>Anual</th>
                 <th>Planes (máx.)</th>
                 <th>Estado</th>
-                <th className="text-right">Acciones</th>
+                <th>Acciones</th>
               </tr>
             </thead>
             <tbody>
@@ -347,8 +347,8 @@ export function AdminCatalogPage() {
                   <td>
                     {metricLabel(addon.metric)} · +{addon.unitAmount} {addon.unitLabel}
                   </td>
-                  <td className="text-right numeric">{money(addon.priceMonthlyCents, 'USD')}</td>
-                  <td className="text-right numeric">{money(addon.priceYearlyCents, 'USD')}</td>
+                  <td className="numeric">{money(addon.priceMonthlyCents, 'USD')}</td>
+                  <td className="numeric">{money(addon.priceYearlyCents, 'USD')}</td>
                   <td>
                     {addon.plans.length === 0
                       ? '—'

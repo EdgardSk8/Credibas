@@ -296,8 +296,8 @@ export function PricingLimitsReport() {
             <tr>
               <th>Módulo</th>
               <th>Estado</th>
-              <th className="text-right">Mensual</th>
-              <th className="text-right">Anual</th>
+              <th>Mensual</th>
+              <th>Anual</th>
             </tr>
           </thead>
           <tbody>
@@ -320,8 +320,8 @@ export function PricingLimitsReport() {
                     {module.included ? 'Incluido' : module.contracted ? 'Contratado' : 'Disponible'}
                   </span>
                 </td>
-                <td className="text-right numeric">{money(module.priceMonthlyCents, currency)}</td>
-                <td className="text-right numeric">{money(module.priceYearlyCents, currency)}</td>
+                <td className="numeric">{money(module.priceMonthlyCents, currency)}</td>
+                <td className="numeric">{money(module.priceYearlyCents, currency)}</td>
               </tr>
             ))}
           </tbody>
@@ -358,10 +358,10 @@ export function PricingLimitsReport() {
                 <th>Complemento</th>
                 <th>Límite que agrega</th>
                 <th>Estado</th>
-                <th className="text-right">Cant.</th>
-                <th className="text-right">Precio unitario</th>
-                <th className="text-right">Total</th>
-                <th className="text-right">Máx.</th>
+                <th>Cant.</th>
+                <th>Precio unitario</th>
+                <th>Total</th>
+                <th>Máx.</th>
               </tr>
             </thead>
             <tbody>
@@ -376,10 +376,10 @@ export function PricingLimitsReport() {
                       {addon.active ? 'Activo' : 'Disponible'}
                     </span>
                   </td>
-                  <td className="text-right numeric">{addon.active ? addon.quantity : '—'}</td>
-                  <td className="text-right numeric">{money(addon.unitPrice, currency)}</td>
-                  <td className="text-right numeric">{addon.active ? money(addon.total, currency) : '—'}</td>
-                  <td className="text-right numeric">{addon.maxQuantity > 0 ? addon.maxQuantity : '—'}</td>
+                  <td className="numeric">{addon.active ? addon.quantity : '—'}</td>
+                  <td className="numeric">{money(addon.unitPrice, currency)}</td>
+                  <td className="numeric">{addon.active ? money(addon.total, currency) : '—'}</td>
+                  <td className="numeric">{addon.maxQuantity > 0 ? addon.maxQuantity : '—'}</td>
                 </tr>
               ))}
             </tbody>
@@ -410,9 +410,9 @@ export function PricingLimitsReport() {
           <thead>
             <tr>
               <th>Límite</th>
-              <th className="text-right">Plan</th>
-              <th className="text-right">Complementos</th>
-              <th className="text-right">Efectivo</th>
+              <th>Plan</th>
+              <th>Complementos</th>
+              <th>Efectivo</th>
               <th>Uso</th>
             </tr>
           </thead>
@@ -422,11 +422,11 @@ export function PricingLimitsReport() {
               return (
                 <tr key={metric}>
                   <td className="cell-strong">{row.label}</td>
-                  <td className="text-right numeric">{formatLimit(row.planLimit)}</td>
-                  <td className="text-right numeric">
+                  <td className="numeric">{formatLimit(row.planLimit)}</td>
+                  <td className="numeric">
                     {row.addonAmount === null ? '—' : row.addonAmount > 0 ? `+${number(row.addonAmount)}` : '—'}
                   </td>
-                  <td className="text-right numeric">{formatLimit(row.effective)}</td>
+                  <td className="numeric">{formatLimit(row.effective)}</td>
                   <td style={{ minWidth: 140 }}>
                     <div className="row-between" style={{ gap: '0.5rem' }}>
                       <span className="numeric">

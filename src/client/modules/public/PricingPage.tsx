@@ -1,21 +1,16 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, Check, Minus } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { PlanCard } from '../../components/marketing/PlanCard';
 import { usePublicPlans } from '../../hooks/usePlans';
-
-const comparisonRows: Array<{ label: string; values: Array<string | boolean> }> = [
-  { label: 'Usuarios incluidos', values: ['1', '5', '15'] },
-  { label: 'Clientes', values: ['300', '2,000', '10,000'] },
-  { label: 'Préstamos activos', values: ['150', '1,000', '5,000'] },
-  { label: 'Cobradores', values: [false, true, true] },
-  { label: 'Caja y arqueos', values: [false, true, true] },
-  { label: 'Exportaciones a Excel', values: [true, true, true] },
-  { label: 'Soporte prioritario', values: [false, false, true] },
-];
+import { PLAN_LIMIT_ROWS, formatPlanLimit } from '../subscriptions/plan-catalog';
 
 export function PricingPage() {
   const { plans } = usePublicPlans();
+  const comparisonRows = PLAN_LIMIT_ROWS.map((row) => ({
+    label: row.label,
+    values: plans.map((plan) => formatPlanLimit(row.metric, plan.limits[row.metric])),
+  }));
 
   return (
     <>
@@ -27,8 +22,8 @@ export function PricingPage() {
               Un plan para cada tamaño de <em>cartera</em>
             </h1>
             <p className="hero-sub">
-              Todos los planes incluyen 14 días de prueba con los módulos principales. Sin tarjeta obligatoria para
-              comenzar y sin cargos ocultos.
+              Empieza gratis y sube de plan cuando tu cartera lo pida. Sin tarjeta obligatoria para comenzar y sin
+              cargos ocultos.
             </p>
           </div>
         </div>
@@ -56,9 +51,9 @@ export function PricingPage() {
             <thead>
               <tr>
                 <th>Característica</th>
-                <th>Starter</th>
-                <th>Professional</th>
-                <th>Business</th>
+                {plans.map((plan) => (
+                  <th key={plan.key}>{plan.name}</th>
+                ))}
               </tr>
             </thead>
             <tbody>
@@ -66,15 +61,7 @@ export function PricingPage() {
                 <tr key={row.label}>
                   <td>{row.label}</td>
                   {row.values.map((value, index) => (
-                    <td key={index}>
-                      {value === true ? (
-                        <Check size={15} color="var(--accent)" style={{ margin: '0 auto' }} />
-                      ) : value === false ? (
-                        <Minus size={15} color="var(--text-faint)" style={{ margin: '0 auto' }} />
-                      ) : (
-                        value
-                      )}
-                    </td>
+                    <td key={index}>{value}</td>
                   ))}
                 </tr>
               ))}

@@ -152,9 +152,9 @@ export function InstallmentsPage() {
                   {showColumn('loan') && <th>Préstamo</th>}
                   {showColumn('number') && <th>Cuota</th>}
                   {showColumn('dueDate') && <th>Vence</th>}
-                  {showColumn('total') && <th className="text-right">Total</th>}
-                  {showColumn('outstanding') && <th className="text-right">Pendiente</th>}
-                  {showColumn('lateFee') && <th className="text-right">Mora</th>}
+                  {showColumn('total') && <th>Total</th>}
+                  {showColumn('outstanding') && <th>Pendiente</th>}
+                  {showColumn('lateFee') && <th>Mora</th>}
                   {showColumn('status') && <th>Estado</th>}
                 </tr>
               </thead>
@@ -189,16 +189,16 @@ export function InstallmentsPage() {
                     )}
                     {showColumn('dueDate') && <td>{dateShort(installment.dueDate)}</td>}
                     {showColumn('total') && (
-                      <td className="text-right numeric">{money(installment.totalCents, installment.currency)}</td>
+                      <td className="numeric">{money(installment.totalCents, installment.currency)}</td>
                     )}
                     {showColumn('outstanding') && (
-                      <td className="text-right numeric cell-strong">
+                      <td className="numeric cell-strong">
                         {money(installment.outstandingCents, installment.currency)}
                       </td>
                     )}
                     {showColumn('lateFee') && (
                       <td
-                        className="text-right numeric"
+                        className="numeric"
                         style={{ color: installment.lateFeeAccruedCents > 0 ? 'var(--danger)' : undefined }}
                       >
                         {money(installment.lateFeeAccruedCents, installment.currency)}

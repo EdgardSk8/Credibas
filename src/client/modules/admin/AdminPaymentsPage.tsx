@@ -205,7 +205,7 @@ export function AdminPaymentsPage() {
                   <tr>
                     <th>Organización</th>
                     <th>Factura</th>
-                    <th className="text-right">Monto</th>
+                    <th>Monto</th>
                     <th>Intento</th>
                     <th>Estado</th>
                     <th>Nota</th>
@@ -218,7 +218,7 @@ export function AdminPaymentsPage() {
                     <tr key={attempt.id}>
                       <td>{attempt.orgName}</td>
                       <td>{attempt.invoiceNumber ?? '—'}</td>
-                      <td className="text-right">{money(attempt.amountCents, attempt.currency)}</td>
+                      <td>{money(attempt.amountCents, attempt.currency)}</td>
                       <td>#{attempt.attemptNo}</td>
                       <td>{ATTEMPT_LABELS[attempt.status] ?? attempt.status}</td>
                       <td>{attempt.errorMessage ?? attempt.errorCode ?? '—'}</td>

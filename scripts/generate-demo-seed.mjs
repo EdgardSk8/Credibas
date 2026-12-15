@@ -217,7 +217,7 @@ push();
 
 // --- Suscripción, preferencias y secuencias --------------------------------------
 push('-- Suscripción y configuración');
-push(`INSERT OR IGNORE INTO subscriptions (id, org_id, plan_id, status, billing_cycle, trial_ends_at, current_period_start, current_period_end, cancel_at_period_end, canceled_at, created_at, updated_at, grace_ends_at) VALUES ('sub_11111111-1111-4111-8111-111111111111', ${q(ORG)}, 'plan_professional', 'active', 'monthly', NULL, ${stamp(-28)}, ${stamp(2)}, 0, NULL, ${stamp(-28)}, ${now}, ${stamp(5)});`);
+push(`INSERT OR IGNORE INTO subscriptions (id, org_id, plan_id, status, billing_cycle, trial_ends_at, current_period_start, current_period_end, cancel_at_period_end, canceled_at, created_at, updated_at, grace_ends_at) VALUES ('sub_11111111-1111-4111-8111-111111111111', ${q(ORG)}, 'plan_solo', 'active', 'monthly', NULL, ${stamp(-28)}, ${stamp(2)}, 0, NULL, ${stamp(-28)}, ${now}, ${stamp(5)});`);
 push(`INSERT OR IGNORE INTO settings (id, org_id, key, value_json, updated_by, updated_at) VALUES ('set_11111111-1111-4111-8111-111111111111', ${q(ORG)}, 'org.preferences', '{"defaultLateFeeDailyBps":50,"defaultGraceDays":0,"allocationOrder":["late_fee","interest","principal","fee"],"paymentMethods":["cash","transfer"],"reminderDaysBeforeDue":2}', ${q(USR_OWNER)}, ${now});`);
 push(`INSERT OR IGNORE INTO sequences (org_id, name, prefix, next_value) VALUES (${q(ORG)}, 'client', 'CLI', ${CLIENTS.length + 1}), (${q(ORG)}, 'loan', 'PRE', ${LOANS.length + 3});`);
 push();
@@ -419,7 +419,7 @@ for (let index = 0; index < 3; index += 1) {
     `INSERT INTO billing_payments (id, org_id, invoice_id, provider, provider_ref, amount_cents, currency, status, proof_r2_key, raw_json, confirmed_by, confirmed_at, created_at) VALUES (${q(id('bpy', index + 1))}, ${q(ORG)}, ${q(invoiceId)}, 'manual', ${q(`demo-ref-${index + 1}`)}, 2490, 'USD', 'confirmed', NULL, NULL, ${q(USR_OWNER)}, ${stamp(-28 * (index + 1) + 1)}, ${stamp(-28 * (index + 1) + 1)});`,
   );
 }
-push(`INSERT INTO subscription_events (id, org_id, subscription_id, type, data_json, actor_user_id, created_at) VALUES (${q(id('sev', 1))}, ${q(ORG)}, 'sub_11111111-1111-4111-8111-111111111111', 'plan_activated', '{"planKey":"professional"}', ${q(USR_OWNER)}, ${stamp(-28)});`);
+push(`INSERT INTO subscription_events (id, org_id, subscription_id, type, data_json, actor_user_id, created_at) VALUES (${q(id('sev', 1))}, ${q(ORG)}, 'sub_11111111-1111-4111-8111-111111111111', 'plan_activated', '{"planKey":"solo"}', ${q(USR_OWNER)}, ${stamp(-28)});`);
 push();
 
 const target = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'seeds', 'demo.sql');

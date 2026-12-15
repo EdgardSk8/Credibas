@@ -101,10 +101,10 @@ export function AdminRequestsPage() {
                   <th>Organización</th>
                   <th>Plan</th>
                   <th>Ciclo</th>
-                  <th className="text-right">Monto</th>
+                  <th>Monto</th>
                   <th>Solicitado por</th>
                   <th>Fecha</th>
-                  <th className="text-right">Acciones</th>
+                  <th>Acciones</th>
                 </tr>
               </thead>
               <tbody>
@@ -134,7 +134,7 @@ export function AdminRequestsPage() {
                       )}
                     </td>
                     <td>{request.billingCycle === 'yearly' ? 'Anual' : 'Mensual'}</td>
-                    <td className="text-right numeric">{money(request.amountCents, request.currency as 'NIO' | 'USD')}</td>
+                    <td className="numeric">{money(request.amountCents, request.currency as 'NIO' | 'USD')}</td>
                     <td>{request.requestedBy}</td>
                     <td>{dateShort(request.createdAt)}</td>
                     <td className="cell-actions">

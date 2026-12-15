@@ -334,20 +334,20 @@ export function PaymentsPage() {
                 <thead>
                   <tr>
                     <th>Cuota</th>
-                    <th className="text-right">Mora</th>
-                    <th className="text-right">Interés</th>
-                    <th className="text-right">Capital</th>
-                    <th className="text-right">Comisión</th>
+                    <th>Mora</th>
+                    <th>Interés</th>
+                    <th>Capital</th>
+                    <th>Comisión</th>
                   </tr>
                 </thead>
                 <tbody>
                   {allocationsPage.pageItems.map((allocation, index) => (
                     <tr key={`${allocation.installmentId}-${index}`}>
                       <td>#{allocation.installmentNumber || '—'}</td>
-                      <td className="text-right numeric">{money(allocation.lateFeeCents, detailPayment.currency)}</td>
-                      <td className="text-right numeric">{money(allocation.interestCents, detailPayment.currency)}</td>
-                      <td className="text-right numeric">{money(allocation.principalCents, detailPayment.currency)}</td>
-                      <td className="text-right numeric">{money(allocation.feeCents, detailPayment.currency)}</td>
+                      <td className="numeric">{money(allocation.lateFeeCents, detailPayment.currency)}</td>
+                      <td className="numeric">{money(allocation.interestCents, detailPayment.currency)}</td>
+                      <td className="numeric">{money(allocation.principalCents, detailPayment.currency)}</td>
+                      <td className="numeric">{money(allocation.feeCents, detailPayment.currency)}</td>
                     </tr>
                   ))}
                 </tbody>

@@ -263,7 +263,7 @@ export function CashPage() {
                       {showColumn('type') && <th>Tipo</th>}
                       {showColumn('category') && <th>Categoría</th>}
                       {showColumn('description') && <th>Descripción</th>}
-                      {showColumn('amount') && <th className="text-right">Monto</th>}
+                      {showColumn('amount') && <th>Monto</th>}
                       {showColumn('createdBy') && <th>Registró</th>}
                     </tr>
                   </thead>
@@ -284,7 +284,7 @@ export function CashPage() {
                         )}
                         {showColumn('amount') && (
                           <td
-                            className="text-right numeric"
+                            className="numeric"
                             style={{ color: movement.direction === 'in' ? 'var(--accent-ink)' : 'var(--danger)' }}
                           >
                             {movement.direction === 'in' ? '+' : '−'} {money(movement.amountCents, movement.currency)}
@@ -339,10 +339,10 @@ export function CashPage() {
                 <tr>
                   {showHistoryColumn('openedAt') && <th>Apertura</th>}
                   {showHistoryColumn('closedAt') && <th>Cierre</th>}
-                  {showHistoryColumn('openingBalance') && <th className="text-right">Apertura</th>}
-                  {showHistoryColumn('expectedBalance') && <th className="text-right">Esperado</th>}
-                  {showHistoryColumn('countedBalance') && <th className="text-right">Contado</th>}
-                  {showHistoryColumn('difference') && <th className="text-right">Diferencia</th>}
+                  {showHistoryColumn('openingBalance') && <th>Apertura</th>}
+                  {showHistoryColumn('expectedBalance') && <th>Esperado</th>}
+                  {showHistoryColumn('countedBalance') && <th>Contado</th>}
+                  {showHistoryColumn('difference') && <th>Diferencia</th>}
                   {showHistoryColumn('status') && <th>Estado</th>}
                 </tr>
               </thead>
@@ -352,21 +352,21 @@ export function CashPage() {
                     {showHistoryColumn('openedAt') && <td>{dateTime(item.openedAt)}</td>}
                     {showHistoryColumn('closedAt') && <td>{item.closedAt ? dateTime(item.closedAt) : '—'}</td>}
                     {showHistoryColumn('openingBalance') && (
-                      <td className="text-right numeric">{money(item.openingBalanceCents, currency)}</td>
+                      <td className="numeric">{money(item.openingBalanceCents, currency)}</td>
                     )}
                     {showHistoryColumn('expectedBalance') && (
-                      <td className="text-right numeric">
+                      <td className="numeric">
                         {item.expectedBalanceCents !== null ? money(item.expectedBalanceCents, currency) : '—'}
                       </td>
                     )}
                     {showHistoryColumn('countedBalance') && (
-                      <td className="text-right numeric">
+                      <td className="numeric">
                         {item.countedBalanceCents !== null ? money(item.countedBalanceCents, currency) : '—'}
                       </td>
                     )}
                     {showHistoryColumn('difference') && (
                       <td
-                        className="text-right numeric"
+                        className="numeric"
                         style={{ color: (item.differenceCents ?? 0) !== 0 ? 'var(--danger)' : undefined }}
                       >
                         {item.differenceCents !== null ? money(item.differenceCents, currency) : '—'}

@@ -134,7 +134,7 @@ describe('planes personalizados', () => {
     });
     expect(requested.status).toBe(201);
     const { id: requestId, amountCents } = (await requested.json()) as { id: string; amountCents: number };
-    expect(amountCents).toBe(990 + 500 + 200);
+    expect(amountCents).toBe(1490 + 700 + 200);
 
     await env.DB.prepare(`UPDATE users SET is_platform_admin = 1 WHERE email = ?`).bind(email).run();
     const adminLogin = await call('POST', '/api/auth/login', {
@@ -206,8 +206,8 @@ describe('planes personalizados', () => {
     const quote = ((await quoted.json()) as {
       quote: { totalCents: number; effectiveLimits: Record<string, number> };
     }).quote;
-    // 5 usuarios extra × $2 + 200 clientes extra × ($3 / 500).
-    expect(quote.totalCents).toBe(2490 + 5 * 200 + Math.ceil((200 * 300) / 500));
+    // 2 usuarios extra × $2 + 1200 clientes extra × ($3 / 500).
+    expect(quote.totalCents).toBe(3990 + 2 * 200 + Math.ceil((1200 * 300) / 500));
     expect(quote.effectiveLimits.users).toBe(10);
     expect(quote.effectiveLimits.clients).toBe(2200);
 
@@ -223,7 +223,7 @@ describe('planes personalizados', () => {
     });
     expect(requested.status).toBe(201);
     const { id, amountCents } = (await requested.json()) as { id: string; amountCents: number };
-    expect(amountCents).toBe(2490 + 295 * 200);
+    expect(amountCents).toBe(3990 + 292 * 200);
 
     await env.DB.prepare(`UPDATE users SET is_platform_admin = 1 WHERE email = ?`).bind(email).run();
     const adminLogin = await call('POST', '/api/auth/login', {

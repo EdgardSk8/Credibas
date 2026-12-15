@@ -336,7 +336,7 @@ export const adminPlanSchema = z.object({
   isPublic: z.boolean().default(true),
   sortOrder: z.number().int().min(0).default(0),
   features: z.array(z.string().trim().min(1).max(160)).default([]),
-  limits: z.record(z.string(), z.number().int().min(0)),
+  limits: z.record(z.string(), z.number().int().min(-1)),
 });
 
 export const adminOrganizationUpdateSchema = z.object({

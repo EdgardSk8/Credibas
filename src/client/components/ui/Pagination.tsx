@@ -46,7 +46,7 @@ export function Pagination({
           </label>
         )}
         <span className="pagination-summary">
-          Mostrando {from}–{to} de {total} {itemLabel}
+          {total === 0 ? `0 ${itemLabel}` : `${from} - ${to} ${itemLabel}`}
         </span>
       </div>
       <div className="pagination-controls">

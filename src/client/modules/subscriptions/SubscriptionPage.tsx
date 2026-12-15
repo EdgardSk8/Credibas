@@ -411,7 +411,7 @@ export function SubscriptionPage() {
                     <tr>
                       <th>Número</th>
                       <th>Emitida</th>
-                      <th className="text-right">Monto</th>
+                      <th>Monto</th>
                       <th>Estado</th>
                       <th>Pagada</th>
                     </tr>
@@ -421,7 +421,7 @@ export function SubscriptionPage() {
                       <tr key={invoice.id}>
                         <td className="mono" style={{ fontSize: 12 }}>{invoice.number}</td>
                         <td>{dateShort(invoice.issuedAt)}</td>
-                        <td className="text-right numeric">{money(invoice.amountCents, invoice.currency as 'NIO' | 'USD')}</td>
+                        <td className="numeric">{money(invoice.amountCents, invoice.currency as 'NIO' | 'USD')}</td>
                         <td>{invoice.status}</td>
                         <td>{invoice.paidAt ? dateShort(invoice.paidAt) : '—'}</td>
                       </tr>

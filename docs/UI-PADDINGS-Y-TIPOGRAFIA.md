@@ -59,6 +59,9 @@ unificadas en `.table`:
   vuelve a la página 1. El contenedor `.table-wrap` es flex en columna y la barra
   `.pagination` se ancla al fondo (`margin-top: auto`); las vistas de listado ocupan
   toda la altura disponible para que la barra no suba cuando hay pocos datos.
+- Todas las vistas comparten el mismo contenedor y CSS global (`.table-wrap`, `.table`,
+  `.pagination`); no hay clases de tabla por vista. La barra `.pagination` es
+  `position: sticky; left: 0` para quedar fija cuando la tabla se desplaza en horizontal.
 - El contenedor `.table-wrap` nunca se encoge: su `min-height` equivale siempre a
   **10 filas + cabecera + paginación** (~`400px`), aunque haya menos datos o esté
   vacío. Dentro de `.card` o modales conserva su alto natural (`min-height: 0`).

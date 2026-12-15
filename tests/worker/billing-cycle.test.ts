@@ -97,7 +97,7 @@ describe('motor de cobro recurrente', () => {
       [subscriptionId],
     );
     expect(invoice?.status).toBe('open');
-    expect(invoice?.amount_cents).toBe(990);
+    expect(invoice?.amount_cents).toBe(1490);
 
     const notification = await database.first<{ type: string }>(
       `SELECT type FROM notifications WHERE org_id = 'org_manual'`,

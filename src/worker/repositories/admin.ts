@@ -232,7 +232,7 @@ export async function upsertPlan(db: Db, input: PlanWriteInput, now: number): Pr
   for (const [limitKey, limitValue] of Object.entries(input.limits)) {
     statements.push({
       sql: `INSERT INTO plan_limits (plan_id, limit_key, limit_value) VALUES (?, ?, ?)`,
-      params: [planId, limitKey, Math.max(0, Math.trunc(limitValue))],
+      params: [planId, limitKey, limitValue < 0 ? -1 : Math.trunc(limitValue)],
     });
   }
 

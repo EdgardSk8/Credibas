@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, Eye, Plus, Search, SlidersHorizontal, Users } from 'lucide-react';
@@ -59,6 +59,8 @@ export function ClientsPage() {
   const [minActiveLoans, setMinActiveLoans] = useState('');
   const [maxActiveLoans, setMaxActiveLoans] = useState('');
   const filtersRef = useRef<HTMLDivElement>(null);
+  const filtersPanelRef = useRef<HTMLDivElement>(null);
+  const [filtersPos, setFiltersPos] = useState<{ top: number; left: number } | null>(null);
   const { hidden: hiddenColumns, isVisible: showColumn, toggle: toggleColumn, reset: resetColumns } =
     useHiddenColumns(HIDDEN_COLUMNS_KEY, CLIENT_COLUMNS, ['contact']);
   const isContactColumnVisible = showColumn('contact');
@@ -111,6 +113,37 @@ export function ClientsPage() {
     };
     document.addEventListener('mousedown', onPointerDown);
     return () => document.removeEventListener('mousedown', onPointerDown);
+  }, [filtersOpen]);
+
+  // El panel se ancla al botón de filtros, pero se mantiene dentro de la pantalla
+  // sin importar dónde caiga el botón (fila, fila partida o móvil).
+  useLayoutEffect(() => {
+    if (!filtersOpen) {
+      setFiltersPos(null);
+      return;
+    }
+    const place = () => {
+      const anchor = filtersRef.current;
+      const panel = filtersPanelRef.current;
+      if (!anchor || !panel) return;
+      const triggers = Array.from(anchor.querySelectorAll<HTMLElement>('.filters-toggle-desktop, .filters-toggle-mobile'));
+      const trigger = triggers.find((el) => el.getBoundingClientRect().width > 0) ?? anchor;
+      const rect = trigger.getBoundingClientRect();
+      const margin = 12;
+      const width = panel.offsetWidth || Math.min(330, window.innerWidth - margin * 2);
+      const maxLeft = Math.max(margin, window.innerWidth - width - margin);
+      const left = Math.min(Math.max(margin, rect.left), maxLeft);
+      const maxTop = Math.max(margin, window.innerHeight - panel.offsetHeight - margin);
+      const top = Math.min(Math.max(margin, rect.bottom + 6), maxTop);
+      setFiltersPos({ top, left });
+    };
+    place();
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+    };
   }, [filtersOpen]);
 
   const clearFilters = () => {
@@ -223,7 +256,11 @@ export function ClientsPage() {
             </button>
 
             {filtersOpen && (
-              <div className="filters-panel">
+              <div
+                className="filters-panel"
+                ref={filtersPanelRef}
+                style={filtersPos ? { position: 'fixed', top: filtersPos.top, left: filtersPos.left, right: 'auto' } : undefined}
+              >
                 <div className="filter-group">
                   <span className="filter-label">Vence entre</span>
                   <div className="filter-pair">
@@ -364,7 +401,7 @@ export function ClientsPage() {
         </div>
       </div>
 
-      <div className="table-wrap client-list-wrap">
+      <div className="table-wrap">
         {query.isLoading ? (
           <TableSkeleton />
         ) : query.isError ? (
@@ -373,8 +410,7 @@ export function ClientsPage() {
           </div>
         ) : query.data && query.data.items.length > 0 ? (
           <>
-            <div className="client-table-scroll">
-              <table className="table">
+            <table className="table">
                 <thead>
                   <tr>
                     {showColumn('client') && <th>Cliente</th>}
@@ -440,7 +476,6 @@ export function ClientsPage() {
                   ))}
                 </tbody>
               </table>
-            </div>
 
             <Pagination
               page={query.data.page}

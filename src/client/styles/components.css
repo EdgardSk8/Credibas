@@ -708,6 +708,10 @@ a.card .card-subtitle {
 }
 
 .table-wrap > .pagination {
+  position: sticky;
+  left: 0;
+  bottom: 0;
+  z-index: 2;
   flex: none;
   margin-top: auto;
 }
@@ -1421,6 +1425,91 @@ a.card .card-subtitle {
   margin-left: auto;
 }
 
+/* En móvil la barra cabe en una sola fila: selector compacto + controles de icono. */
+@media (max-width: 640px) {
+  .pagination {
+    flex-wrap: nowrap;
+    gap: 0.35rem;
+    padding: 4px 6px;
+    min-height: 38px;
+  }
+
+  .pagination-meta {
+    flex: 1 1 auto;
+    min-width: 0;
+    flex-wrap: nowrap;
+    gap: 0.35rem;
+  }
+
+  .pagination-size {
+    flex: none;
+  }
+
+  /* En móvil se oculta "Mostrar"; "por página" se mantiene si hay espacio. */
+  .pagination-size > span:first-of-type {
+    display: none;
+  }
+
+  .pagination-size select {
+    height: 26px;
+    padding: 0 0.25rem;
+    font-size: 11px;
+  }
+
+  .pagination-summary {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 10px;
+    line-height: 1.3;
+  }
+
+  .pagination-controls {
+    flex: none;
+    margin-left: auto;
+    gap: 0.25rem;
+  }
+
+  .pagination-controls .pagination-button-label {
+    display: none;
+  }
+
+  .pagination-controls .btn {
+    position: relative;
+    width: 32px;
+    min-width: 32px;
+    height: 32px;
+    min-height: 32px;
+    padding: 0;
+    overflow: visible;
+  }
+
+  .pagination-controls .btn > svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  .pagination-controls .btn::before {
+    position: absolute;
+    inset: -5px;
+    content: '';
+  }
+
+  .pagination-controls .numeric {
+    min-width: 2.5rem;
+    text-align: center;
+    font-size: 10px;
+  }
+}
+
+@media (max-width: 360px) {
+  .pagination-size > span {
+    display: none;
+  }
+}
+
 /* ------------------------------------------------------------------ Avatar */
 .avatar {
   display: grid;
@@ -1910,8 +1999,7 @@ a.card .card-subtitle {
   }
 
   .toolbar--clients .page-actions .btn::before,
-  .toolbar--clients .page-actions .filters-toggle-mobile::before,
-  .client-list-wrap > .pagination .pagination-controls .btn::before {
+  .toolbar--clients .page-actions .filters-toggle-mobile::before {
     position: absolute;
     inset: -5px;
     content: '';
@@ -1925,50 +2013,6 @@ a.card .card-subtitle {
   .toolbar--clients .page-actions .filters-toggle-mobile > svg {
     width: 13px;
     height: 13px;
-  }
-
-  .client-list-wrap > .pagination {
-    min-height: 40px;
-    padding: 2px 6px;
-    gap: 0.25rem;
-  }
-
-  /* En móvil se conserva el mensaje completo, solo con tipografía menor. */
-  .client-list-wrap > .pagination .pagination-button-label {
-    display: none;
-  }
-
-  .client-list-wrap > .pagination .pagination-summary {
-    font-size: 9.5px;
-    line-height: 1.3;
-  }
-
-  .client-list-wrap > .pagination .pagination-controls {
-    width: auto;
-    margin-left: auto;
-    justify-content: center;
-    gap: 0.25rem;
-  }
-
-  .client-list-wrap > .pagination .pagination-controls .btn {
-    position: relative;
-    width: 32px;
-    min-width: 32px;
-    min-height: 32px;
-    height: 32px;
-    padding: 0;
-    overflow: visible;
-  }
-
-  .client-list-wrap > .pagination .pagination-controls .btn > svg {
-    width: 13px;
-    height: 13px;
-  }
-
-  .client-list-wrap > .pagination .pagination-controls .numeric {
-    min-width: 2.5rem;
-    text-align: center;
-    font-size: 10px;
   }
 
   .app-shell .toolbar--clients .search .input {

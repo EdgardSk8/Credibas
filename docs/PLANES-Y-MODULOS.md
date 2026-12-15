@@ -1,36 +1,52 @@
 # Planes, módulos y pagos
 
-> Datos leídos de la base local el **2026-11-28**. La fuente de verdad es la tabla `plans` + `plan_limits` y se edita en **/admin/planes**. La landing y la app leen de ahí; no hay precios fijos en el código.
+> Datos leídos de la base local el **2026-12-15**. La fuente de verdad es la tabla `plans` + `plan_limits` y se edita en **/admin/planes**. La landing y la app leen de ahí; no hay precios fijos en el código.
 
 ## 1. Planes y precios
 
 | Plan | Mensual | Anual | Ahorro anual | Notas |
 | --- | --- | --- | --- | --- |
-| **Gratis** | $0 | — | — | Una sola vez por negocio, **14 días**. No se puede volver a elegir. |
-| **Starter** | $9.90 | $99 | 2 meses | Entrada para prestamista individual |
-| **Professional** | $24.90 | $249 | 2 meses | Cobradores y caja |
-| **Business** | $49.90 | $499 | 2 meses | Equipos y sucursales |
+| **Gratis** (`trial`) | $0 | — | — | Una sola vez por negocio, **14 días**. No se puede volver a elegir. |
+| **Solo** (`solo`) | $10.00 | $100 | 2 meses | Prestamista individual |
+| **Starter** (`starter`) | $14.90 | $149 | 2 meses | Negocio que empieza a delegar cobros |
+| **Professional** (`professional`) | $39.90 | $399 | 2 meses | Equipo de cobranza y caja |
+| **Business** (`business`) | $79.90 | $799 | 2 meses | Cartera y equipos ilimitados |
 
-El plan Gratis no aparece en la web pública (`is_public = 0`); solo se ve dentro de la app.
+El plan Gratis ahora es público (`is_public = 1`) y sigue funcionando como prueba única de 14 días.
 
 ## 2. Límites por plan
 
-| Límite | Gratis | Starter | Professional | Business |
-| --- | --- | --- | --- | --- |
-| Usuarios | 1 | 1 | 5 | 15 |
-| Clientes | 50 | 300 | 2,000 | 10,000 |
-| Préstamos activos | 25 | 150 | 1,000 | 5,000 |
-| Cobradores | 0 | 0 | 5 | 25 |
-| Sucursales | 1 | 1 | 2 | 5 |
-| Exportaciones / mes | 5 | 20 | 100 | 500 |
-| Historial visible | 90 días | 365 días | 1,095 días | 3,650 días |
-| Almacenamiento | 100 MB | 500 MB | 2,048 MB | 10,240 MB |
+| Límite | Gratis | Solo | Starter | Professional | Business |
+| --- | --- | --- | --- | --- | --- |
+| Usuarios (plazas) | 1 | 1 | 2 | 8 | Ilimitado |
+| Admins / otros (resto) | 1 | 1 | 1 | 3 | Ilimitado |
+| Cobradores | 0 | 0 | 1 | 5 | Ilimitado |
+| Clientes | 30 | 100 | 200 | 1,000 | Ilimitado |
+| Préstamos activos | 15 | 50 | 100 | 500 | Ilimitado |
+| Sucursales* | 1 | 1 | 1 | 2 | Ilimitado |
+| Exportaciones / mes | 2 | 5 | 10 | 50 | Ilimitado |
+| Historial visible | 30 días | 90 días | 180 días | 730 días | Ilimitado |
+| Almacenamiento | 50 MB | 100 MB | 250 MB | 2,048 MB | 10,240 MB |
 
-Estos límites **sí se validan en el backend**: al superarlos la API responde `402 plan_limit_reached` con `metric`, `limit` y `current`. `-1` significa ilimitado.
+Estos límites **sí se validan en el backend**: al superarlos la API responde `402 plan_limit_reached` con `metric`, `limit` y `current`. `-1` significa ilimitado. «Admins/otros» es `users − collectors`: no existe una métrica separada de admins.
+
+\* Sucursales existe en `plan_limits` pero no hay módulo implementado; no debe anunciarse como funcionalidad.
 
 ## 3. Módulos del producto
 
-Los módulos core están disponibles en todos los planes; Caja, Cobros y reportes avanzados se habilitan por `plan_modules` y el backend los bloquea con `module_not_in_plan` si el plan no los incluye. Lo que cambia además son los límites de la sección 2.
+Los módulos core están disponibles en todos los planes; Cobranza básica, Equipo, Caja, Cobranza avanzada y Reportes se habilitan por `plan_modules` y el backend los bloquea con `module_not_in_plan` si el plan no los incluye. Lo que cambia además son los límites de la sección 2.
+
+| Módulo (key) | Gratis | Solo | Starter | Professional | Business | Precio suelto |
+| --- | --- | --- | --- | --- | --- | --- |
+| Operación financiera (`core`) | ✓ | ✓ | ✓ | ✓ | ✓ | base |
+| Gestión de clientes (`clients`) | ✓ | ✓ | ✓ | ✓ | ✓ | base |
+| Equipo y roles (`team`) | — | — | ✓ | ✓ | ✓ | $3.00 / mes |
+| Cobranza básica (`collections`) | — | — | ✓ | ✓ | ✓ | — |
+| Cobranza avanzada (`cobranza_avanzada`) | — | — | Opcional $5.00 | ✓ | ✓ | $5.00 / mes |
+| Control de caja (`cash`) | — | — | Opcional $7.00 | ✓ | ✓ | $7.00 / mes |
+| Reportes y auditoría (`reports`) | — | — | Opcional $6.00 | Opcional $6.00 | ✓ | $6.00 / mes |
+
+Notas: `cobranza_avanzada` (rutas, GPS, WhatsApp) y la «bóveda» de caja están en el catálogo como roadmap, todavía sin rutas implementadas. Las exportaciones de Clientes/Préstamos/Pagos consumen `exports_per_month` sin requerir el módulo `reports`.
 
 | Módulo | Qué hace |
 | --- | --- |
@@ -53,10 +69,11 @@ Texto comercial guardado en `plans.features_json` (editable en /admin/planes):
 
 | Plan | Incluye |
 | --- | --- |
-| **Gratis** | Acceso a módulos principales · 1 usuario · hasta 25 préstamos activos · soporte por correo |
-| **Starter** | Clientes y préstamos · control de cuotas y pagos · reportes básicos · 1 usuario · soporte por correo |
-| **Professional** | Todo lo de Starter · hasta 5 usuarios · gestión de cobradores · caja y arqueos · reportes de cartera · exportaciones |
-| **Business** | Todo lo de Professional · hasta 15 usuarios · hasta 25 cobradores · mayor almacenamiento · soporte prioritario |
+| **Gratis** | 30 clientes · 15 préstamos activos · 1 usuario · 50 MB de almacenamiento · 2 exportaciones al mes · 30 días de historial |
+| **Solo** | 100 clientes · 50 préstamos activos · 1 usuario · 100 MB de almacenamiento · 5 exportaciones al mes · 90 días de historial |
+| **Starter** | 200 clientes · 100 préstamos activos · 2 usuarios: 1 admin + 1 cobrador · cobranza básica · 250 MB · 10 exportaciones · 180 días de historial |
+| **Professional** | 1,000 clientes · 500 préstamos activos · 8 usuarios: 3 admins + 5 cobradores · cobranza avanzada y control de caja incluidos · 2 GB · 50 exportaciones · 730 días de historial |
+| **Business** | Clientes y préstamos ilimitados · usuarios y cobradores ilimitados · todos los módulos incluidos · 10 GB · exportaciones e historial ilimitados |
 
 > Ojo: `features_json` es texto de marketing. Lo que el backend aplica son los módulos y límites. «Roles personalizados» y «sucursales» no están implementados y no deben prometerse.
 
@@ -86,7 +103,7 @@ Solicitud de plan  ──►  pendiente  ──►  el administrador verifica el
 
 | Referencia | Entrada | Media | Alta |
 | --- | --- | --- | --- |
-| **Credibas** | $9.90 | $24.90 | $49.90 |
+| **Credibas** | $10.00 | $14.90–$39.90 | $79.90 |
 | Prestafolio (LatAm) | $10 | $25 | $50 |
 | PrestaLider (Nicaragua) | ≈ $25 | ≈ $50 | ≈ $75–100 |
 | LoanTabs | $9.99–12.99 | $19.99–24.99 | $54.99–69.99 |

@@ -2275,35 +2275,6 @@
   margin-top: var(--space-3);
 }
 
-/* La lista de clientes mantiene la tabla en móvil y deja la paginación fija. */
-.client-list-wrap {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.client-table-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--accent) transparent;
-}
-
-.client-table-scroll::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-.client-table-scroll::-webkit-scrollbar-thumb {
-  border-width: 1px;
-}
-
-.client-list-wrap > .pagination {
-  flex: none;
-}
-
 /* Resumen de estado en la fila de clientes. */
 .client-table-summary {
   display: flex;
@@ -2602,7 +2573,11 @@
 
   .app-shell .table th,
   .app-shell .table td {
-    padding: 0.28rem 0.35rem;
+    padding: 0.28rem 0.24rem;
+  }
+
+  .app-shell .table .cell-actions .row {
+    gap: 0.2rem !important;
   }
 
   .app-shell .table th {
@@ -2615,6 +2590,15 @@
     position: static;
     left: auto;
     z-index: auto;
+  }
+
+  /* Sin columna anclada en móvil, la cabecera vuelve al mismo fondo que el resto. */
+  .app-shell .table th:first-child {
+    background: var(--surface-1);
+  }
+
+  .app-shell .table td:first-child {
+    background: transparent;
   }
 
   .app-shell .table td:first-child .cell-strong {
@@ -2643,7 +2627,7 @@
   /* Se conserva un área táctil cómoda aunque el icono sea compacto. */
   .app-shell .table .cell-actions .icon-button::before {
     position: absolute;
-    inset: -6px;
+    inset: -3px;
     content: '';
   }
 

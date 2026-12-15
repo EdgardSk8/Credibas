@@ -140,9 +140,9 @@ export function AdminOrganizationsPage() {
                   <th>Negocio</th>
                   <th>Propietario</th>
                   <th>Suscripción</th>
-                  <th className="text-right">Miembros</th>
-                  <th className="text-right">Clientes</th>
-                  <th className="text-right">Cartera</th>
+                  <th>Miembros</th>
+                  <th>Clientes</th>
+                  <th>Cartera</th>
                   <th>Estado</th>
                   <th>Acciones</th>
                 </tr>
@@ -170,9 +170,9 @@ export function AdminOrganizationsPage() {
                         <span style={{ fontSize: 10, color: 'var(--text-faint)' }}>{org.subscriptionStatus}</span>
                       </div>
                     </td>
-                    <td className="text-right numeric">{org.membersCount}</td>
-                    <td className="text-right numeric">{org.clientsCount}</td>
-                    <td className="text-right numeric">{money(org.portfolioOutstandingCents, org.currency)}</td>
+                    <td className="numeric">{org.membersCount}</td>
+                    <td className="numeric">{org.clientsCount}</td>
+                    <td className="numeric">{money(org.portfolioOutstandingCents, org.currency)}</td>
                     <td>
                       <Badge tone={org.status === 'active' ? 'success' : org.status === 'suspended' ? 'warning' : 'neutral'}>
                         {org.status}

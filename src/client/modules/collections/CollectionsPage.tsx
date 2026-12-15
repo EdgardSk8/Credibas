@@ -251,7 +251,7 @@ export function CollectionsPage() {
                     <th>Préstamo</th>
                     <th>Cuota</th>
                     <th>Vence</th>
-                    <th className="text-right">Pendiente</th>
+                    <th>Pendiente</th>
                     <th>Cobrador</th>
                     <th>Estado</th>
                   </tr>
@@ -263,7 +263,7 @@ export function CollectionsPage() {
                       <td className="mono" style={{ fontSize: 12 }}>{item.loanCode}</td>
                       <td className="numeric">#{String(item.number).padStart(2, '0')}</td>
                       <td>{dateShort(item.dueDate)}</td>
-                      <td className="text-right numeric">{money(item.outstandingCents, item.currency)}</td>
+                      <td className="numeric">{money(item.outstandingCents, item.currency)}</td>
                       <td style={{ fontSize: 12 }}>{item.collectorName ?? 'Sin asignar'}</td>
                       <td>
                         {item.overdue ? <Badge tone="danger" dot>Vencida</Badge> : <Badge tone="neutral" dot>Próxima</Badge>}
@@ -314,7 +314,7 @@ export function CollectionsPage() {
                     <th>Cliente</th>
                     <th>Préstamo</th>
                     <th>Cobrador</th>
-                    <th className="text-right">Vencido</th>
+                    <th>Vencido</th>
                     <th>Próximo contacto</th>
                     <th>Estado</th>
                   </tr>
@@ -325,7 +325,7 @@ export function CollectionsPage() {
                       <td className="cell-strong">{assignment.clientName}</td>
                       <td className="mono" style={{ fontSize: 12 }}>{assignment.loanCode ?? 'Sin préstamo'}</td>
                       <td>{assignment.collectorName}</td>
-                      <td className="text-right numeric" style={{ color: assignment.overdueCents > 0 ? 'var(--danger)' : undefined }}>
+                      <td className="numeric" style={{ color: assignment.overdueCents > 0 ? 'var(--danger)' : undefined }}>
                         {money(assignment.overdueCents)}
                       </td>
                       <td>{assignment.nextContactAt ? dateShort(assignment.nextContactAt) : '—'}</td>
@@ -379,7 +379,7 @@ export function CollectionsPage() {
                     <th>Tipo</th>
                     <th>Fecha</th>
                     <th>Resultado</th>
-                    <th className="text-right">Promesa</th>
+                    <th>Promesa</th>
                     <th>Registró</th>
                     <th>Notas</th>
                   </tr>
@@ -391,7 +391,7 @@ export function CollectionsPage() {
                       <td>{collectionType[activity.type] ?? activity.type}</td>
                       <td>{dateShort(activity.createdAt)}</td>
                       <td>{activity.outcome ?? '—'}</td>
-                      <td className="text-right numeric">
+                      <td className="numeric">
                         {activity.promiseAmountCents !== null ? money(activity.promiseAmountCents) : '—'}
                         {activity.promiseDate ? ` · ${dateShort(activity.promiseDate)}` : ''}
                       </td>

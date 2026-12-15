@@ -32,6 +32,7 @@ describe('catálogo de módulos y complementos', () => {
     expect(modules.map((module) => module.key).sort()).toEqual([
       'cash',
       'clients',
+      'cobranza_avanzada',
       'collections',
       'core',
       'reports',
@@ -41,7 +42,7 @@ describe('catálogo de módulos y complementos', () => {
     const core = modules.find((module) => module.key === 'core');
     expect(core?.is_core).toBe(1);
     expect(core?.dependencyKeys).toEqual(['clients']);
-    expect(core?.planKeys.sort()).toEqual(['business', 'professional', 'starter', 'trial']);
+    expect(core?.planKeys.sort()).toEqual(['business', 'professional', 'solo', 'starter', 'trial']);
   });
 
   it('siembra los complementos con topes por plan', async () => {
@@ -53,6 +54,7 @@ describe('catálogo de módulos y complementos', () => {
     ).toEqual([
       { planKey: 'business', maxQuantity: 500 },
       { planKey: 'professional', maxQuantity: 500 },
+      { planKey: 'solo', maxQuantity: 1 },
       { planKey: 'starter', maxQuantity: 500 },
     ]);
 
