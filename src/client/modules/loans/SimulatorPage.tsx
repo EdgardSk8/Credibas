@@ -1,6 +1,4 @@
 import { useMemo, useState } from 'react';
-import { Calculator } from 'lucide-react';
-import { PageHeader } from '../../components/ui/PageHeader';
 import { ScheduleTable } from '../../components/tables/ScheduleTable';
 import { LoanFormFields } from './LoanFormFields';
 import { defaultLoanForm, previewLoan, type LoanFormValues } from './loan-form';
@@ -15,107 +13,91 @@ export function SimulatorPage() {
   const preview = useMemo(() => previewLoan(values), [values]);
 
   return (
-    <>
-      <PageHeader
-        icon={<Calculator size={16} />}
-        title="Simulador de crédito"
-        description="Calcula cuotas, intereses y total a pagar antes de comprometer un desembolso. No guarda nada."
-        actions={
-          <span className="badge badge-accent">
-            <Calculator size={13} />
-            Cálculo local
-          </span>
-        }
-      />
+    <div className="dashboard-grid simulator simulator--stack">
+      <section className="card">
+        <div className="card-header">
+          <div>
+            <div className="card-title">Parámetros</div>
+            <div className="card-subtitle">Ajusta y observa el resultado al instante.</div>
+          </div>
+        </div>
+        <LoanFormFields values={values} onChange={setValues} />
+      </section>
 
-      <div className="simulator">
-        <section className="card">
-          <div className="card-header">
-            <div>
-              <div className="card-title">
-                <span className="icon-chip">
-                  <Calculator size={13} />
-                </span>
-                Parámetros
-              </div>
-              <div className="card-subtitle">Ajusta y observa el resultado al instante.</div>
+      <section className="card">
+        <div className="card-header">
+          <div>
+            <div className="card-title">
+              Resultado
+              <span className="card-title-hint">Cálculo local</span>
+            </div>
+            <div className="card-subtitle">
+              {preview.schedule
+                ? `${preview.schedule.installments.length} cuotas · tasa por período ${(preview.schedule.periodicRateBps / 100).toFixed(2)}%`
+                : 'Ajusta los datos para calcular'}
             </div>
           </div>
-          <LoanFormFields values={values} onChange={setValues} />
-        </section>
+        </div>
 
-        <section className="card">
-          <div className="card-header">
-            <div>
-              <div className="card-title">Resultado</div>
-              <div className="card-subtitle">
-                {preview.schedule
-                  ? `${preview.schedule.installments.length} cuotas · tasa por período ${(preview.schedule.periodicRateBps / 100).toFixed(2)}%`
-                  : 'Ajusta los datos para calcular'}
-              </div>
-            </div>
+        {preview.error ? (
+          <div className="alert alert-warning">
+            <span>{preview.error}</span>
           </div>
-
-          {preview.error ? (
-            <div className="alert alert-warning">
-              <span>{preview.error}</span>
+        ) : preview.schedule ? (
+          <>
+            <div className="kpi-grid simulator-kpis">
+              <div className="kpi is-accent">
+                <span className="kpi-label">Total a pagar</span>
+                <span className="kpi-value">{money(preview.schedule.totalToPayCents, currency)}</span>
+                <span className="kpi-meta">{preview.schedule.installments.length} cuotas</span>
+              </div>
+              <div className="kpi">
+                <span className="kpi-label">Capital</span>
+                <span className="kpi-value">{money(preview.schedule.totalPrincipalCents, currency)}</span>
+                <span className="kpi-meta">Monto principal</span>
+              </div>
+              <div className="kpi">
+                <span className="kpi-label">Intereses</span>
+                <span className="kpi-value">{money(preview.schedule.totalInterestCents, currency)}</span>
+                <span className="kpi-meta">Costo del crédito</span>
+              </div>
             </div>
-          ) : preview.schedule ? (
-            <>
-              <div className="simulator-totals">
-                <div className="stat">
-                  <span className="stat-label">Capital</span>
-                  <span className="stat-value" style={{ fontSize: '1.3rem' }}>
-                    {money(preview.schedule.totalPrincipalCents, currency)}
-                  </span>
-                </div>
-                <div className="stat">
-                  <span className="stat-label">Intereses</span>
-                  <span className="stat-value" style={{ fontSize: '1.3rem' }}>
-                    {money(preview.schedule.totalInterestCents, currency)}
-                  </span>
-                </div>
-                <div className="stat">
-                  <span className="stat-label">Total a pagar</span>
-                  <span className="stat-value" style={{ fontSize: '1.3rem', color: 'var(--accent-ink)' }}>
-                    {money(preview.schedule.totalToPayCents, currency)}
-                  </span>
-                </div>
-              </div>
 
-              <div className="row" style={{ gap: '1rem', marginBottom: 'var(--space-3)', flexWrap: 'wrap', fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>
-                <span>Cuota estimada: <strong style={{ color: 'var(--text)' }}>{money(preview.schedule.installments[0]?.totalCents ?? 0, currency)}</strong></span>
-                <span>
-                  Tasa anualizada aproximada:{' '}
-                  <strong style={{ color: 'var(--text)' }}>{formatMoney(preview.schedule.annualizedRateBps / 100, 'USD', { withSymbol: false })}%</strong>
-                </span>
-                {preview.schedule.totalFeeCents > 0 && (
-                  <span>
-                    Comisión: <strong style={{ color: 'var(--text)' }}>{money(preview.schedule.totalFeeCents, currency)}</strong>
-                  </span>
-                )}
+            <div className="detail-meta" style={{ marginBottom: 'var(--space-3)' }}>
+              <div className="meta-row">
+                <span>Cuota estimada</span>
+                <strong className="numeric">{money(preview.schedule.installments[0]?.totalCents ?? 0, currency)}</strong>
               </div>
+              <div className="meta-row">
+                <span>Tasa anualizada aproximada</span>
+                <strong className="numeric">{formatMoney(preview.schedule.annualizedRateBps / 100, 'USD', { withSymbol: false })}%</strong>
+              </div>
+              {preview.schedule.totalFeeCents > 0 && (
+                <div className="meta-row">
+                  <span>Comisión</span>
+                  <strong className="numeric">{money(preview.schedule.totalFeeCents, currency)}</strong>
+                </div>
+              )}
+            </div>
 
-              <ScheduleTable
-                compact
-                currency={currency}
-                installments={preview.schedule.installments.map((installment) => ({
-                  id: String(installment.number),
-                  number: installment.number,
-                  dueDate: installment.dueDate,
-                  principalCents: installment.principalCents,
-                  interestCents: installment.interestCents,
-                  feeCents: installment.feeCents,
-                  totalCents: installment.totalCents,
-                  status: 'pending' as const,
-                  outstandingCents: installment.totalCents,
-                  paidLateFeeCents: 0,
-                }))}
-              />
-            </>
-          ) : null}
-        </section>
-      </div>
-    </>
+            <ScheduleTable
+              currency={currency}
+              installments={preview.schedule.installments.map((installment) => ({
+                id: String(installment.number),
+                number: installment.number,
+                dueDate: installment.dueDate,
+                principalCents: installment.principalCents,
+                interestCents: installment.interestCents,
+                feeCents: installment.feeCents,
+                totalCents: installment.totalCents,
+                status: 'pending' as const,
+                outstandingCents: installment.totalCents,
+                paidLateFeeCents: 0,
+              }))}
+            />
+          </>
+        ) : null}
+      </section>
+    </div>
   );
 }

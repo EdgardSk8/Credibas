@@ -8,6 +8,7 @@ import { Input, Textarea } from '../../components/ui/Field';
 import { StatusBadge } from '../../components/ui/Badge';
 import { EmptyState, TableSkeleton } from '../../components/ui/EmptyState';
 import { Pagination } from '../../components/ui/Pagination';
+import { TABLE_PAGE_SIZE, usePagination } from '../../hooks/usePagination';
 import { Modal } from '../../components/ui/Modal';
 import { PaymentModal } from './PaymentModal';
 import { api, buildQuery, errorMessage } from '../../lib/api';
@@ -48,6 +49,7 @@ export function PaymentsPage() {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<number>(TABLE_PAGE_SIZE);
   const [newOpen, setNewOpen] = useState(false);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [reverseId, setReverseId] = useState<string | null>(null);
@@ -66,7 +68,7 @@ export function PaymentsPage() {
   }, [searchParams, setSearchParams]);
 
   const query = useQuery({
-    queryKey: ['payments', debouncedSearch, method, status, from, to, page],
+    queryKey: ['payments', debouncedSearch, method, status, from, to, page, pageSize],
     queryFn: () =>
       api.get<Paginated<PaymentSummary>>(
         `/api/payments${buildQuery({
@@ -76,7 +78,7 @@ export function PaymentsPage() {
           from: from || undefined,
           to: to || undefined,
           page,
-          pageSize: 25,
+          pageSize,
         })}`,
       ),
   });
@@ -86,6 +88,8 @@ export function PaymentsPage() {
     queryFn: () => api.get<PaymentDetailResponse>(`/api/payments/${detailId}`),
     enabled: Boolean(detailId),
   });
+
+  const allocationsPage = usePagination(detailQuery.data?.payment?.allocations ?? []);
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['payments'] });
@@ -262,6 +266,10 @@ export function PaymentsPage() {
               total={query.data.total}
               pageSize={query.data.pageSize}
               onPageChange={setPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setPage(1);
+              }}
               itemLabel="pagos"
             />
           </>
@@ -322,7 +330,7 @@ export function PaymentsPage() {
             </div>
 
             <div className="table-wrap" style={{ border: 0 }}>
-              <table className="table table-compact">
+              <table className="table">
                 <thead>
                   <tr>
                     <th>Cuota</th>
@@ -333,7 +341,7 @@ export function PaymentsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {detailPayment.allocations.map((allocation, index) => (
+                  {allocationsPage.pageItems.map((allocation, index) => (
                     <tr key={`${allocation.installmentId}-${index}`}>
                       <td>#{allocation.installmentNumber || '—'}</td>
                       <td className="text-right numeric">{money(allocation.lateFeeCents, detailPayment.currency)}</td>
@@ -344,6 +352,15 @@ export function PaymentsPage() {
                   ))}
                 </tbody>
               </table>
+              <Pagination
+                page={allocationsPage.page}
+                totalPages={allocationsPage.totalPages}
+                total={allocationsPage.total}
+                pageSize={allocationsPage.pageSize}
+                onPageChange={allocationsPage.setPage}
+                onPageSizeChange={allocationsPage.setPageSize}
+                itemLabel="cuotas"
+              />
             </div>
 
             {detailPayment.notes && <p className="field-hint">Notas: {detailPayment.notes}</p>}

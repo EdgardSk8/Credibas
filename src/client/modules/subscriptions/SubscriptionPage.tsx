@@ -6,6 +6,8 @@ import { Button } from '../../components/ui/Button';
 import { StatusBadge } from '../../components/ui/Badge';
 import { LoadingBlock } from '../../components/ui/EmptyState';
 import { Modal } from '../../components/ui/Modal';
+import { Pagination } from '../../components/ui/Pagination';
+import { usePagination } from '../../hooks/usePagination';
 import { api, errorMessage } from '../../lib/api';
 import { dateShort, daysUntil, money, plural } from '../../lib/format';
 import { subscriptionStatus } from '../../lib/status';
@@ -149,6 +151,8 @@ export function SubscriptionPage() {
         '/api/subscriptions/payment-method',
       ),
   });
+
+  const invoicesPage = usePagination(invoicesQuery.data?.items ?? []);
 
   const subscription = subscriptionQuery.data?.subscription;
   const plans = plansQuery.data?.items ?? [];
@@ -402,7 +406,7 @@ export function SubscriptionPage() {
               <p className="field-hint">Aún no hay facturas generadas.</p>
             ) : (
               <div className="table-wrap" style={{ border: 0 }}>
-                <table className="table table-compact">
+                <table className="table">
                   <thead>
                     <tr>
                       <th>Número</th>
@@ -413,7 +417,7 @@ export function SubscriptionPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {invoicesQuery.data?.items.map((invoice) => (
+                    {invoicesPage.pageItems.map((invoice) => (
                       <tr key={invoice.id}>
                         <td className="mono" style={{ fontSize: 12 }}>{invoice.number}</td>
                         <td>{dateShort(invoice.issuedAt)}</td>
@@ -424,6 +428,15 @@ export function SubscriptionPage() {
                     ))}
                   </tbody>
                 </table>
+                <Pagination
+                  page={invoicesPage.page}
+                  totalPages={invoicesPage.totalPages}
+                  total={invoicesPage.total}
+                  pageSize={invoicesPage.pageSize}
+                  onPageChange={invoicesPage.setPage}
+                  onPageSizeChange={invoicesPage.setPageSize}
+                  itemLabel="facturas"
+                />
               </div>
             )}
           </section>

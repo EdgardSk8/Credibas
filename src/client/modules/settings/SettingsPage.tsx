@@ -16,12 +16,13 @@ import {
   UserPlus,
   Users,
 } from 'lucide-react';
-import { PageHeader } from '../../components/ui/PageHeader';
 import { Button } from '../../components/ui/Button';
 import { Checkbox, Input, Select } from '../../components/ui/Field';
 import { Badge } from '../../components/ui/Badge';
 import { EmptyState, LoadingBlock } from '../../components/ui/EmptyState';
 import { Modal } from '../../components/ui/Modal';
+import { Pagination } from '../../components/ui/Pagination';
+import { usePagination } from '../../hooks/usePagination';
 import { api, errorMessage } from '../../lib/api';
 import { dateTime, relativeTime, plural } from '../../lib/format';
 import { roleLabel, subscriptionStatus } from '../../lib/status';
@@ -206,6 +207,8 @@ export function SettingsPage() {
     enabled: tab === 'audit' && hasPermission(PERMISSIONS.auditRead),
   });
 
+  const membersPage = usePagination(membersQuery.data?.items ?? []);
+
   useEffect(() => {
     const data = orgQuery.data;
     if (!data?.organization) return;
@@ -356,18 +359,6 @@ export function SettingsPage() {
 
   return (
     <>
-      <PageHeader
-        icon={<Settings2 size={16} />}
-        title="Configuración"
-        description="Datos del negocio, políticas de cobro y equipo de trabajo."
-        actions={
-          <Badge tone="accent">
-            <ShieldCheck size={13} />
-            Plan {orgQuery.data.plan ? planDisplayName(orgQuery.data.plan) : orgQuery.data.limits.planKey}
-          </Badge>
-        }
-      />
-
       <div className="toolbar">
         <div className="tabs" role="tablist">
           <button type="button" role="tab" className="tab" aria-selected={tab === 'business'} onClick={() => setTab('business')}>
@@ -394,6 +385,10 @@ export function SettingsPage() {
             Apariencia
           </button>
         </div>
+        <Badge tone="accent">
+          <ShieldCheck size={13} />
+          Plan {orgQuery.data.plan ? planDisplayName(orgQuery.data.plan) : orgQuery.data.limits.planKey}
+        </Badge>
       </div>
 
       {tab === 'business' && (
@@ -611,7 +606,7 @@ export function SettingsPage() {
             <EmptyState icon={<Users size={20} />} title="Sin miembros" description="Invita a tu equipo para colaborar." />
           ) : (
             <div className="table-wrap" style={{ border: 0 }}>
-              <table className="table table-compact">
+              <table className="table">
                 <thead>
                   <tr>
                     <th>Miembro</th>
@@ -622,7 +617,7 @@ export function SettingsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {membersQuery.data?.items.map((member) => (
+                  {membersPage.pageItems.map((member) => (
                     <tr key={member.memberId}>
                       <td>
                         <div style={{ display: 'grid' }}>
@@ -669,6 +664,15 @@ export function SettingsPage() {
                   ))}
                 </tbody>
               </table>
+              <Pagination
+                page={membersPage.page}
+                totalPages={membersPage.totalPages}
+                total={membersPage.total}
+                pageSize={membersPage.pageSize}
+                onPageChange={membersPage.setPage}
+                onPageSizeChange={membersPage.setPageSize}
+                itemLabel="miembros"
+              />
             </div>
           )}
 

@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDownLeft, ArrowRightLeft, ArrowUpRight, History, Landmark, Lock, Plus, Unlock } from 'lucide-react';
-import { PageHeader } from '../../components/ui/PageHeader';
+import { ArrowDownLeft, ArrowUpRight, Landmark, Lock, Plus } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { ColumnSelector } from '../../components/ui/ColumnSelector';
 import { Input, Select, Textarea } from '../../components/ui/Field';
 import { Badge } from '../../components/ui/Badge';
 import { EmptyState, LoadingBlock } from '../../components/ui/EmptyState';
 import { Modal } from '../../components/ui/Modal';
+import { Pagination } from '../../components/ui/Pagination';
+import { usePagination } from '../../hooks/usePagination';
 import { api, errorMessage } from '../../lib/api';
 import { dateTime, money, currencyLabel } from '../../lib/format';
 import { cashCategory } from '../../lib/status';
@@ -62,6 +63,9 @@ export function CashPage() {
     queryFn: () => api.get<{ items: CashMovementSummary[] }>(`/api/cash/registers/${register?.id}/movements`),
     enabled: Boolean(register?.id),
   });
+
+  const movementsPage = usePagination(movementsQuery.data?.items ?? []);
+  const historyPage = usePagination(historyQuery.data?.items ?? []);
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['cash-current'] });
@@ -143,27 +147,7 @@ export function CashPage() {
 
   return (
     <>
-      <PageHeader
-        icon={<Landmark size={16} />}
-        title="Caja"
-        description="Controla el efectivo del día con apertura, movimientos y arqueo al cierre."
-        actions={
-          hasPermission(PERMISSIONS.cashClose) && (
-            <>
-              {!register ? (
-                <Button variant="primary" icon={<Unlock size={16} />} onClick={() => setOpenModal(true)}>
-                  Abrir caja
-                </Button>
-              ) : (
-                <Button variant="secondary" icon={<Lock size={16} />} onClick={() => setCloseModal(true)}>
-                  Cerrar caja
-                </Button>
-              )}
-            </>
-          )
-        }
-      />
-
+      <div className="dashboard-grid dashboard-grid--single">
       {!register ? (
         <section className="card">
           <EmptyState
@@ -203,7 +187,7 @@ export function CashPage() {
             </div>
             <div className="kpi">
               <span className="kpi-label">Abierta desde</span>
-              <span className="kpi-value" style={{ fontSize: '1.1rem' }}>{dateTime(register.openedAt)}</span>
+              <span className="kpi-value">{dateTime(register.openedAt)}</span>
               <span className="kpi-meta">{register.openedByName}</span>
             </div>
           </div>
@@ -211,12 +195,7 @@ export function CashPage() {
           <section className="card">
             <div className="card-header">
               <div>
-                <div className="card-title">
-                  <span className="icon-chip">
-                    <ArrowRightLeft size={13} />
-                  </span>
-                  Movimientos de la caja
-                </div>
+                <div className="card-title">Movimientos de la caja</div>
                 <div className="card-subtitle">Cada cobro y desembolso queda vinculado a su operación.</div>
               </div>
               <div className="row" style={{ gap: '0.4rem', flexWrap: 'wrap' }}>
@@ -231,6 +210,11 @@ export function CashPage() {
                     Movimiento manual
                   </Button>
                 )}
+                {hasPermission(PERMISSIONS.cashClose) && (
+                  <Button variant="secondary" size="sm" icon={<Lock size={14} />} onClick={() => setCloseModal(true)}>
+                    Cerrar caja
+                  </Button>
+                )}
               </div>
             </div>
 
@@ -240,7 +224,7 @@ export function CashPage() {
               <p className="field-hint">Sin movimientos todavía.</p>
             ) : (
               <div className="table-wrap" style={{ border: 0 }}>
-                <table className="table table-compact">
+                <table className="table">
                   <thead>
                     <tr>
                       {showColumn('time') && <th>Hora</th>}
@@ -252,7 +236,7 @@ export function CashPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {movementsQuery.data?.items.map((movement) => (
+                    {movementsPage.pageItems.map((movement) => (
                       <tr key={movement.id}>
                         {showColumn('time') && <td>{dateTime(movement.createdAt)}</td>}
                         {showColumn('type') && (
@@ -281,26 +265,30 @@ export function CashPage() {
                     ))}
                   </tbody>
                 </table>
+                <Pagination
+                  page={movementsPage.page}
+                  totalPages={movementsPage.totalPages}
+                  total={movementsPage.total}
+                  pageSize={movementsPage.pageSize}
+                  onPageChange={movementsPage.setPage}
+                  onPageSizeChange={movementsPage.setPageSize}
+                  itemLabel="movimientos"
+                />
               </div>
             )}
           </section>
         </>
       )}
 
-      <section className="card" style={{ marginTop: 'var(--space-4)' }}>
+      <section className="card">
         <div className="card-header">
-          <div className="card-title">
-            <span className="icon-chip">
-              <History size={13} />
-            </span>
-            Historial de cajas
-          </div>
+          <div className="card-title">Historial de cajas</div>
         </div>
         {(historyQuery.data?.items.length ?? 0) === 0 ? (
           <p className="field-hint">Aún no hay cajas registradas.</p>
         ) : (
           <div className="table-wrap" style={{ border: 0 }}>
-            <table className="table table-compact">
+            <table className="table">
               <thead>
                 <tr>
                   <th>Apertura</th>
@@ -313,7 +301,7 @@ export function CashPage() {
                 </tr>
               </thead>
               <tbody>
-                {historyQuery.data?.items.map((item) => (
+                {historyPage.pageItems.map((item) => (
                   <tr key={item.id}>
                     <td>{dateTime(item.openedAt)}</td>
                     <td>{item.closedAt ? dateTime(item.closedAt) : '—'}</td>
@@ -337,9 +325,19 @@ export function CashPage() {
                 ))}
               </tbody>
             </table>
+            <Pagination
+              page={historyPage.page}
+              totalPages={historyPage.totalPages}
+              total={historyPage.total}
+              pageSize={historyPage.pageSize}
+              onPageChange={historyPage.setPage}
+              onPageSizeChange={historyPage.setPageSize}
+              itemLabel="cajas"
+            />
           </div>
         )}
       </section>
+      </div>
 
       <Modal
         open={openModal}

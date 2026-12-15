@@ -2,6 +2,8 @@ import type { InstallmentSummary } from '@shared/types';
 import type { Currency } from '@shared/finance/types';
 import { money, dateShort } from '../../lib/format';
 import { StatusBadge } from '../ui/Badge';
+import { Pagination } from '../ui/Pagination';
+import { usePagination } from '../../hooks/usePagination';
 import { installmentStatus } from '../../lib/status';
 
 interface ScheduleTableProps {
@@ -9,37 +11,36 @@ interface ScheduleTableProps {
     Pick<InstallmentSummary, 'id' | 'number' | 'dueDate' | 'principalCents' | 'interestCents' | 'feeCents' | 'totalCents' | 'status' | 'outstandingCents' | 'paidLateFeeCents'>
   >;
   currency: Currency;
-  compact?: boolean;
-  centered?: boolean;
 }
 
-export function ScheduleTable({ installments, currency, compact = false, centered = false }: ScheduleTableProps) {
-  const align = centered ? '' : 'text-right';
+export function ScheduleTable({ installments, currency }: ScheduleTableProps) {
+  const pageData = usePagination(installments);
+
   return (
     <div className="table-wrap" style={{ border: 0 }}>
-      <table className={`table ${compact ? 'table-compact' : ''} ${centered ? 'table-centered' : ''}`}>
+      <table className="table">
         <thead>
           <tr>
             <th>#</th>
             <th>Vence</th>
-            <th className={align}>Capital</th>
-            <th className={align}>Interés</th>
-            <th className={align}>Comisión</th>
-            <th className={align}>Cuota</th>
-            <th className={align}>Pendiente</th>
+            <th>Capital</th>
+            <th>Interés</th>
+            <th>Comisión</th>
+            <th>Cuota</th>
+            <th>Pendiente</th>
             <th>Estado</th>
           </tr>
         </thead>
         <tbody>
-          {installments.map((installment) => (
+          {pageData.pageItems.map((installment) => (
             <tr key={installment.id}>
               <td className="numeric">{String(installment.number).padStart(2, '0')}</td>
               <td>{dateShort(installment.dueDate)}</td>
-              <td className={`${align} numeric`}>{money(installment.principalCents, currency)}</td>
-              <td className={`${align} numeric`}>{money(installment.interestCents, currency)}</td>
-              <td className={`${align} numeric`}>{money(installment.feeCents, currency)}</td>
-              <td className={`${align} numeric cell-strong`}>{money(installment.totalCents, currency)}</td>
-              <td className={`${align} numeric`}>{money(installment.outstandingCents, currency)}</td>
+              <td className="numeric">{money(installment.principalCents, currency)}</td>
+              <td className="numeric">{money(installment.interestCents, currency)}</td>
+              <td className="numeric">{money(installment.feeCents, currency)}</td>
+              <td className="numeric cell-strong">{money(installment.totalCents, currency)}</td>
+              <td className="numeric">{money(installment.outstandingCents, currency)}</td>
               <td>
                 <StatusBadge map={installmentStatus} value={installment.status} />
               </td>
@@ -47,6 +48,15 @@ export function ScheduleTable({ installments, currency, compact = false, centere
           ))}
         </tbody>
       </table>
+      <Pagination
+        page={pageData.page}
+        totalPages={pageData.totalPages}
+        total={pageData.total}
+        pageSize={pageData.pageSize}
+        onPageChange={pageData.setPage}
+        onPageSizeChange={pageData.setPageSize}
+        itemLabel="cuotas"
+      />
     </div>
   );
 }

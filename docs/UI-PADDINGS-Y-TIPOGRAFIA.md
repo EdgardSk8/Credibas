@@ -47,8 +47,18 @@ se redondea al entero siguiente (`16px`) y se escribe en `rem` (`1.067rem`).
 ## Tablas
 
 El diseño de la tabla del panel (`.dashboard-table`) se replica en las demás vistas
-mediante la clase genérica `.table` (sin reutilizar las clases del panel):
+mediante la clase genérica `.table` (sin reutilizar las clases del panel). **Todas las
+tablas de la app usan únicamente `className="table"`**; las antiguas variantes
+(`table-compact`, `table-centered`, `table-first-left`, `client-table`) quedaron
+unificadas en `.table`:
 
+- Alineación de referencia (tabla de clientes): **todo centrado** excepto la primera
+  columna y `.cell-contact`, que van a la izquierda; `.cell-actions` centrada.
+- Todas las tablas muestran paginación (componente `Pagination`) con un selector de
+  filas por página: **10, 20, 50 y 100** (por defecto 10). Al cambiar el tamaño se
+  vuelve a la página 1. El contenedor `.table-wrap` es flex en columna y la barra
+  `.pagination` se ancla al fondo (`margin-top: auto`); las vistas de listado ocupan
+  toda la altura disponible para que la barra no suba cuando hay pocos datos.
 - Datos y cabecera a **12px**; cabecera `font-weight: 600`, color `--text-faint`,
   fondo `--surface-1`, sin mayúsculas forzadas ni `letter-spacing`.
 - Celdas con `padding: 0.333rem 0.467rem` (5px / 7px), `line-height: 1.4`, texto en
@@ -58,8 +68,11 @@ mediante la clase genérica `.table` (sin reutilizar las clases del panel):
   que el borde no desaparezca al hacer scroll.
 - `.table-wrap`: borde, radio `--radius-lg` y fondo `--surface-1` (actúa como tarjeta),
   barra de scroll fina (`6px`) y `overscroll-behavior: contain`.
-- Cuando la tabla ya vive dentro de una `.card` (cobros, caja, reportes, suscripción),
+- Cuando la tabla ya vive dentro de una `.card` (caja, reportes, suscripción),
   `.card > .table-wrap` no repite borde, radio ni fondo.
+- Las vistas de listado (clientes, préstamos, cuotas, pagos y cobros) ponen
+  `.table-wrap` directamente bajo la toolbar, sin `.card` intermedia, para que la
+  tabla ocupe todo el ancho disponible.
 - Todas las filas de datos tienen la misma altura mínima (`32px`), con
   `white-space: nowrap` para que no se partan en dos líneas; si la tabla no cabe a lo
   ancho, se desplaza horizontalmente dentro de `.table-wrap`.

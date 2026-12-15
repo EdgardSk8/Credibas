@@ -5,6 +5,8 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { Button } from '../../components/ui/Button';
 import { LoadingBlock } from '../../components/ui/EmptyState';
 import { Modal } from '../../components/ui/Modal';
+import { Pagination } from '../../components/ui/Pagination';
+import { usePagination } from '../../hooks/usePagination';
 import { Textarea } from '../../components/ui/Field';
 import { api, errorMessage } from '../../lib/api';
 import { dateShort, money, plural } from '../../lib/format';
@@ -68,6 +70,9 @@ export function AdminRequestsPage() {
     }
   };
 
+  const items = query.data?.items ?? [];
+  const pageItems = usePagination(items);
+
   if (query.isLoading) return <LoadingBlock label="Cargando solicitudes…" />;
   if (query.isError) {
     return (
@@ -76,8 +81,6 @@ export function AdminRequestsPage() {
       </div>
     );
   }
-
-  const items = query.data?.items ?? [];
 
   return (
     <>
@@ -92,7 +95,7 @@ export function AdminRequestsPage() {
           <p className="field-hint">No hay solicitudes pendientes.</p>
         ) : (
           <div className="table-wrap" style={{ border: 0 }}>
-            <table className="table table-compact">
+            <table className="table">
               <thead>
                 <tr>
                   <th>Organización</th>
@@ -105,7 +108,7 @@ export function AdminRequestsPage() {
                 </tr>
               </thead>
               <tbody>
-                {items.map((request) => (
+                {pageItems.pageItems.map((request) => (
                   <tr key={request.id}>
                     <td className="cell-strong">{request.orgName}</td>
                     <td>
@@ -161,6 +164,15 @@ export function AdminRequestsPage() {
                 ))}
               </tbody>
             </table>
+            <Pagination
+              page={pageItems.page}
+              totalPages={pageItems.totalPages}
+              total={pageItems.total}
+              pageSize={pageItems.pageSize}
+              onPageChange={pageItems.setPage}
+              onPageSizeChange={pageItems.setPageSize}
+              itemLabel="solicitudes"
+            />
           </div>
         )}
       </section>

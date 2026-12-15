@@ -9,20 +9,24 @@ import { StatusBadge } from '../../components/ui/Badge';
 import { EmptyState, TableSkeleton } from '../../components/ui/EmptyState';
 import { Pagination } from '../../components/ui/Pagination';
 import { api, buildQuery, errorMessage } from '../../lib/api';
-import { money, dateShort, currencyLabel } from '../../lib/format';
+import { money, dateShort } from '../../lib/format';
 import { useLoanDetailModal } from './LoanDetailModal';
 import { loanStatus } from '../../lib/status';
 import { useAuth } from '../../hooks/useAuth';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { useHiddenColumns } from '../../hooks/useHiddenColumns';
+import { TABLE_PAGE_SIZE } from '../../hooks/usePagination';
 import { PERMISSIONS } from '@shared/rbac';
 import type { LoanSummary, Paginated } from '@shared/types';
 
 const LOAN_COLUMNS = [
   { key: 'loan', label: 'Préstamo' },
+  { key: 'date', label: 'Fecha' },
+  { key: 'installments', label: 'Cuotas' },
   { key: 'client', label: 'Cliente' },
   { key: 'capital', label: 'Capital' },
   { key: 'total', label: 'Total' },
+  { key: 'increase', label: '% Aumento' },
   { key: 'outstanding', label: 'Pendiente' },
   { key: 'overdue', label: 'Vencido' },
   // Oculta temporalmente la columna "Progreso".
@@ -31,23 +35,29 @@ const LOAN_COLUMNS = [
 
 const HIDDEN_COLUMNS_KEY = 'credibas.loans.hiddenColumns';
 
+function increasePercent(principalCents: number, totalCents: number): string {
+  if (principalCents <= 0) return '—';
+  const percent = ((totalCents - principalCents) / principalCents) * 100;
+  return `${percent.toLocaleString('es-NI', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+}
+
 export function LoansPage() {
-  const { activeMembership, hasPermission } = useAuth();
+  const { hasPermission } = useAuth();
   const { openLoanDetail } = useLoanDetailModal();
-  const currency = activeMembership?.currency ?? 'NIO';
 
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('all');
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<number>(TABLE_PAGE_SIZE);
   const { hidden: hiddenColumns, isVisible: showColumn, toggle: toggleColumn, reset: resetColumns } =
     useHiddenColumns(HIDDEN_COLUMNS_KEY, LOAN_COLUMNS);
   const debouncedSearch = useDebouncedValue(search);
 
   const query = useQuery({
-    queryKey: ['loans', debouncedSearch, status, page],
+    queryKey: ['loans', debouncedSearch, status, page, pageSize],
     queryFn: () =>
       api.get<Paginated<LoanSummary>>(
-        `/api/loans${buildQuery({ search: debouncedSearch, status: status === 'all' ? undefined : status, page, pageSize: 20 })}`,
+        `/api/loans${buildQuery({ search: debouncedSearch, status: status === 'all' ? undefined : status, page, pageSize })}`,
       ),
   });
 
@@ -127,13 +137,16 @@ export function LoansPage() {
           </div>
         ) : query.data && query.data.items.length > 0 ? (
           <>
-            <table className="table table-centered table-first-left">
+            <table className="table">
               <thead>
                 <tr>
                   {showColumn('loan') && <th>Préstamo</th>}
+                  {showColumn('date') && <th>Fecha</th>}
+                  {showColumn('installments') && <th>Cuotas</th>}
                   {showColumn('client') && <th>Cliente</th>}
                   {showColumn('capital') && <th>Capital</th>}
                   {showColumn('total') && <th>Total</th>}
+                  {showColumn('increase') && <th>% Aumento</th>}
                   {showColumn('outstanding') && <th>Pendiente</th>}
                   {showColumn('overdue') && <th>Vencido</th>}
                   {showColumn('status') && <th>Estado</th>}
@@ -153,18 +166,20 @@ export function LoansPage() {
                           >
                             {loan.code}
                           </button>
-                          <span className="cell-meta">
-                            {dateShort(loan.disbursementDate)} · {loan.installmentCount} cuotas
-                          </span>
                         </div>
                       </td>
                     )}
+                    {showColumn('date') && <td className="numeric">{dateShort(loan.disbursementDate)}</td>}
+                    {showColumn('installments') && <td className="numeric">{loan.installmentCount}</td>}
                     {showColumn('client') && <td className="cell-strong">{loan.clientName}</td>}
                     {showColumn('capital') && (
                       <td className="numeric">{money(loan.principalCents, loan.currency)}</td>
                     )}
                     {showColumn('total') && (
                       <td className="numeric">{money(loan.totalToPayCents, loan.currency)}</td>
+                    )}
+                    {showColumn('increase') && (
+                      <td className="numeric">{increasePercent(loan.principalCents, loan.totalToPayCents)}</td>
                     )}
                     {showColumn('outstanding') && (
                       <td className="numeric cell-strong">
@@ -205,6 +220,10 @@ export function LoansPage() {
               total={query.data.total}
               pageSize={query.data.pageSize}
               onPageChange={setPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setPage(1);
+              }}
               itemLabel="préstamos"
             />
           </>
@@ -225,10 +244,6 @@ export function LoansPage() {
           />
         )}
       </div>
-
-      <p className="field-hint" style={{ marginTop: '0.75rem' }}>
-        Moneda principal del negocio: {currencyLabel(currency)}. Cada préstamo conserva su moneda original.
-      </p>
     </>
   );
 }

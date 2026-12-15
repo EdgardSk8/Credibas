@@ -5,6 +5,8 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { Button } from '../../components/ui/Button';
 import { LoadingBlock } from '../../components/ui/EmptyState';
 import { Modal } from '../../components/ui/Modal';
+import { Pagination } from '../../components/ui/Pagination';
+import { usePagination } from '../../hooks/usePagination';
 import { Checkbox, Input, Select, Textarea } from '../../components/ui/Field';
 import { api, errorMessage } from '../../lib/api';
 import { money } from '../../lib/format';
@@ -220,6 +222,11 @@ export function AdminCatalogPage() {
     }
   };
 
+  const modules = query.data?.modules ?? [];
+  const addons = query.data?.addons ?? [];
+  const modulesPage = usePagination(modules);
+  const addonsPage = usePagination(addons);
+
   if (query.isLoading) return <LoadingBlock label="Cargando catálogo…" />;
   if (query.isError) {
     return (
@@ -229,8 +236,6 @@ export function AdminCatalogPage() {
     );
   }
 
-  const modules = query.data?.modules ?? [];
-  const addons = query.data?.addons ?? [];
   const metricLabel = (metric: string) => METRICS.find((item) => item.value === metric)?.label ?? metric;
 
   const toggleInArray = (values: string[], value: string) =>
@@ -256,7 +261,7 @@ export function AdminCatalogPage() {
         </div>
 
         <div className="table-wrap" style={{ border: 0 }}>
-          <table className="table table-compact">
+          <table className="table">
             <thead>
               <tr>
                 <th>Módulo</th>
@@ -270,7 +275,7 @@ export function AdminCatalogPage() {
               </tr>
             </thead>
             <tbody>
-              {modules.map((module) => (
+              {modulesPage.pageItems.map((module) => (
                 <tr key={module.id}>
                   <td className="cell-strong">
                     {module.name}
@@ -299,6 +304,15 @@ export function AdminCatalogPage() {
               ))}
             </tbody>
           </table>
+          <Pagination
+            page={modulesPage.page}
+            totalPages={modulesPage.totalPages}
+            total={modulesPage.total}
+            pageSize={modulesPage.pageSize}
+            onPageChange={modulesPage.setPage}
+            onPageSizeChange={modulesPage.setPageSize}
+            itemLabel="módulos"
+          />
         </div>
       </section>
 
@@ -314,7 +328,7 @@ export function AdminCatalogPage() {
         </div>
 
         <div className="table-wrap" style={{ border: 0 }}>
-          <table className="table table-compact">
+          <table className="table">
             <thead>
               <tr>
                 <th>Complemento</th>
@@ -327,7 +341,7 @@ export function AdminCatalogPage() {
               </tr>
             </thead>
             <tbody>
-              {addons.map((addon) => (
+              {addonsPage.pageItems.map((addon) => (
                 <tr key={addon.id}>
                   <td className="cell-strong">{addon.name}</td>
                   <td>
@@ -354,6 +368,15 @@ export function AdminCatalogPage() {
               ))}
             </tbody>
           </table>
+          <Pagination
+            page={addonsPage.page}
+            totalPages={addonsPage.totalPages}
+            total={addonsPage.total}
+            pageSize={addonsPage.pageSize}
+            onPageChange={addonsPage.setPage}
+            onPageSizeChange={addonsPage.setPageSize}
+            itemLabel="complementos"
+          />
         </div>
       </section>
 

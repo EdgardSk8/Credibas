@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { TABLE_PAGE_SIZES } from '../../hooks/usePagination';
 
 interface PaginationProps {
   page: number;
@@ -6,18 +7,48 @@ interface PaginationProps {
   total: number;
   pageSize: number;
   onPageChange: (page: number) => void;
+  onPageSizeChange?: (pageSize: number) => void;
+  pageSizeOptions?: readonly number[];
   itemLabel?: string;
 }
 
-export function Pagination({ page, totalPages, total, pageSize, onPageChange, itemLabel = 'registros' }: PaginationProps) {
+export function Pagination({
+  page,
+  totalPages,
+  total,
+  pageSize,
+  onPageChange,
+  onPageSizeChange,
+  pageSizeOptions = TABLE_PAGE_SIZES,
+  itemLabel = 'registros',
+}: PaginationProps) {
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const to = Math.min(total, page * pageSize);
 
   return (
     <div className="pagination">
-      <span className="pagination-summary">
-        Mostrando {from}–{to} de {total} {itemLabel}
-      </span>
+      <div className="pagination-meta">
+        {onPageSizeChange && (
+          <label className="pagination-size">
+            <span>Mostrar</span>
+            <select
+              value={pageSize}
+              onChange={(event) => onPageSizeChange(Number(event.target.value))}
+              aria-label="Registros por página"
+            >
+              {pageSizeOptions.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
+            <span>por página</span>
+          </label>
+        )}
+        <span className="pagination-summary">
+          Mostrando {from}–{to} de {total} {itemLabel}
+        </span>
+      </div>
       <div className="pagination-controls">
         <button
           type="button"

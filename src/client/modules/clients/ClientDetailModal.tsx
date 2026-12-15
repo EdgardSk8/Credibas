@@ -20,6 +20,8 @@ import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Field';
 import { StatusBadge } from '../../components/ui/Badge';
 import { ClientStatusBadge } from '../../components/ui/ClientStatusBadge';
+import { Pagination } from '../../components/ui/Pagination';
+import { usePagination } from '../../hooks/usePagination';
 import { useToast } from '../../components/ui/Toasts';
 import { useLoanDetailModal } from '../loans/LoanDetailModal';
 import { ClientFormModal } from './ClientFormModal';
@@ -98,6 +100,7 @@ export function ClientDetailModal({ clientId, onClose, onChanged }: ClientDetail
 
   const client = query.data?.client;
   const loans = query.data?.loans ?? [];
+  const loansPage = usePagination(loans);
   const stats = client?.stats;
   const totalProfitCents = loans
     .filter((loan) => loan.status !== 'cancelled' && loan.status !== 'draft')
@@ -303,7 +306,7 @@ export function ClientDetailModal({ clientId, onClose, onChanged }: ClientDetail
                 <p className="field-hint">Este cliente todavía no tiene créditos registrados.</p>
               ) : (
                 <div className="table-wrap">
-                  <table className="table table-compact table-centered">
+                  <table className="table">
                     <thead>
                       <tr>
                         <th>Préstamo</th>
@@ -315,7 +318,7 @@ export function ClientDetailModal({ clientId, onClose, onChanged }: ClientDetail
                       </tr>
                     </thead>
                     <tbody>
-                      {loans.map((loan) => (
+                      {loansPage.pageItems.map((loan) => (
                         <tr key={loan.id}>
                           <td className="cell-strong">{loan.code}</td>
                           <td className="numeric">{money(monthlyInstallmentCents(loan), loan.currency)}</td>
@@ -341,6 +344,15 @@ export function ClientDetailModal({ clientId, onClose, onChanged }: ClientDetail
                       ))}
                     </tbody>
                   </table>
+                  <Pagination
+                    page={loansPage.page}
+                    totalPages={loansPage.totalPages}
+                    total={loansPage.total}
+                    pageSize={loansPage.pageSize}
+                    onPageChange={loansPage.setPage}
+                    onPageSizeChange={loansPage.setPageSize}
+                    itemLabel="préstamos"
+                  />
                 </div>
               )}
             </div>

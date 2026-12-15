@@ -3,6 +3,8 @@ import { Wallet } from 'lucide-react';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Button } from '../../components/ui/Button';
 import { LoadingBlock } from '../../components/ui/EmptyState';
+import { Pagination } from '../../components/ui/Pagination';
+import { usePagination } from '../../hooks/usePagination';
 import { api, errorMessage } from '../../lib/api';
 import { dateShort, money } from '../../lib/format';
 import { useToast } from '../../components/ui/Toasts';
@@ -82,11 +84,14 @@ export function AdminPaymentsPage() {
     }
   };
 
+  const upcoming = upcomingQuery.data?.items ?? [];
+  const attempts = attemptsQuery.data?.items ?? [];
+  const upcomingPage = usePagination(upcoming);
+  const attemptsPage = usePagination(attempts);
+
   if (statusQuery.isLoading) return <LoadingBlock label="Cargando pagos…" />;
 
   const status = statusQuery.data;
-  const upcoming = upcomingQuery.data?.items ?? [];
-  const attempts = attemptsQuery.data?.items ?? [];
 
   return (
     <>
@@ -147,7 +152,7 @@ export function AdminPaymentsPage() {
             <p className="field-hint">No hay cobros programados en este período.</p>
           ) : (
             <div className="table-wrap" style={{ border: 0 }}>
-              <table className="table table-compact">
+              <table className="table">
                 <thead>
                   <tr>
                     <th>Organización</th>
@@ -158,7 +163,7 @@ export function AdminPaymentsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {upcoming.map((charge) => (
+                  {upcomingPage.pageItems.map((charge) => (
                     <tr key={charge.orgId}>
                       <td>{charge.orgName}</td>
                       <td>
@@ -171,6 +176,15 @@ export function AdminPaymentsPage() {
                   ))}
                 </tbody>
               </table>
+              <Pagination
+                page={upcomingPage.page}
+                totalPages={upcomingPage.totalPages}
+                total={upcomingPage.total}
+                pageSize={upcomingPage.pageSize}
+                onPageChange={upcomingPage.setPage}
+                onPageSizeChange={upcomingPage.setPageSize}
+                itemLabel="cobros"
+              />
             </div>
           )}
         </section>
@@ -186,7 +200,7 @@ export function AdminPaymentsPage() {
             <p className="field-hint">Todavía no hay intentos de cobro automático.</p>
           ) : (
             <div className="table-wrap" style={{ border: 0 }}>
-              <table className="table table-compact">
+              <table className="table">
                 <thead>
                   <tr>
                     <th>Organización</th>
@@ -200,7 +214,7 @@ export function AdminPaymentsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {attempts.map((attempt) => (
+                  {attemptsPage.pageItems.map((attempt) => (
                     <tr key={attempt.id}>
                       <td>{attempt.orgName}</td>
                       <td>{attempt.invoiceNumber ?? '—'}</td>
@@ -220,6 +234,15 @@ export function AdminPaymentsPage() {
                   ))}
                 </tbody>
               </table>
+              <Pagination
+                page={attemptsPage.page}
+                totalPages={attemptsPage.totalPages}
+                total={attemptsPage.total}
+                pageSize={attemptsPage.pageSize}
+                onPageChange={attemptsPage.setPage}
+                onPageSizeChange={attemptsPage.setPageSize}
+                itemLabel="intentos"
+              />
             </div>
           )}
         </section>

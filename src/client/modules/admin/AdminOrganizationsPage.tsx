@@ -12,6 +12,7 @@ import { Modal } from '../../components/ui/Modal';
 import { api, buildQuery, errorMessage } from '../../lib/api';
 import { dateShort, money } from '../../lib/format';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
+import { TABLE_PAGE_SIZE } from '../../hooks/usePagination';
 import { useToast } from '../../components/ui/Toasts';
 import type { Paginated, PlanSummary } from '@shared/types';
 
@@ -41,20 +42,21 @@ export function AdminOrganizationsPage() {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('all');
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<number>(TABLE_PAGE_SIZE);
   const [editing, setEditing] = useState<AdminOrgRow | null>(null);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({ status: 'active', planKey: '', subscriptionStatus: '', trialDays: '' });
   const debouncedSearch = useDebouncedValue(search);
 
   const query = useQuery({
-    queryKey: ['admin-orgs', debouncedSearch, status, page],
+    queryKey: ['admin-orgs', debouncedSearch, status, page, pageSize],
     queryFn: () =>
       api.get<Paginated<AdminOrgRow>>(
         `/api/admin/organizations${buildQuery({
           search: debouncedSearch,
           status: status === 'all' ? undefined : status,
           page,
-          pageSize: 20,
+          pageSize,
         })}`,
       ),
   });
@@ -196,6 +198,10 @@ export function AdminOrganizationsPage() {
               total={query.data.total}
               pageSize={query.data.pageSize}
               onPageChange={setPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setPage(1);
+              }}
               itemLabel="organizaciones"
             />
           </>

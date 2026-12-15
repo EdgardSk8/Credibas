@@ -515,6 +515,14 @@
   letter-spacing: -0.01em;
 }
 
+.card-title-hint {
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--text-faint);
+}
+
 .card-title .icon-chip {
   width: 22px;
   height: 22px;
@@ -631,6 +639,8 @@ a.card .card-subtitle {
 
 /* ------------------------------------------------------------------ Tablas */
 .table-wrap {
+  display: flex;
+  flex-direction: column;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   overflow: auto;
@@ -638,6 +648,11 @@ a.card .card-subtitle {
   background: var(--surface-1);
   scrollbar-width: thin;
   scrollbar-color: var(--accent) transparent;
+}
+
+.table-wrap > .pagination {
+  flex: none;
+  margin-top: auto;
 }
 
 .table-wrap::-webkit-scrollbar {
@@ -671,7 +686,7 @@ a.card .card-subtitle {
   top: 0;
   z-index: 1;
   padding: 0.333rem 0.467rem;
-  text-align: left;
+  text-align: center;
   font-size: var(--text-xs);
   font-weight: 600;
   color: var(--text-faint);
@@ -686,8 +701,16 @@ a.card .card-subtitle {
   line-height: 1.4;
   border-bottom: 1px solid var(--border);
   color: var(--text);
+  text-align: center;
   vertical-align: middle;
   white-space: nowrap;
+}
+
+.table th:first-child,
+.table td:first-child,
+.table th.cell-contact,
+.table td.cell-contact {
+  text-align: left;
 }
 
 .table tbody tr:last-child td {
@@ -782,18 +805,21 @@ a.card .card-subtitle {
 }
 
 .table .cell-actions {
-  text-align: right;
+  text-align: center;
   white-space: nowrap;
 }
 
-.table .text-right {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
+.table .cell-actions .icon-button {
+  display: inline-grid;
 }
 
-.table-compact th,
-.table-compact td {
-  padding: 0.333rem 0.467rem;
+.table .cell-contact-value {
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.table .cell-button.cell-strong {
+  font-weight: 600;
 }
 
 .icon-chip {
@@ -1288,15 +1314,44 @@ a.card .card-subtitle {
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
   border-top: 1px solid var(--border);
+  background: var(--surface-1);
   font-size: var(--text-xs);
   color: var(--text-faint);
   flex-wrap: wrap;
+}
+
+.pagination-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.pagination-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: var(--text-xs);
+  color: var(--text-faint);
+}
+
+.pagination-size select {
+  height: 26px;
+  padding: 0 0.35rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-1);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-xs);
+  cursor: pointer;
 }
 
 .pagination-controls {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  margin-left: auto;
 }
 
 /* ------------------------------------------------------------------ Avatar */
@@ -1613,7 +1668,6 @@ a.card .card-subtitle {
   align-items: center;
   gap: 0.45rem;
   flex-wrap: wrap;
-  margin-left: auto;
 }
 
 .filters-dropdown {
@@ -2108,6 +2162,43 @@ a.card .card-subtitle {
   width: 8px;
   height: 8px;
   border-radius: 2px;
+}
+
+.bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 120px;
+}
+
+.bars-bar {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 100%;
+  min-width: 0;
+}
+
+.bars-bar > span {
+  flex: 1;
+  display: block;
+  min-height: 2px;
+  border-radius: 4px 4px 2px 2px;
+  background: var(--accent);
+}
+
+.bars-bar > span.bar-muted {
+  background: rgba(var(--ink-rgb), 0.2);
+}
+
+.bars-labels {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  margin-top: 0.35rem;
+  font-size: var(--text-xs);
+  color: var(--text-faint);
 }
 
 /* ------------------------------------------------------------------ Responsive de componentes */

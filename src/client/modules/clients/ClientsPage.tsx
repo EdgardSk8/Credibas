@@ -16,6 +16,7 @@ import { money, currencyLabel, plural } from '../../lib/format';
 import { useAuth } from '../../hooks/useAuth';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { useHiddenColumns } from '../../hooks/useHiddenColumns';
+import { TABLE_PAGE_SIZE } from '../../hooks/usePagination';
 import { PERMISSIONS } from '@shared/rbac';
 import type { ClientSummary, Paginated } from '@shared/types';
 
@@ -45,6 +46,7 @@ export function ClientsPage() {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('active');
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<number>(TABLE_PAGE_SIZE);
   const [modalOpen, setModalOpen] = useState(false);
   const { openClientDetail } = useClientDetailModal();
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -129,6 +131,7 @@ export function ClientsPage() {
       debouncedSearch,
       status,
       page,
+      pageSize,
       overdue,
       activeLoans,
       dueFrom,
@@ -144,7 +147,7 @@ export function ClientsPage() {
           search: debouncedSearch,
           status: status === 'all' ? undefined : status,
           page,
-          pageSize: 20,
+          pageSize,
           overdue: overdue ? '1' : undefined,
           activeLoans: activeLoans === 'all' ? undefined : activeLoans === 'yes' ? '1' : '0',
           dueFrom: dueFrom || undefined,
@@ -371,7 +374,7 @@ export function ClientsPage() {
         ) : query.data && query.data.items.length > 0 ? (
           <>
             <div className="client-table-scroll">
-              <table className="table client-table">
+              <table className="table">
                 <thead>
                   <tr>
                     {showColumn('client') && <th>Cliente</th>}
@@ -445,6 +448,10 @@ export function ClientsPage() {
               total={query.data.total}
               pageSize={query.data.pageSize}
               onPageChange={setPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setPage(1);
+              }}
               itemLabel="clientes"
             />
           </>

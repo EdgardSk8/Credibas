@@ -13,6 +13,8 @@ import {
   Wallet,
 } from 'lucide-react';
 import { EmptyState, LoadingBlock } from '../../components/ui/EmptyState';
+import { Pagination } from '../../components/ui/Pagination';
+import { usePagination } from '../../hooks/usePagination';
 import { api, errorMessage } from '../../lib/api';
 import { money, dateShort, dateLong, currencyLabel, plural } from '../../lib/format';
 import { useLoanDetailModal } from '../loans/LoanDetailModal';
@@ -62,6 +64,9 @@ export function DashboardPage() {
     queryKey: ['dashboard'],
     queryFn: () => api.get<DashboardMetrics>('/api/reports/dashboard'),
   });
+
+  const upcomingPage = usePagination(query.data?.upcoming ?? []);
+  const activityPage = usePagination(query.data?.recentActivity ?? []);
 
   if (query.isLoading) return <LoadingBlock label="Calculando tu cartera…" />;
   if (query.isError) {
@@ -246,7 +251,7 @@ export function DashboardPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {data.upcoming.map((item) => (
+                    {upcomingPage.pageItems.map((item) => (
                       <tr
                         key={item.installmentId}
                         role="link"
@@ -272,6 +277,17 @@ export function DashboardPage() {
                   </tbody>
                 </table>
               </div>
+            )}
+            {upcomingPage.total > 0 && (
+              <Pagination
+                page={upcomingPage.page}
+                totalPages={upcomingPage.totalPages}
+                total={upcomingPage.total}
+                pageSize={upcomingPage.pageSize}
+                onPageChange={upcomingPage.setPage}
+                onPageSizeChange={upcomingPage.setPageSize}
+                itemLabel="vencimientos"
+              />
             )}
           </section>
 
@@ -299,7 +315,7 @@ export function DashboardPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {data.recentActivity.map((item) => {
+                    {activityPage.pageItems.map((item) => {
                       const clientId = item.clientId ?? null;
                       return (
                         <tr
@@ -330,6 +346,17 @@ export function DashboardPage() {
                   </tbody>
                 </table>
               </div>
+            )}
+            {activityPage.total > 0 && (
+              <Pagination
+                page={activityPage.page}
+                totalPages={activityPage.totalPages}
+                total={activityPage.total}
+                pageSize={activityPage.pageSize}
+                onPageChange={activityPage.setPage}
+                onPageSizeChange={activityPage.setPageSize}
+                itemLabel="pagos"
+              />
             )}
           </section>
         </div>

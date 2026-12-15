@@ -5,6 +5,8 @@ import { Button } from '../../components/ui/Button';
 import { Badge, StatusBadge } from '../../components/ui/Badge';
 import { EmptyState, LoadingBlock } from '../../components/ui/EmptyState';
 import { Modal } from '../../components/ui/Modal';
+import { Pagination } from '../../components/ui/Pagination';
+import { usePagination } from '../../hooks/usePagination';
 import { Input, Textarea } from '../../components/ui/Field';
 import { ScheduleTable } from '../../components/tables/ScheduleTable';
 import { PaymentModal } from '../payments/PaymentModal';
@@ -141,6 +143,9 @@ export function LoanDetailModal({ loanId, onClose }: LoanDetailModalProps) {
     }
   };
 
+  const paymentsPage = usePagination(query.data?.payments ?? []);
+  const allocationsPage = usePagination(detailPayment?.allocations ?? []);
+
   if (!loanId) return null;
 
   const loan = query.data?.loan;
@@ -261,7 +266,7 @@ export function LoanDetailModal({ loanId, onClose }: LoanDetailModalProps) {
               <span style={{ width: `${loan.metrics.progressPercent}%` }} />
             </div>
 
-            <ScheduleTable currency={loan.currency} installments={installments} centered />
+            <ScheduleTable currency={loan.currency} installments={installments} />
           </section>
 
           <section className="card">
@@ -282,7 +287,7 @@ export function LoanDetailModal({ loanId, onClose }: LoanDetailModalProps) {
               />
             ) : (
               <div className="table-wrap" style={{ border: 0 }}>
-                <table className="table table-compact table-centered">
+                <table className="table">
                   <thead>
                     <tr>
                       <th>Fecha</th>
@@ -294,7 +299,7 @@ export function LoanDetailModal({ loanId, onClose }: LoanDetailModalProps) {
                     </tr>
                   </thead>
                   <tbody>
-                    {payments.map((payment) => (
+                    {paymentsPage.pageItems.map((payment) => (
                       <tr key={payment.id}>
                         <td>{dateShort(payment.paidAt)}</td>
                         <td className="numeric cell-strong">{money(payment.amountCents, payment.currency)}</td>
@@ -331,6 +336,15 @@ export function LoanDetailModal({ loanId, onClose }: LoanDetailModalProps) {
                     ))}
                   </tbody>
                 </table>
+                <Pagination
+                  page={paymentsPage.page}
+                  totalPages={paymentsPage.totalPages}
+                  total={paymentsPage.total}
+                  pageSize={paymentsPage.pageSize}
+                  onPageChange={paymentsPage.setPage}
+                  onPageSizeChange={paymentsPage.setPageSize}
+                  itemLabel="pagos"
+                />
               </div>
             )}
           </section>
@@ -643,7 +657,7 @@ export function LoanDetailModal({ loanId, onClose }: LoanDetailModalProps) {
               </p>
             ) : (
               <div className="table-wrap" style={{ border: 0 }}>
-                <table className="table table-compact table-centered">
+                <table className="table">
                   <thead>
                     <tr>
                       <th>Cuota</th>
@@ -654,7 +668,7 @@ export function LoanDetailModal({ loanId, onClose }: LoanDetailModalProps) {
                     </tr>
                   </thead>
                   <tbody>
-                    {detailPayment.allocations.map((allocation, index) => (
+                    {allocationsPage.pageItems.map((allocation, index) => (
                       <tr key={`${allocation.installmentId}-${index}`}>
                         <td>#{allocation.installmentNumber || '—'}</td>
                         <td className="numeric">{money(allocation.lateFeeCents, detailPayment.currency)}</td>
@@ -665,6 +679,15 @@ export function LoanDetailModal({ loanId, onClose }: LoanDetailModalProps) {
                     ))}
                   </tbody>
                 </table>
+                <Pagination
+                  page={allocationsPage.page}
+                  totalPages={allocationsPage.totalPages}
+                  total={allocationsPage.total}
+                  pageSize={allocationsPage.pageSize}
+                  onPageChange={allocationsPage.setPage}
+                  onPageSizeChange={allocationsPage.setPageSize}
+                  itemLabel="cuotas"
+                />
               </div>
             )}
           </div>

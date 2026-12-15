@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { BadgeDollarSign } from 'lucide-react';
 import { LoadingBlock } from '../../components/ui/EmptyState';
+import { Pagination } from '../../components/ui/Pagination';
+import { slicePage, TABLE_PAGE_SIZE } from '../../hooks/usePagination';
 import { api, errorMessage } from '../../lib/api';
 import { dateShort, money } from '../../lib/format';
 import type { SubscriptionSummary, UsageSummary } from '@shared/types';
@@ -93,6 +95,13 @@ const formatLimit = (value: number | undefined) => {
 };
 
 export function PricingLimitsReport() {
+  const [modulesPage, setModulesPage] = useState(1);
+  const [modulesPageSize, setModulesPageSize] = useState<number>(TABLE_PAGE_SIZE);
+  const [addonsPage, setAddonsPage] = useState(1);
+  const [addonsPageSize, setAddonsPageSize] = useState<number>(TABLE_PAGE_SIZE);
+  const [limitsPage, setLimitsPage] = useState(1);
+  const [limitsPageSize, setLimitsPageSize] = useState<number>(TABLE_PAGE_SIZE);
+
   const currentQuery = useQuery({
     queryKey: ['subscription'],
     queryFn: () => api.get<{ subscription: SubscriptionSummary }>('/api/subscriptions/current'),
@@ -110,7 +119,7 @@ export function PricingLimitsReport() {
 
   if (currentQuery.isLoading || configQuery.isLoading || catalogQuery.isLoading) {
     return (
-      <section className="card" style={{ marginTop: 'var(--space-6)' }}>
+      <section className="card" style={{ marginTop: 'var(--space-3)' }}>
         <LoadingBlock label="Cargando precios y límites…" />
       </section>
     );
@@ -123,7 +132,7 @@ export function PricingLimitsReport() {
 
   if (error || !subscription || !config || !catalog) {
     return (
-      <section className="card" style={{ marginTop: 'var(--space-6)' }}>
+      <section className="card" style={{ marginTop: 'var(--space-3)' }}>
         <div className="alert alert-danger">
           <span>{error ? errorMessage(error) : 'No se pudo cargar el reporte de precios y límites.'}</span>
         </div>
@@ -199,6 +208,10 @@ export function PricingLimitsReport() {
     return (indexA < 0 ? LIMIT_ORDER.length : indexA) - (indexB < 0 ? LIMIT_ORDER.length : indexB);
   });
 
+  const modulesView = slicePage(modules, modulesPage, modulesPageSize);
+  const addonsView = slicePage(addons, addonsPage, addonsPageSize);
+  const metricsView = slicePage(metrics, limitsPage, limitsPageSize);
+
   const limitRow = (metric: string) => {
     const usage: UsageSummary | undefined = usageByMetric.get(metric);
     const planLimit = plan.limits[metric];
@@ -221,15 +234,10 @@ export function PricingLimitsReport() {
   };
 
   return (
-    <section className="card" style={{ marginTop: 'var(--space-6)' }} aria-labelledby="pricing-limits-title">
+    <section className="card" style={{ marginTop: 'var(--space-3)' }} aria-labelledby="pricing-limits-title">
       <div className="card-header">
         <div>
-          <div className="card-title" id="pricing-limits-title">
-            <span className="icon-chip">
-              <BadgeDollarSign size={13} />
-            </span>
-            Precios y límites
-          </div>
+          <div className="card-title" id="pricing-limits-title">Precios y límites</div>
           <div className="card-subtitle">Tu plan, módulos, complementos y límites efectivos.</div>
         </div>
         <span className={`badge ${STATUS_CLASSES[subscription.status]}`}>
@@ -283,7 +291,7 @@ export function PricingLimitsReport() {
 
       <h3 style={{ fontSize: 'var(--text-md)', marginBottom: 'var(--space-2)' }}>Módulos</h3>
       <div className="table-wrap" style={{ border: 0 }}>
-        <table className="table table-compact">
+        <table className="table">
           <thead>
             <tr>
               <th>Módulo</th>
@@ -293,7 +301,7 @@ export function PricingLimitsReport() {
             </tr>
           </thead>
           <tbody>
-            {modules.map((module) => (
+            {modulesView.items.map((module) => (
               <tr key={module.key}>
                 <td className="cell-strong">
                   {module.name}
@@ -318,6 +326,18 @@ export function PricingLimitsReport() {
             ))}
           </tbody>
         </table>
+        <Pagination
+          page={modulesView.page}
+          totalPages={modulesView.totalPages}
+          total={modulesView.total}
+          pageSize={modulesView.pageSize}
+          onPageChange={setModulesPage}
+          onPageSizeChange={(size) => {
+            setModulesPageSize(size);
+            setModulesPage(1);
+          }}
+          itemLabel="módulos"
+        />
       </div>
       <p className="field-hint" style={{ marginTop: 'var(--space-3)' }}>
         Los precios de la tabla son de catálogo. Los módulos incluidos no se cobran aparte; los contratados usan
@@ -332,7 +352,7 @@ export function PricingLimitsReport() {
         <p className="field-hint">No hay complementos disponibles para este plan.</p>
       ) : (
         <div className="table-wrap" style={{ border: 0 }}>
-          <table className="table table-compact">
+          <table className="table">
             <thead>
               <tr>
                 <th>Complemento</th>
@@ -345,7 +365,7 @@ export function PricingLimitsReport() {
               </tr>
             </thead>
             <tbody>
-              {addons.map((addon) => (
+              {addonsView.items.map((addon) => (
                 <tr key={addon.key}>
                   <td className="cell-strong">{addon.name}</td>
                   <td>
@@ -364,6 +384,18 @@ export function PricingLimitsReport() {
               ))}
             </tbody>
           </table>
+          <Pagination
+            page={addonsView.page}
+            totalPages={addonsView.totalPages}
+            total={addonsView.total}
+            pageSize={addonsView.pageSize}
+            onPageChange={setAddonsPage}
+            onPageSizeChange={(size) => {
+              setAddonsPageSize(size);
+              setAddonsPage(1);
+            }}
+            itemLabel="complementos"
+          />
         </div>
       )}
       <p className="field-hint" style={{ marginTop: 'var(--space-3)' }}>
@@ -374,7 +406,7 @@ export function PricingLimitsReport() {
         Límites efectivos
       </h3>
       <div className="table-wrap" style={{ border: 0 }}>
-        <table className="table table-compact">
+        <table className="table">
           <thead>
             <tr>
               <th>Límite</th>
@@ -385,7 +417,7 @@ export function PricingLimitsReport() {
             </tr>
           </thead>
           <tbody>
-            {metrics.map((metric) => {
+            {metricsView.items.map((metric) => {
               const row = limitRow(metric);
               return (
                 <tr key={metric}>
@@ -413,6 +445,18 @@ export function PricingLimitsReport() {
             })}
           </tbody>
         </table>
+        <Pagination
+          page={metricsView.page}
+          totalPages={metricsView.totalPages}
+          total={metricsView.total}
+          pageSize={metricsView.pageSize}
+          onPageChange={setLimitsPage}
+          onPageSizeChange={(size) => {
+            setLimitsPageSize(size);
+            setLimitsPage(1);
+          }}
+          itemLabel="límites"
+        />
       </div>
       <p className="field-hint" style={{ marginTop: 'var(--space-3)' }}>
         Efectivo = límite del plan + complementos activos. ∞ significa ilimitado.

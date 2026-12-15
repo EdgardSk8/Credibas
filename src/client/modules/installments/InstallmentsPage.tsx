@@ -12,6 +12,7 @@ import { dateShort, money, todayDateOnly } from '../../lib/format';
 import { installmentStatus } from '../../lib/status';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { useHiddenColumns } from '../../hooks/useHiddenColumns';
+import { TABLE_PAGE_SIZE } from '../../hooks/usePagination';
 import { useLoanDetailModal } from '../loans/LoanDetailModal';
 import { useClientDetailModal } from '../clients/ClientDetailModal';
 import type { InstallmentSummary, Paginated } from '@shared/types';
@@ -45,6 +46,7 @@ export function InstallmentsPage() {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<number>(TABLE_PAGE_SIZE);
   const { hidden: hiddenColumns, isVisible: showColumn, toggle: toggleColumn, reset: resetColumns } =
     useHiddenColumns(HIDDEN_COLUMNS_KEY, INSTALLMENT_COLUMNS);
   const debouncedSearch = useDebouncedValue(search);
@@ -52,7 +54,7 @@ export function InstallmentsPage() {
   const isDueTodayActive = from === dueToday && to === dueToday;
 
   const query = useQuery({
-    queryKey: ['installments', debouncedSearch, status, from, to, page],
+    queryKey: ['installments', debouncedSearch, status, from, to, page, pageSize],
     queryFn: () =>
       api.get<Paginated<InstallmentRow>>(
         `/api/installments${buildQuery({
@@ -61,7 +63,7 @@ export function InstallmentsPage() {
           from: from || undefined,
           to: to || undefined,
           page,
-          pageSize: 25,
+          pageSize,
         })}`,
       ),
   });
@@ -217,6 +219,10 @@ export function InstallmentsPage() {
               total={query.data.total}
               pageSize={query.data.pageSize}
               onPageChange={setPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size);
+                setPage(1);
+              }}
               itemLabel="cuotas"
             />
           </>

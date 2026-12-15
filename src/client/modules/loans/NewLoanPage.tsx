@@ -195,7 +195,6 @@ export function NewLoanPage() {
                 </div>
 
                 <ScheduleTable
-                  compact
                   currency={currency}
                   installments={preview.schedule.installments.map((installment) => ({
                     id: String(installment.number),

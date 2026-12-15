@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarClock, ClipboardList, Phone, Plus, UserCheck } from 'lucide-react';
+import { CalendarClock, ClipboardList, Phone, UserCheck } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { Input, Select, Textarea } from '../../components/ui/Field';
 import { Badge } from '../../components/ui/Badge';
 import { EmptyState, LoadingBlock } from '../../components/ui/EmptyState';
 import { Modal } from '../../components/ui/Modal';
+import { Pagination } from '../../components/ui/Pagination';
+import { TABLE_PAGE_SIZE } from '../../hooks/usePagination';
 import { api, errorMessage } from '../../lib/api';
 import { dateShort, money } from '../../lib/format';
 import { collectionType } from '../../lib/status';
@@ -40,6 +42,18 @@ interface MemberItem {
 
 type Tab = 'agenda' | 'assignments' | 'activities';
 
+function paginate<T>(items: T[], page: number, pageSize: number) {
+  const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
+  const current = Math.min(Math.max(1, page), totalPages);
+  return {
+    items: items.slice((current - 1) * pageSize, current * pageSize),
+    page: current,
+    totalPages,
+    total: items.length,
+    pageSize,
+  };
+}
+
 export function CollectionsPage() {
   const { hasPermission } = useAuth();
   const queryClient = useQueryClient();
@@ -47,6 +61,8 @@ export function CollectionsPage() {
 
   const [tab, setTab] = useState<Tab>('agenda');
   const [days, setDays] = useState(15);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<number>(TABLE_PAGE_SIZE);
   const [assignmentOpen, setAssignmentOpen] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -129,6 +145,10 @@ export function CollectionsPage() {
     }
   };
 
+  const agendaPage = paginate(agendaQuery.data?.items ?? [], page, pageSize);
+  const assignmentsPage = paginate(assignmentsQuery.data?.items ?? [], page, pageSize);
+  const activitiesPage = paginate(activitiesQuery.data?.items ?? [], page, pageSize);
+
   const createActivity = async () => {
     if (!activityForm.clientId) {
       toast.error('Selecciona el cliente.');
@@ -173,7 +193,10 @@ export function CollectionsPage() {
               role="tab"
               className="tab"
               aria-selected={tab === item.key}
-              onClick={() => setTab(item.key as Tab)}
+              onClick={() => {
+                setTab(item.key as Tab);
+                setPage(1);
+              }}
             >
               <item.icon size={13} />
               {item.label}
@@ -181,7 +204,15 @@ export function CollectionsPage() {
           ))}
         </div>
         {tab === 'agenda' && (
-          <select className="select" value={days} onChange={(event) => setDays(Number(event.target.value))} aria-label="Días">
+          <select
+            className="select"
+            value={days}
+            onChange={(event) => {
+              setDays(Number(event.target.value));
+              setPage(1);
+            }}
+            aria-label="Días"
+          >
             <option value={7}>Próximos 7 días</option>
             <option value={15}>Próximos 15 días</option>
             <option value={30}>Próximos 30 días</option>
@@ -202,18 +233,18 @@ export function CollectionsPage() {
       </div>
 
       {tab === 'agenda' && (
-        <section className="card">
+        <div className="table-wrap">
           {agendaQuery.isLoading ? (
             <LoadingBlock />
-          ) : (agendaQuery.data?.items.length ?? 0) === 0 ? (
+          ) : agendaPage.total === 0 ? (
             <EmptyState
               icon={<CalendarClock size={20} />}
               title="Agenda limpia"
               description="No hay cuotas vencidas ni próximas en el rango seleccionado."
             />
           ) : (
-            <div className="table-wrap" style={{ border: 0 }}>
-              <table className="table table-compact">
+            <>
+              <table className="table">
                 <thead>
                   <tr>
                     <th>Cliente</th>
@@ -226,7 +257,7 @@ export function CollectionsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {agendaQuery.data?.items.map((item) => (
+                  {agendaPage.items.map((item) => (
                     <tr key={item.installmentId}>
                       <td className="cell-strong">{item.clientName}</td>
                       <td className="mono" style={{ fontSize: 12 }}>{item.loanCode}</td>
@@ -241,16 +272,28 @@ export function CollectionsPage() {
                   ))}
                 </tbody>
               </table>
-            </div>
+              <Pagination
+                page={agendaPage.page}
+                totalPages={agendaPage.totalPages}
+                total={agendaPage.total}
+                pageSize={pageSize}
+                onPageChange={setPage}
+                onPageSizeChange={(size) => {
+                  setPageSize(size);
+                  setPage(1);
+                }}
+                itemLabel="cuotas"
+              />
+            </>
           )}
-        </section>
+        </div>
       )}
 
       {tab === 'assignments' && (
-        <section className="card">
+        <div className="table-wrap">
           {assignmentsQuery.isLoading ? (
             <LoadingBlock />
-          ) : (assignmentsQuery.data?.items.length ?? 0) === 0 ? (
+          ) : assignmentsPage.total === 0 ? (
             <EmptyState
               icon={<UserCheck size={20} />}
               title="Sin asignaciones activas"
@@ -264,11 +307,12 @@ export function CollectionsPage() {
               }
             />
           ) : (
-            <div className="table-wrap" style={{ border: 0 }}>
-              <table className="table table-compact">
+            <>
+              <table className="table">
                 <thead>
                   <tr>
                     <th>Cliente</th>
+                    <th>Préstamo</th>
                     <th>Cobrador</th>
                     <th className="text-right">Vencido</th>
                     <th>Próximo contacto</th>
@@ -276,14 +320,10 @@ export function CollectionsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {assignmentsQuery.data?.items.map((assignment) => (
+                  {assignmentsPage.items.map((assignment) => (
                     <tr key={assignment.id}>
-                      <td>
-                        <div style={{ display: 'grid' }}>
-                          <strong style={{ fontSize: 13 }}>{assignment.clientName}</strong>
-                          <span style={{ fontSize: 11, color: 'var(--text-faint)' }}>{assignment.loanCode ?? 'Sin préstamo'}</span>
-                        </div>
-                      </td>
+                      <td className="cell-strong">{assignment.clientName}</td>
+                      <td className="mono" style={{ fontSize: 12 }}>{assignment.loanCode ?? 'Sin préstamo'}</td>
                       <td>{assignment.collectorName}</td>
                       <td className="text-right numeric" style={{ color: assignment.overdueCents > 0 ? 'var(--danger)' : undefined }}>
                         {money(assignment.overdueCents)}
@@ -296,16 +336,28 @@ export function CollectionsPage() {
                   ))}
                 </tbody>
               </table>
-            </div>
+              <Pagination
+                page={assignmentsPage.page}
+                totalPages={assignmentsPage.totalPages}
+                total={assignmentsPage.total}
+                pageSize={pageSize}
+                onPageChange={setPage}
+                onPageSizeChange={(size) => {
+                  setPageSize(size);
+                  setPage(1);
+                }}
+                itemLabel="asignaciones"
+              />
+            </>
           )}
-        </section>
+        </div>
       )}
 
       {tab === 'activities' && (
-        <section className="card">
+        <div className="table-wrap">
           {activitiesQuery.isLoading ? (
             <LoadingBlock />
-          ) : (activitiesQuery.data?.items.length ?? 0) === 0 ? (
+          ) : activitiesPage.total === 0 ? (
             <EmptyState
               icon={<ClipboardList size={20} />}
               title="Sin gestiones registradas"
@@ -319,33 +371,51 @@ export function CollectionsPage() {
               }
             />
           ) : (
-            <div className="dash-list">
-              {activitiesQuery.data?.items.map((activity) => (
-                <div key={activity.id} className="dash-row">
-                  <div className="dash-row-main">
-                    <strong>
-                      {activity.clientName} · {collectionType[activity.type] ?? activity.type}
-                    </strong>
-                    <span>
-                      {dateShort(activity.createdAt)}
-                      {activity.createdByName ? ` · ${activity.createdByName}` : ''}
-                      {activity.outcome ? ` · ${activity.outcome}` : ''}
-                    </span>
-                    {activity.notes && (
-                      <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{activity.notes}</span>
-                    )}
-                  </div>
-                  {activity.promiseAmountCents ? (
-                    <div className="dash-row-amount">
-                      {money(activity.promiseAmountCents)}
-                      <small>Promesa {activity.promiseDate ? dateShort(activity.promiseDate) : ''}</small>
-                    </div>
-                  ) : null}
-                </div>
-              ))}
-            </div>
+            <>
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Cliente</th>
+                    <th>Tipo</th>
+                    <th>Fecha</th>
+                    <th>Resultado</th>
+                    <th className="text-right">Promesa</th>
+                    <th>Registró</th>
+                    <th>Notas</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {activitiesPage.items.map((activity) => (
+                    <tr key={activity.id}>
+                      <td className="cell-strong">{activity.clientName}</td>
+                      <td>{collectionType[activity.type] ?? activity.type}</td>
+                      <td>{dateShort(activity.createdAt)}</td>
+                      <td>{activity.outcome ?? '—'}</td>
+                      <td className="text-right numeric">
+                        {activity.promiseAmountCents !== null ? money(activity.promiseAmountCents) : '—'}
+                        {activity.promiseDate ? ` · ${dateShort(activity.promiseDate)}` : ''}
+                      </td>
+                      <td>{activity.createdByName ?? '—'}</td>
+                      <td style={{ fontSize: 12 }}>{activity.notes ?? '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <Pagination
+                page={activitiesPage.page}
+                totalPages={activitiesPage.totalPages}
+                total={activitiesPage.total}
+                pageSize={pageSize}
+                onPageChange={setPage}
+                onPageSizeChange={(size) => {
+                  setPageSize(size);
+                  setPage(1);
+                }}
+                itemLabel="gestiones"
+              />
+            </>
           )}
-        </section>
+        </div>
       )}
 
       <Modal
@@ -488,13 +558,7 @@ export function CollectionsPage() {
         </div>
       </Modal>
 
-      {hasPermission(PERMISSIONS.collectionsWrite) && (
-        <div style={{ position: 'fixed', bottom: 20, right: 20 }} className="no-print">
-          <Button variant="primary" icon={<Plus size={16} />} onClick={() => setActivityOpen(true)}>
-            Gestión
-          </Button>
-        </div>
-      )}
     </>
   );
 }
+

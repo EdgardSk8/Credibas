@@ -1080,6 +1080,14 @@
   gap: var(--space-3);
 }
 
+.dashboard-grid--single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.dashboard-grid--single > .kpi-grid {
+  margin-bottom: 0;
+}
+
 .dashboard-stack {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -1400,6 +1408,26 @@
   align-items: start;
 }
 
+.simulator--stack {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.kpi-grid.simulator-kpis {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (min-width: 1200px) {
+  .simulator--stack {
+    grid-template-columns: minmax(0, 1.3fr) minmax(380px, 1fr);
+  }
+}
+
+@media (max-width: 620px) {
+  .kpi-grid.simulator-kpis {
+    grid-template-columns: 1fr;
+  }
+}
+
 .simulator-totals {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -1537,18 +1565,6 @@
   .toolbar--installments .toolbar-date-field .input {
     width: 108px;
     min-width: 0;
-  }
-
-  .toolbar--collections .tabs {
-    flex-wrap: nowrap;
-    gap: 1px;
-    padding: 2px;
-  }
-
-  .toolbar--collections .tabs .tab {
-    gap: 0.2rem;
-    padding-inline: 0.3rem;
-    font-size: 10px;
   }
 
   .toolbar--collections > .select {
@@ -1803,11 +1819,6 @@
     padding: 0.42rem 0.5rem;
   }
 
-  .app-shell .table-compact th,
-  .app-shell .table-compact td {
-    padding: 0.32rem 0.45rem;
-  }
-
   .app-shell .table th:first-child,
   .app-shell .table td:first-child {
     position: sticky;
@@ -1976,11 +1987,6 @@
 
   .modal .table td {
     padding: 0.42rem 0.5rem;
-  }
-
-  .modal .table-compact th,
-  .modal .table-compact td {
-    padding: 0.32rem 0.45rem;
   }
 
   .modal .table .cell-actions .btn {
@@ -2294,23 +2300,7 @@
   flex: none;
 }
 
-/* Tabla de clientes: todo centrado excepto Cliente y Contacto. */
-.client-table th,
-.client-table td {
-  text-align: center;
-}
-
-.client-table th:first-child,
-.client-table td:first-child,
-.client-table th.cell-contact,
-.client-table td.cell-contact {
-  text-align: left;
-}
-
-.client-table td.cell-actions {
-  text-align: center;
-}
-
+/* Resumen de estado en la fila de clientes. */
 .client-table-summary {
   display: flex;
   flex-wrap: wrap;
@@ -2339,10 +2329,6 @@
   }
 }
 
-.client-table .cell-actions .icon-button {
-  display: inline-grid;
-}
-
 /* En todas las tablas el estado va como texto plano, sin la píldora del badge. */
 .table .badge {
   height: auto;
@@ -2360,31 +2346,6 @@
 /* Icono de acción destructiva dentro de una tabla. */
 .table .icon-button.icon-button-danger {
   color: var(--danger);
-}
-
-/* El teléfono se mantiene en una sola línea. */
-.client-table .cell-contact-value {
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-/* El nombre abre la ficha en modal; se mantiene el aspecto de enlace. */
-.client-table .cell-button {
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.client-table .cell-button.cell-strong {
-  font-weight: 600;
-}
-
-.client-table .cell-button:hover {
-  text-decoration: underline;
 }
 
 /* Ficha del cliente dentro del modal. */
@@ -2580,27 +2541,6 @@
   white-space: pre-wrap;
 }
 
-/* Tabla de préstamos del cliente centrada. */
-.table-centered th,
-.table-centered td,
-.table-centered .cell-actions {
-  text-align: center;
-}
-
-.table-centered .cell-actions .icon-button {
-  display: inline-grid;
-}
-
-/* Todas las columnas centradas salvo la primera, que queda a la izquierda. */
-.table-first-left th:first-child,
-.table-first-left td:first-child {
-  text-align: left;
-}
-
-.table-first-left .cell-main {
-  justify-content: flex-start;
-}
-
 @media (max-width: 900px) {
   .client-secondary-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -2650,30 +2590,30 @@
 }
 
 @media (max-width: 640px) {
-  .app-shell .client-table {
+  .app-shell .table {
     min-width: 460px;
     width: 100%;
     font-size: 10px;
   }
 
-  .app-shell .client-table th,
-  .app-shell .client-table td {
+  .app-shell .table th,
+  .app-shell .table td {
     padding: 0.28rem 0.35rem;
   }
 
-  .app-shell .client-table th {
+  .app-shell .table th {
     font-size: 8.5px;
     letter-spacing: 0.04em;
   }
 
-  .app-shell .client-table th:first-child,
-  .app-shell .client-table td:first-child {
+  .app-shell .table th:first-child,
+  .app-shell .table td:first-child {
     position: static;
     left: auto;
     z-index: auto;
   }
 
-  .app-shell .client-table td:first-child .cell-strong {
+  .app-shell .table td:first-child .cell-strong {
     display: block;
     overflow: hidden;
     max-width: 38vw;
@@ -2682,28 +2622,28 @@
     white-space: nowrap;
   }
 
-  .app-shell .client-table .badge {
+  .app-shell .table .badge {
     font-size: 9px;
   }
 
-  .app-shell .client-table .cell-contact-value {
+  .app-shell .table .cell-contact-value {
     font-size: 10px;
   }
 
-  .app-shell .client-table .cell-actions .icon-button {
+  .app-shell .table .cell-actions .icon-button {
     width: 18px;
     height: 18px;
     border: 0;
   }
 
   /* Se conserva un área táctil cómoda aunque el icono sea compacto. */
-  .app-shell .client-table .cell-actions .icon-button::before {
+  .app-shell .table .cell-actions .icon-button::before {
     position: absolute;
     inset: -6px;
     content: '';
   }
 
-  .app-shell .client-table .cell-actions .icon-button > svg {
+  .app-shell .table .cell-actions .icon-button > svg {
     width: 18px;
     height: 18px;
   }
@@ -2726,6 +2666,7 @@ main.app-content:has(> .dashboard-grid) .chart-panel-label {
 
 main.app-content:has(> .dashboard-grid) .card-subtitle {
   font-size: 12px;
+  margin-left: 0;
 }
 
 main.app-content:has(> .dashboard-grid) .pie-legend-row small {
@@ -2899,6 +2840,17 @@ main.app-content:has(> .dashboard-grid) .kpi-label {
   }
 }
 
+/* Fechas compactas en la barra de cuotas para que quepa en una sola fila. */
+.toolbar--installments .toolbar-date-field {
+  flex: 0 0 108px;
+  width: 108px;
+}
+
+.toolbar--installments .toolbar-date-field .input {
+  width: 108px;
+  min-width: 0;
+}
+
 /* La barra de pagos reparte sus filtros para llenar cada fila. */
 .app-shell .toolbar--payments > .search {
   flex: 1 1 200px;
@@ -2937,7 +2889,7 @@ main.app-content:has(> .dashboard-grid) .kpi-label {
   margin-left: auto;
 }
 
-@container (max-width: 954px) {
+@container (max-width: 1120px) {
   .toolbar--payments > .toolbar-end {
     flex: 1 1 100%;
     display: flex;
