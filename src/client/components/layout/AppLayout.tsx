@@ -163,12 +163,12 @@ export function AppLayout() {
           { to: '/app', label: 'Panel', icon: LayoutDashboard, permission: null, module: null, end: true },
           { to: '/app/clientes', label: 'Clientes', icon: Users, permission: PERMISSIONS.clientsRead, module: null },
           { to: '/app/prestamos', label: 'Préstamos', icon: Wallet, permission: PERMISSIONS.loansRead, module: null },
-          { to: '/app/simulador', label: 'Simulador', icon: Calculator, permission: PERMISSIONS.loansRead, module: null },
           { to: '/app/cuotas', label: 'Cuotas', icon: CalendarClock, permission: PERMISSIONS.loansRead, module: null },
           { to: '/app/pagos', label: 'Pagos', icon: BadgeDollarSign, permission: PERMISSIONS.paymentsRead, module: null },
           { to: '/app/cobros', label: 'Cobros', icon: ListChecks, permission: PERMISSIONS.collectionsRead, module: 'collections' },
           { to: '/app/caja', label: 'Caja', icon: Landmark, permission: PERMISSIONS.cashRead, module: 'cash' },
           { to: '/app/reportes', label: 'Reportes', icon: BarChart3, permission: PERMISSIONS.reportsRead, module: 'reports' },
+          { to: '/app/simulador', label: 'Simulador', icon: Calculator, permission: PERMISSIONS.loansRead, module: null },
         ],
       },
       {
@@ -326,6 +326,12 @@ export function AppLayout() {
             </div>
           ))}
         </nav>
+        <div className="sidebar-foot">
+          <button type="button" className="sidebar-link sidebar-logout" onClick={handleLogout}>
+            <LogOut size={17} />
+            Cerrar sesión
+          </button>
+        </div>
       </aside>
 
       <div className="sidebar-backdrop" data-open={sidebarOpen} onClick={() => setSidebarOpen(false)} />

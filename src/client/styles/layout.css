@@ -290,6 +290,20 @@
     color var(--fast) var(--ease);
 }
 
+.sidebar-logout {
+  --sidebar-logout-bg: var(--danger-soft);
+  color: var(--danger);
+  width: 100%;
+  border: 0;
+  background: var(--sidebar-logout-bg);
+  text-align: left;
+}
+
+.sidebar-logout:hover {
+  background: rgba(232, 106, 95, 0.18);
+  color: var(--danger);
+}
+
 .sidebar-link svg {
   flex: none;
   width: 15px;

@@ -702,6 +702,8 @@ a.card .card-subtitle {
 }
 
 .table {
+  --table-icon-size: 15px;
+  width: 100%;
   min-width: 720px;
   font-size: var(--text-xs);
 }
@@ -736,6 +738,41 @@ a.card .card-subtitle {
 .table th.cell-contact,
 .table td.cell-contact {
   text-align: left;
+}
+
+/* Reparto de columnas: cada columna toma el ancho que necesita su contenido. La
+   primera y la última quedan pegadas a los bordes izquierdo y derecho con el ancho
+   de su contenido (`width: 1%`). Las intermedias piden un porcentaje común (15%):
+   con `table-layout: auto` el navegador reparte el espacio sobrante en partes
+   iguales entre ellas y cada una crece por encima de su parte solo si su contenido
+   lo exige (nunca se recorta texto). */
+.table th:first-child,
+.table td:first-child,
+.table th:last-child,
+.table td:last-child {
+  width: 1%;
+}
+
+.table th:not(:first-child):not(:last-child),
+.table td:not(:first-child):not(:last-child) {
+  width: 15%;
+}
+
+/* Con menos de 4 columnas visibles (p. ej. al ocultar columnas con el selector
+   "Columnas") no hay intermedias que repartir: la primera y las intermedias quedan
+   ajustadas a su contenido y solo la última absorbe el sobrante, alineada a la
+   derecha, para que ninguna columna quede estirada en el centro de la tabla. */
+.table:not(:has(thead th:nth-child(4))) th:first-child,
+.table:not(:has(thead th:nth-child(4))) td:first-child,
+.table:not(:has(thead th:nth-child(4))) th:not(:first-child):not(:last-child),
+.table:not(:has(thead th:nth-child(4))) td:not(:first-child):not(:last-child) {
+  width: 1%;
+}
+
+.table:not(:has(thead th:nth-child(4))) th:last-child,
+.table:not(:has(thead th:nth-child(4))) td:last-child {
+  width: auto;
+  text-align: right;
 }
 
 .table tbody tr:last-child td {
@@ -784,9 +821,11 @@ a.card .card-subtitle {
   color: var(--info);
 }
 
+/* Todos los iconos dentro de una tabla (botones de acción y botones con texto) usan
+   el mismo tamaño; el área del botón puede variar. */
 .table .icon-button svg {
-  width: 100%;
-  height: 100%;
+  width: var(--table-icon-size);
+  height: var(--table-icon-size);
 }
 
 .table .icon-button:hover {
@@ -802,8 +841,8 @@ a.card .card-subtitle {
 }
 
 .table .btn-sm > svg {
-  width: 14px;
-  height: 14px;
+  width: var(--table-icon-size);
+  height: var(--table-icon-size);
 }
 
 .table .cell-main {
@@ -906,6 +945,13 @@ a.card .card-subtitle {
 /* Tablas del detalle de préstamo: desplazamiento propio con cabecera fija. */
 .modal-xl .table-wrap {
   max-height: 320px;
+}
+
+/* Dentro de un modal la tabla se ajusta al ancho disponible: no se fuerza el
+   min-width de 720px de las vistas de listado, así solo scrollea si el contenido
+   realmente no cabe. */
+.modal .table {
+  min-width: 0;
 }
 
 /* Encabezado del detalle de préstamo: nombre y código del préstamo. */
@@ -1342,20 +1388,26 @@ a.card .card-subtitle {
   background: var(--surface-1);
   font-size: var(--text-xs);
   color: var(--text-faint);
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  container-type: inline-size;
+  container-name: pagination;
 }
 
 .pagination-meta {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  flex-wrap: wrap;
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-wrap: nowrap;
 }
 
 .pagination-size {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
+  flex: none;
+  white-space: nowrap;
   font-size: var(--text-xs);
   color: var(--text-faint);
 }
@@ -1372,36 +1424,41 @@ a.card .card-subtitle {
   cursor: pointer;
 }
 
+.pagination-summary {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .pagination-controls {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  flex: none;
   margin-left: auto;
 }
 
-/* En móvil la barra cabe en una sola fila: selector compacto + controles de icono. */
+/* En tarjetas con tabla la barra va a sangre: menos padding para ganar altura. */
+.card-table .pagination {
+  gap: 0.35rem;
+  padding: 4px 6px;
+}
+
 @media (max-width: 640px) {
   .pagination {
-    flex-wrap: nowrap;
     gap: 0.35rem;
     padding: 4px 6px;
     min-height: 38px;
   }
+}
 
+/* La barra ocupa siempre una sola línea; cuando pierde ancho (móvil o tarjetas
+   estrechas) se simplifica: primero los botones pasan a ser solo flechas y, si
+   sigue faltando espacio, se ocultan las leyendas del selector. */
+@container pagination (max-width: 620px) {
   .pagination-meta {
-    flex: 1 1 auto;
-    min-width: 0;
-    flex-wrap: nowrap;
     gap: 0.35rem;
-  }
-
-  .pagination-size {
-    flex: none;
-  }
-
-  /* En móvil se oculta "Mostrar"; "por página" se mantiene si hay espacio. */
-  .pagination-size > span:first-of-type {
-    display: none;
   }
 
   .pagination-size select {
@@ -1411,18 +1468,11 @@ a.card .card-subtitle {
   }
 
   .pagination-summary {
-    flex: 0 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
     font-size: var(--text-2xs);
     line-height: 1.3;
   }
 
   .pagination-controls {
-    flex: none;
-    margin-left: auto;
     gap: 0.25rem;
   }
 
@@ -1458,7 +1508,14 @@ a.card .card-subtitle {
   }
 }
 
-@media (max-width: 360px) {
+@container pagination (max-width: 420px) {
+  /* Se oculta "Mostrar"; "por página" se mantiene si hay espacio. */
+  .pagination-size > span:first-of-type {
+    display: none;
+  }
+}
+
+@container pagination (max-width: 340px) {
   .pagination-size > span {
     display: none;
   }

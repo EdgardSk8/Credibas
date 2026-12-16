@@ -63,7 +63,6 @@ export function ClientsPage() {
   const [filtersPos, setFiltersPos] = useState<{ top: number; left: number } | null>(null);
   const { hidden: hiddenColumns, isVisible: showColumn, toggle: toggleColumn, reset: resetColumns } =
     useHiddenColumns(HIDDEN_COLUMNS_KEY, CLIENT_COLUMNS, ['contact']);
-  const isContactColumnVisible = showColumn('contact');
   const debouncedSearch = useDebouncedValue(search);
   const debouncedMinBalance = useDebouncedValue(minBalance, 400);
   const debouncedMaxBalance = useDebouncedValue(maxBalance, 400);
@@ -414,7 +413,7 @@ export function ClientsPage() {
                 <thead>
                   <tr>
                     {showColumn('client') && <th>Cliente</th>}
-                    {isContactColumnVisible && <th className="cell-contact">Contacto</th>}
+                    {showColumn('contact') && <th>Contacto</th>}
                     {showColumn('loansStatus') && <th>Préstamos / estado</th>}
                     {showColumn('outstanding') && <th>Pendiente</th>}
                     {showColumn('overdue') && <th>Vencido</th>}
@@ -436,8 +435,8 @@ export function ClientsPage() {
                           </button>
                         </td>
                       )}
-                      {isContactColumnVisible && (
-                        <td className="cell-contact">
+                      {showColumn('contact') && (
+                        <td>
                           <div className="cell-contact-value">{client.phone ?? '—'}</div>
                         </td>
                       )}

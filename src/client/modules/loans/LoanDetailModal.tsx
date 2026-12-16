@@ -241,9 +241,9 @@ export function LoanDetailModal({ loanId, onClose }: LoanDetailModalProps) {
         </div>
       </div>
 
-      <div className="detail-grid">
+      <div className="detail-grid detail-grid--loan">
         <div className="dashboard-stack">
-          <section className="card">
+          <section className="card card-table">
             <div className="card-header">
               <div>
                 <div className="card-title">

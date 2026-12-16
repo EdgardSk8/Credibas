@@ -14,7 +14,7 @@ export function SimulatorPage() {
 
   return (
     <div className="dashboard-grid simulator simulator--stack">
-      <section className="card">
+      <section className="card simulator-parameters">
         <div className="card-header">
           <div>
             <div className="card-title">Parámetros</div>
@@ -24,7 +24,7 @@ export function SimulatorPage() {
         <LoanFormFields values={values} onChange={setValues} />
       </section>
 
-      <section className="card">
+      <section className="card card-table simulator-results">
         <div className="card-header">
           <div>
             <div className="card-title">
@@ -39,11 +39,7 @@ export function SimulatorPage() {
           </div>
         </div>
 
-        {preview.error ? (
-          <div className="alert alert-warning">
-            <span>{preview.error}</span>
-          </div>
-        ) : preview.schedule ? (
+        {preview.schedule ? (
           <>
             <div className="kpi-grid simulator-kpis">
               <div className="kpi is-accent">
@@ -72,16 +68,15 @@ export function SimulatorPage() {
                 <span>Tasa anualizada aproximada</span>
                 <strong className="numeric">{formatMoney(preview.schedule.annualizedRateBps / 100, 'USD', { withSymbol: false })}%</strong>
               </div>
-              {preview.schedule.totalFeeCents > 0 && (
-                <div className="meta-row">
-                  <span>Comisión</span>
-                  <strong className="numeric">{money(preview.schedule.totalFeeCents, currency)}</strong>
-                </div>
-              )}
+              <div className="meta-row">
+                <span>Comisión</span>
+                <strong className="numeric">{money(preview.schedule.totalFeeCents, currency)}</strong>
+              </div>
             </div>
 
             <ScheduleTable
               currency={currency}
+              showStatus={false}
               installments={preview.schedule.installments.map((installment) => ({
                 id: String(installment.number),
                 number: installment.number,
@@ -96,6 +91,10 @@ export function SimulatorPage() {
               }))}
             />
           </>
+        ) : preview.error ? (
+          <div className="alert alert-warning simulator-preview-warning">
+            <span>{preview.error}</span>
+          </div>
         ) : null}
       </section>
     </div>

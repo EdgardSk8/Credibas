@@ -222,7 +222,7 @@ export function DashboardPage() {
             </div>
           </section>
 
-          <section className="card card-upcoming">
+          <section className="card card-table card-upcoming">
             <div className="card-header">
               <div className="card-title">
                 Próximos vencimientos
@@ -291,7 +291,7 @@ export function DashboardPage() {
             )}
           </section>
 
-          <section className="card card-payments">
+          <section className="card card-table card-payments">
             <div className="card-header">
               <div className="card-title">
                 Pagos

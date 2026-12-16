@@ -84,8 +84,8 @@ export function generateSchedule(input: ScheduleInput): ScheduleResult {
 }
 
 function validateScheduleInput(input: ScheduleInput): void {
-  if (!Number.isInteger(input.principalCents) || input.principalCents <= 0) {
-    throw new FinanceError('invalid_principal', 'El capital debe ser un entero positivo en centavos');
+  if (!Number.isInteger(input.principalCents) || input.principalCents < 0) {
+    throw new FinanceError('invalid_principal', 'El capital debe ser un entero no negativo en centavos');
   }
   if (!Number.isInteger(input.installmentCount) || input.installmentCount <= 0 || input.installmentCount > MAX_INSTALLMENTS) {
     throw new FinanceError('invalid_installments', `El número de cuotas debe estar entre 1 y ${MAX_INSTALLMENTS}`);

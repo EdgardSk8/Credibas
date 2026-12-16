@@ -11,9 +11,10 @@ interface ScheduleTableProps {
     Pick<InstallmentSummary, 'id' | 'number' | 'dueDate' | 'principalCents' | 'interestCents' | 'feeCents' | 'totalCents' | 'status' | 'outstandingCents' | 'paidLateFeeCents'>
   >;
   currency: Currency;
+  showStatus?: boolean;
 }
 
-export function ScheduleTable({ installments, currency }: ScheduleTableProps) {
+export function ScheduleTable({ installments, currency, showStatus = true }: ScheduleTableProps) {
   const pageData = usePagination(installments);
 
   return (
@@ -28,7 +29,7 @@ export function ScheduleTable({ installments, currency }: ScheduleTableProps) {
             <th>Comisión</th>
             <th>Cuota</th>
             <th>Pendiente</th>
-            <th>Estado</th>
+            {showStatus && <th>Estado</th>}
           </tr>
         </thead>
         <tbody>
@@ -41,9 +42,11 @@ export function ScheduleTable({ installments, currency }: ScheduleTableProps) {
               <td className="numeric">{money(installment.feeCents, currency)}</td>
               <td className="numeric cell-strong">{money(installment.totalCents, currency)}</td>
               <td className="numeric">{money(installment.outstandingCents, currency)}</td>
-              <td>
-                <StatusBadge map={installmentStatus} value={installment.status} />
-              </td>
+              {showStatus && (
+                <td>
+                  <StatusBadge map={installmentStatus} value={installment.status} />
+                </td>
+              )}
             </tr>
           ))}
         </tbody>

@@ -29,7 +29,7 @@ export function defaultLoanForm(currency: Currency): LoanFormValues {
   return {
     principal: '',
     ratePercent: '5.00',
-    method: 'fixed_installment',
+    method: 'flat_interest',
     installmentCount: 12,
     frequency: 'monthly',
     customDays: 15,
@@ -51,8 +51,8 @@ export function previewLoan(values: LoanFormValues): PreviewOutcome {
   const principalCents = parseMoneyToCents(values.principal || '0');
   const rate = Number.parseFloat(values.ratePercent.replace(',', '.'));
 
-  if (!Number.isFinite(principalCents) || principalCents <= 0) {
-    return { schedule: null, error: 'Ingresa un capital mayor a cero.' };
+  if (!Number.isFinite(principalCents) || principalCents < 0) {
+    return { schedule: null, error: 'Ingresa un capital válido.' };
   }
   if (!Number.isFinite(rate) || rate < 0) {
     return { schedule: null, error: 'Ingresa una tasa válida.' };

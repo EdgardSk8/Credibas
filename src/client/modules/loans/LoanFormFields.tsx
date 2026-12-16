@@ -8,8 +8,8 @@ interface LoanFormFieldsProps {
 }
 
 const methods = [
-  { value: 'fixed_installment', label: 'Cuota fija (saldo insoluto)' },
   { value: 'flat_interest', label: 'Interés plano' },
+  { value: 'fixed_installment', label: 'Cuota fija (saldo insoluto)' },
   { value: 'declining_principal', label: 'Capital constante (saldo insoluto)' },
 ];
 
@@ -28,7 +28,7 @@ export function LoanFormFields({ values, onChange, errors = {} }: LoanFormFields
 
   return (
     <div className="stack">
-      <div className="field-grid">
+      <div className="field-grid simulator-compact-grid">
         <Input
           label="Capital a prestar"
           required
@@ -51,7 +51,7 @@ export function LoanFormFields({ values, onChange, errors = {} }: LoanFormFields
         />
       </div>
 
-      <div className="field-grid">
+      <div className="field-grid simulator-compact-grid">
         <Select
           label="Método de amortización"
           value={values.method}

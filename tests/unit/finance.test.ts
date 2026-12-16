@@ -88,17 +88,22 @@ describe('calendario de amortización', () => {
     expect(result.installments[0]?.interestCents).toBeGreaterThan(result.installments.at(-1)?.interestCents ?? 0);
   });
 
-  it('rechaza capital inválido y tasas fuera de rango', () => {
-    expect(() =>
-      generateSchedule({
+  it('acepta capital cero y rechaza tasas fuera de rango', () => {
+    const zeroSchedule = generateSchedule({
         principalCents: 0,
         interestRateBps: 500,
         installmentCount: 1,
         method: 'flat_interest',
         frequency: 'monthly',
         firstDueDate: '2026-12-01',
-      }),
-    ).toThrow(FinanceError);
+      });
+    expect(zeroSchedule.totalToPayCents).toBe(0);
+    expect(zeroSchedule.installments[0]).toMatchObject({
+      principalCents: 0,
+      interestCents: 0,
+      feeCents: 0,
+      totalCents: 0,
+    });
 
     expect(() =>
       generateSchedule({

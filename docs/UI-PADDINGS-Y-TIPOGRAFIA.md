@@ -48,6 +48,7 @@ Cinco tokens en `tokens.css` (`--pad-2xs` 5px, `--pad-xs` 7px, `--pad-sm` 10px,
 |---|---|---|
 | `main.app-content` | `1rem` (4 lados) · móvil `12px 8px 72px` | 15px |
 | `.card` | `var(--pad-lg)` (móvil `var(--pad-md)`) | 15px |
+| `.card.card-table` | `var(--pad-md)` arriba · `0` a los lados y abajo (la cabecera conserva `var(--pad-md)` horizontal) | 12px |
 | `.panel`, `.chart-panel`, `.summary-strip`, `.modal-body` | `var(--pad-md)` | 12px |
 | `.kpi` | `var(--pad-md)` (móvil `var(--pad-sm)`) | 12px |
 | `.modal-header`, `.modal-footer` | `var(--pad-sm) var(--pad-md)` | 10px / 12px |
@@ -81,6 +82,12 @@ Las antiguas variantes (`table-compact`, `table-centered`, `table-first-left`,
 - Todas las vistas comparten el mismo contenedor y CSS global (`.table-wrap`, `.table`,
   `.pagination`); no hay clases de tabla por vista. La barra `.pagination` es
   `position: sticky; left: 0` para quedar fija cuando la tabla se desplaza en horizontal.
+- `.pagination` es siempre de **una sola línea** (`flex-wrap: nowrap`) y se adapta a su
+  propio ancho con `container-type: inline-size` (no al del viewport): por debajo de
+  `620px` los botones Anterior/Siguiente pasan a ser solo flechas (`.pagination-button-label`
+  oculto), por debajo de `420px` se oculta "Mostrar" y por debajo de `340px` también
+  "por página"; el resumen se recorta con elipsis si aún no cabe. En `.card-table` y en
+  móvil (`≤640px`) la barra usa `padding: 4px 6px` y `gap: 0.35rem` para ganar altura.
 - El contenedor `.table-wrap` nunca se encoge: su `min-height` equivale siempre a
   **10 filas + cabecera + paginación** (~`400px`), aunque haya menos datos o esté
   vacío. Dentro de `.card` o modales conserva su alto natural (`min-height: 0`).
@@ -104,12 +111,39 @@ Las antiguas variantes (`table-compact`, `table-centered`, `table-first-left`,
 - Los nombres (cliente) van en negrita (`font-weight: 600`): `.cell-strong` en
   préstamos, pagos, cuotas, cobros, clientes y ficha de cliente.
 - Acciones compactas para que no inflen la fila: `.table .icon-button` de `22×22px`
-  sin borde, padding ni fondo, con el `svg` al `100%` del botón; `.table .btn-sm` de
-  `22px` de alto, con iconos de `14–15px` (legibles, no diminutos).
+  sin borde, padding ni fondo; `.table .btn-sm` de `22px` de alto. **Todos los iconos
+  dentro de una tabla usan el mismo tamaño**: `--table-icon-size: 15px`, aplicado a
+  `.table .icon-button svg` y `.table .btn-sm > svg` (también en móvil y modales); el
+  área clicable del botón puede variar sin cambiar el tamaño del icono.
 - Celdas con código + dato secundario (préstamos): `.cell-main` en línea y `.cell-meta`
   a `10px` (`line-height: 1.2`), sin aumentar el alto de la fila.
+- Reparto general de columnas en `.table` (aplica a todas las tablas, incluidas las
+  del panel): `width: 100%` con `table-layout: auto`. La **primera y la última**
+  columna se fijan a su contenido con `width: 1%` (pegadas a los bordes izquierdo y
+  derecho) y las **intermedias** usan `width: 15%`: el navegador reparte el espacio
+  sobrante en partes iguales entre ellas y cada una crece por encima de su parte
+  solo si su contenido lo exige, sin recortar texto. Si el contenido no cabe, la
+  tabla scrollea dentro de `.table-wrap`.
+- Con menos de 4 columnas visibles (p. ej. al ocultar columnas con el selector
+  "Columnas") no hay intermedias que repartir: la primera y las intermedias quedan a
+  su contenido (`width: 1%`) y solo la última absorbe el sobrante, alineada a la
+  derecha (`width: auto; text-align: right`). Se detecta con
+  `.table:not(:has(thead th:nth-child(4)))`.
 - En el panel (`.card-upcoming`, `.card-payments`) se mantiene la cabecera `sticky`
-  dentro de `.table-wrap.dashboard-table-wrap` y su barra de scroll oculta.
+  dentro de `.table-wrap.dashboard-table-wrap` y su barra de scroll oculta; la tabla
+  anula el `min-width` para caber en la tarjeta.
+- Dentro de un modal `.modal .table` también anula el `min-width: 720px` para que la
+  tabla se ajuste al ancho disponible (p. ej. el "Calendario de cuotas") y solo
+  scrollee si el contenido no cabe. En el detalle de préstamo el
+  `.detail-grid--loan` usa `minmax(0, 1fr) minmax(240px, 280px)` para que la columna
+  de tablas ocupe el resto y la tarjeta "Condiciones" quede estrecha (280px).
+- `.card-table` es el modificador para tarjetas cuyo contenido es una tabla: anula el
+  padding lateral e inferior de `.card` (la tabla y la paginación llegan a los bordes,
+  con `overflow: hidden` para respetar el radio) y deja el inset horizontal solo en la
+  cabecera y en el contenido intermedio (p. ej. `.progress`). Dentro de `.card-table`
+  la barra `.pagination` usa el padding compacto `4px 6px` y una sola línea. Se usa en
+  `.card-upcoming`, `.card-payments` y la tarjeta "Calendario de cuotas" del detalle
+  de préstamo.
 
 ## Modales
 
