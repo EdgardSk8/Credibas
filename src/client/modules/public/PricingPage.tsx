@@ -18,7 +18,7 @@ export function PricingPage() {
         <div className="container">
           <div className="hero-copy" style={{ maxWidth: '720px' }}>
             <span className="eyebrow">Planes y precios</span>
-            <h1 style={{ fontSize: 'clamp(2.2rem, 4.4vw, 3.2rem)' }}>
+            <h1>
               Un plan para cada tamaño de <em>cartera</em>
             </h1>
             <p className="hero-sub">
@@ -46,8 +46,8 @@ export function PricingPage() {
           <h2>Comparación de planes</h2>
         </div>
 
-        <div className="comparison">
-          <table>
+        <div className="table-wrap comparison">
+          <table className="table">
             <thead>
               <tr>
                 <th>Característica</th>
@@ -74,11 +74,10 @@ export function PricingPage() {
         <div className="split">
           <div className="stack">
             <span className="eyebrow">Facturación</span>
-            <h2 style={{ fontSize: 'clamp(1.7rem, 3vw, 2.4rem)' }}>Preguntas sobre planes y pagos</h2>
+            <h2>Preguntas sobre planes y pagos</h2>
             <p className="text-muted">
-              Los planes de pago se activan cuando el pago se confirma en el backend, nunca porque el navegador diga que
-              hubo éxito. Aceptamos transferencia y confirmación administrativa mientras habilitamos pasarelas con
-              recurrencia.
+              Los planes de pago se activan cuando se confirma el pago. Aceptamos transferencia y confirmación
+              administrativa mientras habilitamos pasarelas con recurrencia.
             </p>
             <Link to="/contacto">
               <Button variant="secondary">

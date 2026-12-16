@@ -359,6 +359,7 @@ export const paginationSchema = z.object({
 export const clientListQuerySchema = paginationSchema.extend({
   overdue: z.enum(['0', '1']).optional(),
   activeLoans: z.enum(['0', '1']).optional(),
+  eligible: z.enum(['0', '1']).optional(),
   minActiveLoans: z.coerce.number().int().min(0).max(1000).optional(),
   maxActiveLoans: z.coerce.number().int().min(0).max(1000).optional(),
   dueFrom: dateOnlySchema.optional(),

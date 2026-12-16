@@ -176,8 +176,7 @@ export function InstallmentsPage() {
                       <td>
                         <button
                           type="button"
-                          className="mono cell-button"
-                          style={{ fontSize: 12 }}
+                          className="mono cell-button text-xs"
                           onClick={() => openLoanDetail(installment.loanId)}
                         >
                           {installment.loanCode}

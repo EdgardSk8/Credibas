@@ -184,18 +184,31 @@ La presentación principal de Credibas es clara, corporativa y con dorado. El mo
 
 El tema se aplica con `data-theme="gold"` en `<html>` (es el valor por defecto). **No cambia datos ni permisos**: es solo presentación.
 
-### Cómo volver al modo oscuro
+### Temas disponibles
 
-- **Menú de cuenta** (arriba a la derecha) → «Volver al modo oscuro».
-- **Configuración → Apariencia** → «Modo oscuro».
+- **Claro (predeterminado)**: `gold`, paleta dorada sobre fondo claro (`#D4AF37`, `#17211F`, `#F2F6EF`).
+- **Verde**: `green` (sin atributo `data-theme`; antes se guardaba como `dark`), paleta verde sobre fondo oscuro (`#35D6A0`, `#16211F`, `#1B2725`).
+- **Oscuro (gris)**: `gray`, superficies grises neutras con el acento dorado base (`#D4AF37`, `#18181B`, `#27272A`).
 
-El tema elegido se guarda en `localStorage` (`credibas-theme-v2`, valores `gold` o `dark`) y se aplica antes del primer pintado con `public/theme-init.js`, evitando el destello de tema.
+### Cómo cambiar de tema
+
+- **Menú de cuenta** (arriba a la derecha) → «Volver al modo Verde» / «Modo Verde» / «Probar modo oro».
+- **Configuración → Apariencia** → «Claro (predeterminado)», «Verde» u «Oscuro (gris)».
+
+El tema elegido se guarda en `localStorage` (`credibas-theme-v2`, valores `gold`, `green` o `gray`; el valor antiguo `dark` se interpreta como `green`) y se aplica antes del primer pintado con `public/theme-init.js`, evitando el destello de tema.
 
 También puedes cambiarlo desde la consola:
 
 ```js
 document.documentElement.removeAttribute('data-theme');
-localStorage.setItem('credibas-theme-v2', 'dark');
+localStorage.setItem('credibas-theme-v2', 'green');
+```
+
+Para el modo gris:
+
+```js
+document.documentElement.setAttribute('data-theme', 'gray');
+localStorage.setItem('credibas-theme-v2', 'gray');
 ```
 
 Para volver al claro:
@@ -207,7 +220,7 @@ localStorage.setItem('credibas-theme-v2', 'gold');
 
 ### Cómo está construido
 
-Los colores translúcidos usan canales RGB (`--ink-rgb`, `--accent-rgb`, `--surface-rgb`, `--bg-rgb`), de modo que un solo bloque de variables cambia toda la interfaz. El tema oscuro sigue siendo el predeterminado; el modo oro no se aplica a nadie que no lo elija.
+Los colores translúcidos usan canales RGB (`--ink-rgb`, `--accent-rgb`, `--surface-rgb`, `--bg-rgb`), de modo que un solo bloque de variables cambia toda la interfaz. El bloque `html[data-theme='gray']` en `base.css` define la paleta gris neutra; `html[data-theme='gold']` define el tema claro y los tokens raíz definen el modo Verde.
 
 ---
 

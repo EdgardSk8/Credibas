@@ -101,7 +101,7 @@ export function OnboardingPage() {
           </div>
         </div>
 
-        <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-faint)' }}>
+        <p className="text-xs" style={{ color: 'var(--text-faint)' }}>
           Podrás invitar a tu equipo después de crear el negocio.
         </p>
       </aside>
@@ -119,8 +119,8 @@ export function OnboardingPage() {
 
           <div className="card" style={{ padding: 'var(--space-8)' }}>
             <div className="stack" style={{ marginBottom: 'var(--space-6)' }}>
-              <h1 style={{ fontSize: '1.8rem' }}>Crea tu negocio</h1>
-              <p className="text-muted" style={{ fontSize: 'var(--text-sm)' }}>
+              <h1 className="text-2xl">Crea tu negocio</h1>
+              <p className="text-muted text-sm">
                 {hasOrg
                   ? 'Puedes crear otro negocio. Tu sesión cambiará automáticamente a la nueva organización.'
                   : 'Esta información aparecerá en tus comprobantes y reportes.'}

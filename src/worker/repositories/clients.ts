@@ -29,6 +29,8 @@ export interface ClientListFilters {
   overdue?: boolean;
   /** `true` = con préstamos activos, `false` = sin préstamos activos. */
   activeLoans?: boolean;
+  /** `true` = clientes que pueden recibir un préstamo nuevo. */
+  eligible?: boolean;
   minActiveLoans?: number;
   maxActiveLoans?: number;
   dueFrom?: string;
@@ -92,6 +94,16 @@ export async function listClients(
 
   if (filters.activeLoans !== undefined) {
     where.push(filters.activeLoans ? withActiveLoans : `NOT ${withActiveLoans}`);
+  }
+
+  if (filters.eligible) {
+    const openBalance = `(SELECT COALESCE(SUM(i.principal_cents + i.interest_cents + i.fee_cents + i.late_fee_accrued_cents
+        - i.paid_principal_cents - i.paid_interest_cents - i.paid_fee_cents - i.paid_late_fee_cents), 0)
+       FROM loans l
+       JOIN installments i ON i.loan_id = l.id AND i.version = l.schedule_version
+      WHERE l.org_id = c.org_id AND l.client_id = c.id AND l.deleted_at IS NULL
+        AND l.status NOT IN ('settled', 'cancelled', 'draft'))`;
+    where.push(`c.status <> 'blocked' AND (${withActiveLoans} OR ${openBalance} <= 0)`);
   }
 
   if (filters.minActiveLoans !== undefined || filters.maxActiveLoans !== undefined) {
@@ -257,6 +269,19 @@ export interface ClientStatsRow {
   totalPaidCents: number;
   utilityCents: number;
   lastPaymentAt: string | null;
+}
+
+export async function getClientOpenBalanceCents(db: Db, orgId: string, clientId: string): Promise<number> {
+  const row = await db.first<{ total: number }>(
+    `SELECT COALESCE(SUM(i.principal_cents + i.interest_cents + i.fee_cents + i.late_fee_accrued_cents
+        - i.paid_principal_cents - i.paid_interest_cents - i.paid_fee_cents - i.paid_late_fee_cents), 0) AS total
+       FROM loans l
+       JOIN installments i ON i.loan_id = l.id AND i.version = l.schedule_version
+      WHERE l.org_id = ? AND l.client_id = ? AND l.deleted_at IS NULL
+        AND l.status NOT IN ('settled', 'cancelled', 'draft')`,
+    [orgId, clientId],
+  );
+  return Number(row?.total ?? 0);
 }
 
 export async function getClientStats(db: Db, orgId: string, clientId: string, today: string): Promise<ClientStatsRow> {

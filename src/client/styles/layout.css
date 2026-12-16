@@ -102,7 +102,7 @@
   display: block;
   padding: 0.7rem 0.25rem;
   color: var(--text-muted);
-  font-size: var(--text-md);
+  font-size: var(--text-base);
   border-bottom: 1px solid var(--border);
 }
 
@@ -255,7 +255,7 @@
 }
 
 .org-switcher-meta span {
-  font-size: 11px;
+  font-size: var(--text-2xs);
   color: var(--text-faint);
 }
 
@@ -269,7 +269,7 @@
 .sidebar-section {
   margin-top: var(--space-2);
   padding: 0 var(--space-2) 0.25rem;
-  font-size: 9px;
+  font-size: var(--text-2xs);
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -280,7 +280,7 @@
   display: flex;
   align-items: center;
   gap: 0.55rem;
-  padding: 0.4rem 0.55rem;
+  padding: var(--pad-xs);
   border-radius: var(--radius-sm);
   color: var(--text-muted);
   font-size: var(--text-sm);
@@ -342,7 +342,7 @@
 }
 
 .sidebar-user-meta span {
-  font-size: 11px;
+  font-size: var(--text-2xs);
   color: var(--text-faint);
   white-space: nowrap;
   overflow: hidden;
@@ -414,7 +414,7 @@
     justify-content: space-between;
     gap: 0.35rem;
     padding: 5px 6px;
-    font-size: 11px;
+    font-size: var(--text-2xs);
     text-align: left;
   }
 
@@ -453,7 +453,7 @@
 
 .app-topbar-title h1 {
   font-family: var(--font-display);
-  font-size: var(--text-md);
+  font-size: var(--text-base);
   font-weight: 600;
   letter-spacing: -0.01em;
   line-height: 1.2;
@@ -488,7 +488,7 @@
 .topbar-user .avatar {
   width: 28px;
   height: 28px;
-  font-size: 10.5px;
+  font-size: var(--text-2xs);
 }
 
 .topbar-user-meta {
@@ -508,7 +508,7 @@
 }
 
 .topbar-user-meta span {
-  font-size: 11px;
+  font-size: var(--text-2xs);
   color: var(--text-faint);
   white-space: nowrap;
 }
@@ -560,7 +560,7 @@
   border-radius: var(--radius-full);
   background: var(--accent);
   color: var(--accent-contrast);
-  font-size: 9px;
+  font-size: var(--text-2xs);
   font-weight: 800;
   display: grid;
   place-items: center;
@@ -573,7 +573,7 @@
 .app-content {
   display: flex;
   flex-direction: column;
-  padding: 1rem;
+  padding: var(--pad-lg);
   width: 100%;
   max-width: 1500px;
   margin-inline: auto;
@@ -613,6 +613,56 @@
   display: none;
 }
 
+/* Escritorio estrecho: sidebar compacto para ganar ancho útil. */
+@media (min-width: 901px) and (max-width: 1120px) {
+  :root {
+    --sidebar-width: 188px;
+  }
+
+  .app-sidebar {
+    gap: var(--space-2);
+    padding: var(--space-2);
+  }
+
+  .sidebar-brand {
+    padding-inline: var(--pad-2xs);
+  }
+
+  .org-switcher-button {
+    gap: var(--pad-xs);
+    padding: var(--pad-xs) var(--pad-sm);
+    font-size: var(--text-xs);
+  }
+
+  .org-switcher-meta strong {
+    font-size: var(--text-xs);
+  }
+
+  .sidebar-link {
+    gap: var(--pad-xs);
+    padding: var(--pad-2xs) var(--pad-xs);
+    font-size: var(--text-xs);
+  }
+
+  .sidebar-link svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .sidebar-section {
+    padding-inline: var(--pad-xs);
+  }
+
+  .sidebar-user {
+    gap: var(--pad-xs);
+    padding: 0.25rem var(--pad-xs);
+  }
+
+  .sidebar-user-meta strong {
+    font-size: var(--text-xs);
+  }
+}
+
 @media (max-width: 900px) {
   .app-shell {
     grid-template-columns: 1fr;
@@ -646,7 +696,7 @@
   }
 
   .app-content {
-    padding: 1rem;
+    padding: var(--pad-lg);
   }
 
   .app-topbar {

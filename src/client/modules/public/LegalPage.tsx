@@ -20,7 +20,7 @@ const termsSections = [
   },
   {
     title: '5. Planes, pagos y cancelación',
-    body: 'Los planes tienen límites de uso definidos en la aplicación. La activación de un plan de pago requiere confirmación del pago en el backend. Puedes cancelar la renovación en cualquier momento; el acceso se mantiene hasta el final del período pagado y luego la cuenta pasa a modo de consulta y exportación según las políticas del producto.',
+    body: 'Los planes tienen límites de uso definidos en la aplicación. La activación de un plan de pago requiere la confirmación del pago. Puedes cancelar la renovación en cualquier momento; el acceso se mantiene hasta el final del período pagado y luego la cuenta pasa a modo de consulta y exportación según las políticas del producto.',
   },
   {
     title: '6. Disponibilidad y soporte',
@@ -80,7 +80,7 @@ export function LegalPage({ kind }: { kind: 'terms' | 'privacy' }) {
       <div className="container" style={{ maxWidth: 820 }}>
         <div className="stack" style={{ marginBottom: 'var(--space-8)' }}>
           <span className="eyebrow">Legal</span>
-          <h1 style={{ fontSize: 'clamp(2rem, 4vw, 2.8rem)' }}>{title}</h1>
+          <h1>{title}</h1>
           <p className="text-muted">Última actualización: noviembre 2026</p>
           <div className="alert alert-warning">
             <AlertTriangle size={17} />
@@ -94,8 +94,8 @@ export function LegalPage({ kind }: { kind: 'terms' | 'privacy' }) {
         <div className="stack" style={{ gap: 'var(--space-6)' }}>
           {sections.map((section) => (
             <article key={section.title} className="stack" style={{ gap: '0.4rem' }}>
-              <h2 style={{ fontSize: 'var(--text-lg)' }}>{section.title}</h2>
-              <p className="text-muted" style={{ fontSize: 'var(--text-sm)', lineHeight: 1.7 }}>
+              <h2 className="text-lg">{section.title}</h2>
+              <p className="text-muted text-sm" style={{ lineHeight: 1.7 }}>
                 {section.body}
               </p>
             </article>

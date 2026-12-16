@@ -221,6 +221,7 @@ export function PricingLimitsReport() {
       (planLimit !== undefined && planLimit >= 0 ? planLimit + addonAmount : planLimit);
     const percent =
       usage?.percent ?? (effective !== undefined && effective > 0 ? Math.round((usage?.used ?? 0) / effective * 100) : 0);
+    const used = usage?.used ?? 0;
 
     return {
       metric,
@@ -228,7 +229,8 @@ export function PricingLimitsReport() {
       planLimit,
       addonAmount: planLimit !== undefined && planLimit < 0 ? null : addonAmount,
       effective,
-      used: usage?.used ?? 0,
+      used,
+      exceeded: effective !== undefined && effective >= 0 && used > effective,
       percent: Math.min(100, Math.max(0, percent)),
     };
   };
@@ -289,7 +291,7 @@ export function PricingLimitsReport() {
         </div>
       </div>
 
-      <h3 style={{ fontSize: 'var(--text-md)', marginBottom: 'var(--space-2)' }}>Módulos</h3>
+      <h3 className="text-base" style={{ marginBottom: 'var(--space-2)' }}>Módulos</h3>
       <div className="table-wrap" style={{ border: 0 }}>
         <table className="table">
           <thead>
@@ -345,7 +347,7 @@ export function PricingLimitsReport() {
         plan y por complementos.
       </p>
 
-      <h3 style={{ fontSize: 'var(--text-md)', marginBlock: 'var(--space-5) var(--space-2)' }}>
+      <h3 className="text-base" style={{ marginBlock: 'var(--space-5) var(--space-2)' }}>
         Complementos de capacidad
       </h3>
       {addons.length === 0 ? (
@@ -402,7 +404,7 @@ export function PricingLimitsReport() {
         Precios por ciclo {cycleLabel}. Los complementos activos ya están incluidos en el total del período.
       </p>
 
-      <h3 style={{ fontSize: 'var(--text-md)', marginBlock: 'var(--space-5) var(--space-2)' }}>
+      <h3 className="text-base" style={{ marginBlock: 'var(--space-5) var(--space-2)' }}>
         Límites efectivos
       </h3>
       <div className="table-wrap" style={{ border: 0 }}>
@@ -435,7 +437,11 @@ export function PricingLimitsReport() {
                       <span className="field-hint">{row.percent}%</span>
                     </div>
                     {row.effective !== undefined && row.effective > 0 && (
-                      <div className={`progress ${row.percent >= 85 ? 'progress-warning' : ''}`}>
+                      <div
+                        className={`progress ${
+                          row.exceeded ? 'progress-danger' : row.percent >= 85 ? 'progress-warning' : ''
+                        }`}
+                      >
                         <span style={{ width: `${row.percent}%` }} />
                       </div>
                     )}

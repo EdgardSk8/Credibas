@@ -1,7 +1,8 @@
 import { Hono } from 'hono';
 import { dbFrom } from '../db';
 import { AppError } from '../lib/errors';
-import { hashToken, randomToken } from '../lib/crypto';
+import { hashToken, newId, randomToken } from '../lib/crypto';
+import { sniffFileType } from '../lib/file-type';
 import { parseBody } from '../middleware/core';
 import { requireAuth, requireOrg, requirePermission, requireVerifiedEmail } from '../middleware/guards';
 import { PERMISSIONS, ROLE_LABELS, roleTemplate, type Permission } from '../../shared/rbac';
@@ -41,6 +42,9 @@ import { listAudit, writeAudit } from '../repositories/audit';
 import type { AppEnv } from '../types';
 
 export const organizationRoutes = new Hono<AppEnv>();
+
+const MAX_LOGO_BYTES = 512 * 1024;
+const ALLOWED_LOGO_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 organizationRoutes.post('/', requireAuth, requireVerifiedEmail, async (c) => {
   const db = dbFrom(c.env.DB);
@@ -159,6 +163,94 @@ organizationRoutes.patch('/current', requireAuth, requireOrg, requirePermission(
       entityId: orgId,
       before: before ? { name: before.name, currency: before.currency, timezone: before.timezone } : undefined,
       after: input,
+      ip: c.get('clientIp'),
+      userAgent: c.req.header('user-agent') ?? null,
+    },
+    now,
+  );
+
+  return c.json({ ok: true });
+});
+
+organizationRoutes.post('/current/logo', requireAuth, requireOrg, requirePermission(PERMISSIONS.orgSettings), async (c) => {
+  const db = dbFrom(c.env.DB);
+  const orgId = c.get('orgId') as string;
+  const org = await getOrgById(db, orgId);
+  if (!org) throw AppError.notFound('Organización no encontrada');
+
+  const form = await c.req.formData();
+  const file = form.get('logo');
+  if (!(file instanceof File)) throw AppError.badRequest('Adjunta una imagen válida');
+  if (file.size === 0) throw AppError.badRequest('La imagen está vacía');
+  if (file.size > MAX_LOGO_BYTES) throw AppError.badRequest('El logo no puede superar 512 KB después de comprimirlo');
+  if (!ALLOWED_LOGO_TYPES.has(file.type)) {
+    throw AppError.badRequest('Formato no permitido. Usa JPG, PNG o WEBP.');
+  }
+
+  const header = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+  if (sniffFileType(header) !== file.type) {
+    throw AppError.badRequest('El contenido de la imagen no corresponde al formato declarado');
+  }
+
+  const limits = await getLimitState(db, orgId);
+  const storageLimit = limits.limits.storage_mb;
+  if (storageLimit !== undefined && storageLimit >= 0) {
+    const usedMb = limits.usage.storage_mb ?? 0;
+    const incomingMb = Math.ceil(file.size / (1024 * 1024));
+    if (usedMb + incomingMb > storageLimit) {
+      throw AppError.limitExceeded(`Tu plan permite ${storageLimit} MB de almacenamiento.`, { metric: 'storage_mb', limit: storageLimit });
+    }
+  }
+
+  const now = Date.now();
+  const extension = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
+  const key = `org/${orgId}/branding/${newId('fil')}.${extension}`;
+
+  await c.env.FILES.put(key, await file.arrayBuffer(), {
+    httpMetadata: { contentType: file.type },
+    customMetadata: { orgId, originalName: file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80) },
+  });
+  await updateOrganization(db, orgId, { logoR2Key: key, logoSizeBytes: file.size }, now);
+  if (org.logo_r2_key) await c.env.FILES.delete(org.logo_r2_key);
+
+  await writeAudit(
+    db,
+    {
+      orgId,
+      actorUserId: c.get('userId'),
+      action: 'organization.logo_updated',
+      entityType: 'organization',
+      entityId: orgId,
+      before: { logoR2Key: org.logo_r2_key },
+      after: { logoR2Key: key, sizeBytes: file.size, contentType: file.type },
+      ip: c.get('clientIp'),
+      userAgent: c.req.header('user-agent') ?? null,
+    },
+    now,
+  );
+
+  return c.json({ ok: true, logoUrl: `/api/files/logo/${orgId}` });
+});
+
+organizationRoutes.delete('/current/logo', requireAuth, requireOrg, requirePermission(PERMISSIONS.orgSettings), async (c) => {
+  const db = dbFrom(c.env.DB);
+  const orgId = c.get('orgId') as string;
+  const org = await getOrgById(db, orgId);
+  if (!org) throw AppError.notFound('Organización no encontrada');
+
+  const now = Date.now();
+  if (org.logo_r2_key) await c.env.FILES.delete(org.logo_r2_key);
+  await updateOrganization(db, orgId, { logoR2Key: null, logoSizeBytes: 0 }, now);
+
+  await writeAudit(
+    db,
+    {
+      orgId,
+      actorUserId: c.get('userId'),
+      action: 'organization.logo_removed',
+      entityType: 'organization',
+      entityId: orgId,
+      before: { logoR2Key: org.logo_r2_key },
       ip: c.get('clientIp'),
       userAgent: c.req.header('user-agent') ?? null,
     },

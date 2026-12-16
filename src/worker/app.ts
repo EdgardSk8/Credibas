@@ -17,6 +17,7 @@ import { notificationRoutes } from './routes/notifications';
 import { adminRoutes } from './routes/admin';
 import { publicRoutes } from './routes/public';
 import { webhookRoutes } from './routes/webhooks';
+import { fileRoutes } from './routes/files';
 import type { AppEnv } from './types';
 
 export const app = new Hono<AppEnv>();
@@ -78,6 +79,7 @@ app.route('/api/notifications', notificationRoutes);
 app.route('/api/admin', adminRoutes);
 app.route('/api/public', publicRoutes);
 app.route('/api/webhooks', webhookRoutes);
+app.route('/api/files', fileRoutes);
 
 app.notFound((c) => {
   if (c.req.path.startsWith('/api/')) {

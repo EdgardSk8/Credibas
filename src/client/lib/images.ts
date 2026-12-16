@@ -72,3 +72,71 @@ export async function prepareUpload(file: File): Promise<File> {
     return file;
   }
 }
+
+const LOGO_MAX_SIDE = 512;
+const LOGO_QUALITY_STEPS = [0.85, 0.78, 0.7, 0.62, 0.55];
+const LOGO_TARGET_BYTES = 160 * 1024;
+const LOGO_KEEP_BYTES = 120 * 1024;
+
+async function encodeCanvas(canvas: HTMLCanvasElement, type: string): Promise<Blob | null> {
+  let smallest: Blob | null = null;
+  for (const quality of LOGO_QUALITY_STEPS) {
+    const blob = await new Promise<Blob | null>((resolve) => {
+      canvas.toBlob(resolve, type, quality);
+    });
+    if (!blob) continue;
+    if (blob.type !== type) return blob;
+    if (!smallest || blob.size < smallest.size) smallest = blob;
+    if (blob.size <= LOGO_TARGET_BYTES) return blob;
+  }
+  return smallest;
+}
+
+/**
+ * Comprime el logo del negocio antes de subirlo: lado máximo 512 px, WebP
+ * (con JPEG de respaldo) y calidad adaptativa hasta ~160 KB. Conserva la
+ * transparencia cuando el navegador soporta WebP.
+ */
+export async function prepareLogo(file: File): Promise<File> {
+  if (!IMAGE_TYPES.has(file.type)) return file;
+
+  try {
+    const image = await loadImage(file);
+    const width = 'width' in image ? image.width : 0;
+    const height = 'height' in image ? image.height : 0;
+    const largest = Math.max(width, height);
+    if (!largest) return file;
+    if (file.size <= LOGO_KEEP_BYTES && largest <= LOGO_MAX_SIDE) return file;
+
+    const scale = Math.min(1, LOGO_MAX_SIDE / largest);
+    const targetWidth = Math.max(1, Math.round(width * scale));
+    const targetHeight = Math.max(1, Math.round(height * scale));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = targetWidth;
+    canvas.height = targetHeight;
+    const context = canvas.getContext('2d');
+    if (!context) return file;
+
+    context.drawImage(image as CanvasImageSource, 0, 0, targetWidth, targetHeight);
+    if ('close' in image && typeof image.close === 'function') image.close();
+
+    let blob = await encodeCanvas(canvas, 'image/webp');
+    let extension = 'webp';
+
+    if (!blob || blob.type !== 'image/webp') {
+      // Rellena el fondo solo si hay que caer a JPEG.
+      context.globalCompositeOperation = 'destination-over';
+      context.fillStyle = '#ffffff';
+      context.fillRect(0, 0, targetWidth, targetHeight);
+      context.globalCompositeOperation = 'source-over';
+      blob = await encodeCanvas(canvas, 'image/jpeg');
+      extension = 'jpg';
+    }
+
+    if (!blob || blob.size >= file.size) return file;
+    return new File([blob], `logo.${extension}`, { type: blob.type, lastModified: Date.now() });
+  } catch {
+    return file;
+  }
+}

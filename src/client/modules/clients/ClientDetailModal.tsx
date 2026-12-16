@@ -527,7 +527,7 @@ export function ClientDetailModal({ clientId, onClose, onChanged }: ClientDetail
           </>
         }
       >
-        <p className="text-muted" style={{ fontSize: 'var(--text-sm)' }}>
+        <p className="text-muted text-sm">
           El archivo se eliminará del almacenamiento. Esta acción no se puede deshacer.
         </p>
       </Modal>
@@ -570,7 +570,7 @@ export function ClientDetailModal({ clientId, onClose, onChanged }: ClientDetail
           />
         )}
         {documentPreview && !isImage(documentPreview) && !isPdf(documentPreview) && (
-          <p className="text-muted" style={{ fontSize: 'var(--text-sm)' }}>
+          <p className="text-muted text-sm">
             Este formato no tiene vista previa. Ábrelo para revisarlo.
           </p>
         )}

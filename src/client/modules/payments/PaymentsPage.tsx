@@ -121,7 +121,7 @@ export function PaymentsPage() {
 
   return (
     <>
-      <div className="toolbar toolbar--payments">
+      <div className="toolbar toolbar--records toolbar--payments">
         <div className="search">
           <Search size={15} />
           <Input
@@ -200,7 +200,7 @@ export function PaymentsPage() {
             <table className="table">
               <thead>
                 <tr>
-                  {showColumn('paidAt') && <th>Fecha</th>}
+                  {showColumn('paidAt') && <th className="cell-center">Fecha</th>}
                   {showColumn('clientName') && <th>Cliente</th>}
                   {showColumn('loanCode') && <th>Préstamo</th>}
                   {showColumn('amount') && <th>Monto</th>}
@@ -213,10 +213,10 @@ export function PaymentsPage() {
               <tbody>
                 {query.data.items.map((payment) => (
                   <tr key={payment.id}>
-                    {showColumn('paidAt') && <td>{dateShort(payment.paidAt)}</td>}
+                    {showColumn('paidAt') && <td className="cell-center numeric">{dateShort(payment.paidAt)}</td>}
                     {showColumn('clientName') && <td className="cell-strong">{payment.clientName}</td>}
                     {showColumn('loanCode') && (
-                      <td className="mono" style={{ fontSize: 12 }}>
+                      <td className="mono text-xs">
                         {payment.loanCode}
                       </td>
                     )}
@@ -225,7 +225,7 @@ export function PaymentsPage() {
                     )}
                     {showColumn('method') && <td>{paymentMethod[payment.method]}</td>}
                     {showColumn('createdByName') && (
-                      <td style={{ fontSize: 12 }}>{payment.createdByName ?? '—'}</td>
+                      <td className="text-xs">{payment.createdByName ?? '—'}</td>
                     )}
                     {showColumn('status') && (
                       <td className="cell-center">
@@ -305,25 +305,25 @@ export function PaymentsPage() {
             <div className="summary-strip" style={{ marginBottom: 0 }}>
               <div className="stat">
                 <span className="stat-label">Monto</span>
-                <span className="stat-value" style={{ fontSize: '1.1rem' }}>
+                <span className="stat-value text-lg">
                   {money(detailPayment.amountCents, detailPayment.currency)}
                 </span>
               </div>
               <div className="stat">
                 <span className="stat-label">Método</span>
-                <span className="stat-value" style={{ fontSize: '1.1rem' }}>
+                <span className="stat-value text-lg">
                   {paymentMethod[detailPayment.method]}
                 </span>
               </div>
               <div className="stat">
                 <span className="stat-label">Fecha</span>
-                <span className="stat-value" style={{ fontSize: '1.1rem' }}>
+                <span className="stat-value text-lg">
                   {dateShort(detailPayment.paidAt)}
                 </span>
               </div>
               <div className="stat">
                 <span className="stat-label">Estado</span>
-                <span className="stat-value" style={{ fontSize: '1.1rem' }}>
+                <span className="stat-value text-lg">
                   <StatusBadge map={paymentStatus} value={detailPayment.status} />
                 </span>
               </div>

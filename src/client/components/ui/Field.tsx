@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Eye, EyeOff, Info } from 'lucide-react';
 
-export function FieldHint({ text, label }: { text: string; label?: string }) {
+export function FieldHint({ text, label, title }: { text: string; label?: string; title?: string }) {
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState<{ top: number; left: number; below: boolean } | null>(null);
   const wrapRef = useRef<HTMLSpanElement>(null);
@@ -58,7 +58,7 @@ export function FieldHint({ text, label }: { text: string; label?: string }) {
         aria-describedby={open ? tooltipId : undefined}
         onClick={() => setOpen((value) => !value)}
       >
-        <Info size={12} aria-hidden="true" />
+        <Info size={14} aria-hidden="true" />
       </button>
       {open &&
         position &&
@@ -73,6 +73,7 @@ export function FieldHint({ text, label }: { text: string; label?: string }) {
               transform: position.below ? undefined : 'translateY(-100%)',
             }}
           >
+            {title && <strong className="field-hint-popover-title">{title}</strong>}
             {text}
           </span>,
           document.body,

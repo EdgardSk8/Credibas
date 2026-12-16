@@ -23,6 +23,7 @@ export interface MembershipSummary {
   memberId: string;
   orgName: string;
   orgSlug: string;
+  logoUrl: string | null;
   currency: Currency;
   timezone: string;
   dateFormat: string;
@@ -51,6 +52,7 @@ export interface PlanSummary {
   priceYearlyCents: number;
   currency: string;
   trialDays: number;
+  graceDays: number;
   isActive: boolean;
   isPublic: boolean;
   sortOrder: number;

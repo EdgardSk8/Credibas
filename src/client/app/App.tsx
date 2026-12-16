@@ -38,6 +38,7 @@ const SettingsPage = lazy(() => import('../modules/settings/SettingsPage').then(
 const SubscriptionPage = lazy(() =>
   import('../modules/subscriptions/SubscriptionPage').then((m) => ({ default: m.SubscriptionPage })),
 );
+const PlansPage = lazy(() => import('../modules/subscriptions/PlansPage').then((m) => ({ default: m.PlansPage })));
 const AdminLayout = lazy(() => import('../modules/admin/AdminLayout').then((m) => ({ default: m.AdminLayout })));
 const AdminOverviewPage = lazy(() =>
   import('../modules/admin/AdminOverviewPage').then((m) => ({ default: m.AdminOverviewPage })),
@@ -148,6 +149,7 @@ export function App() {
         <Route path="reportes" element={<ReportsPage />} />
         <Route path="configuracion" element={<SettingsPage />} />
         <Route path="suscripcion" element={<SubscriptionPage />} />
+        <Route path="planes" element={<PlansPage />} />
       </Route>
 
       <Route

@@ -3,7 +3,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import { Modal } from '../../components/ui/Modal';
 import { Button } from '../../components/ui/Button';
 import { PhoneField } from '../../components/ui/PhoneField';
-import { Input, Select, Textarea, Field } from '../../components/ui/Field';
+import { Input, Textarea, Field } from '../../components/ui/Field';
 import { api, errorMessage } from '../../lib/api';
 import { useToast } from '../../components/ui/Toasts';
 import type { ClientSummary, ClientReference } from '@shared/types';
@@ -22,7 +22,6 @@ interface FormState {
   email: string;
   address: string;
   notes: string;
-  status: 'active' | 'inactive' | 'blocked';
   references: ClientReference[];
 }
 
@@ -33,7 +32,6 @@ const emptyForm: FormState = {
   email: '',
   address: '',
   notes: '',
-  status: 'active',
   references: [],
 };
 
@@ -53,7 +51,6 @@ export function ClientFormModal({ open, onClose, onSaved, client }: ClientFormMo
         email: client.email ?? '',
         address: client.address ?? '',
         notes: client.notes ?? '',
-        status: client.status === 'blocked' ? 'blocked' : 'active',
         references: client.references ?? [],
       });
     } else {
@@ -109,7 +106,6 @@ export function ClientFormModal({ open, onClose, onSaved, client }: ClientFormMo
         email: form.email.trim() || null,
         address: form.address.trim() || null,
         notes: form.notes.trim() || null,
-        status: form.status,
         references: form.references.map((reference) => ({
           name: reference.name.trim(),
           phone: reference.phone?.trim() || undefined,
@@ -239,19 +235,6 @@ export function ClientFormModal({ open, onClose, onSaved, client }: ClientFormMo
             </div>
           )}
         </Field>
-
-        <div className="field-grid">
-          <Select
-            label="Estado"
-            hint="Activo o inactivo se calcula según sus préstamos."
-            value={form.status === 'blocked' ? 'blocked' : 'active'}
-            onChange={(event) => setForm({ ...form, status: event.target.value as FormState['status'] })}
-            options={[
-              { value: 'active', label: 'Activo' },
-              { value: 'blocked', label: 'Bloqueado' },
-            ]}
-          />
-        </div>
 
         <Textarea
           label="Notas internas"

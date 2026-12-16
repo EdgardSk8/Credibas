@@ -103,6 +103,16 @@ function parseStoredObject(value: string | null | undefined): Record<string, num
   }
 }
 
+function parseStoredRaw(value: string | null | undefined): Record<string, unknown> {
+  if (!value) return {};
+  try {
+    const parsed = JSON.parse(value) as Record<string, unknown>;
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
 async function planSummaries(db: ReturnType<typeof dbFrom>) {
   const plans = await listAllPlans(db);
   return Promise.all(
@@ -517,17 +527,23 @@ adminRoutes.get('/billing-payments', async (c) => {
   const items = await listPendingBillingPayments(db);
 
   return c.json({
-    items: items.map((item) => ({
-      id: item.id,
-      orgId: item.org_id,
-      orgName: item.org_name,
-      invoiceId: item.invoice_id,
-      provider: item.provider,
-      reference: item.provider_ref,
-      amountCents: item.amount_cents,
-      currency: item.currency,
-      createdAt: new Date(item.created_at).toISOString(),
-    })),
+    items: items.map((item) => {
+      const raw = parseStoredRaw(item.raw_json);
+      return {
+        id: item.id,
+        orgId: item.org_id,
+        orgName: item.org_name,
+        invoiceId: item.invoice_id,
+        provider: item.provider,
+        reference: item.provider_ref,
+        amountCents: item.amount_cents,
+        currency: item.currency,
+        kind: typeof raw.kind === 'string' ? raw.kind : null,
+        planName: typeof raw.planName === 'string' ? raw.planName : null,
+        billingCycle: typeof raw.billingCycle === 'string' ? raw.billingCycle : null,
+        createdAt: new Date(item.created_at).toISOString(),
+      };
+    }),
   });
 });
 

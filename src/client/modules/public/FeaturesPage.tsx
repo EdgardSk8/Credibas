@@ -72,7 +72,7 @@ export function FeaturesPage() {
         <div className="container">
           <div className="hero-copy" style={{ maxWidth: '760px' }}>
             <span className="eyebrow">Funcionalidades</span>
-            <h1 style={{ fontSize: 'clamp(2.2rem, 4.4vw, 3.4rem)' }}>
+            <h1>
               Todo lo que tu negocio financiero necesita, <em>sin piezas sueltas</em>
             </h1>
             <p className="hero-sub">

@@ -89,7 +89,7 @@ export function RegisterPage() {
             Ingresar código
           </Button>
         </Link>
-        <div className="row" style={{ gap: '0.5rem', color: 'var(--accent-ink)', fontSize: 'var(--text-sm)' }}>
+        <div className="row text-sm" style={{ gap: '0.5rem', color: 'var(--accent-ink)' }}>
           <CheckCircle2 size={16} />
           Confirmar tu correo es obligatorio para ingresar.
         </div>

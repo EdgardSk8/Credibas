@@ -56,6 +56,7 @@ clientRoutes.get('/', requirePermission(PERMISSIONS.clientsRead), async (c) => {
     status: query.status,
     overdue: query.overdue === '1',
     activeLoans: query.activeLoans === undefined ? undefined : query.activeLoans === '1',
+    eligible: query.eligible === '1',
     minActiveLoans: query.minActiveLoans,
     maxActiveLoans: query.maxActiveLoans,
     dueFrom: query.dueFrom,

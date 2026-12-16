@@ -34,7 +34,7 @@ export function NewLoanPage() {
 
   const clientsQuery = useQuery({
     queryKey: ['clients-select'],
-    queryFn: () => api.get<Paginated<ClientSummary>>(`/api/clients${buildQuery({ page: 1, pageSize: 100, status: 'active' })}`),
+    queryFn: () => api.get<Paginated<ClientSummary>>(`/api/clients${buildQuery({ page: 1, pageSize: 100, eligible: '1' })}`),
   });
 
   useEffect(() => {
@@ -97,7 +97,7 @@ export function NewLoanPage() {
         <div className="alert alert-warning">
           <AlertTriangle size={17} />
           <span>
-            Necesitas registrar al menos un cliente activo antes de crear un préstamo.{' '}
+            Necesitas registrar al menos un cliente disponible para crear un préstamo.{' '}
             <Link to="/app/clientes?action=new" className="link">
               Registrar cliente
             </Link>
@@ -176,19 +176,19 @@ export function NewLoanPage() {
                 <div className="simulator-totals">
                   <div className="stat">
                     <span className="stat-label">Capital</span>
-                    <span className="stat-value" style={{ fontSize: '1.25rem' }}>
+                    <span className="stat-value text-lg">
                       {money(preview.schedule.totalPrincipalCents, currency)}
                     </span>
                   </div>
                   <div className="stat">
                     <span className="stat-label">Intereses</span>
-                    <span className="stat-value" style={{ fontSize: '1.25rem' }}>
+                    <span className="stat-value text-lg">
                       {money(preview.schedule.totalInterestCents, currency)}
                     </span>
                   </div>
                   <div className="stat">
                     <span className="stat-label">Total a pagar</span>
-                    <span className="stat-value" style={{ fontSize: '1.25rem', color: 'var(--accent-ink)' }}>
+                    <span className="stat-value text-lg" style={{ color: 'var(--accent-ink)' }}>
                       {money(preview.schedule.totalToPayCents, currency)}
                     </span>
                   </div>

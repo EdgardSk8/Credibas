@@ -361,7 +361,7 @@ export function AdminOrgSubscriptionPage() {
 
                 <div className="meta-row" style={{ borderTop: '1px solid var(--border)', marginTop: '0.6rem', paddingTop: '0.6rem' }}>
                   <span>Total {quote.billingCycle === 'yearly' ? 'anual' : 'mensual'}</span>
-                  <strong className="numeric" style={{ fontSize: 'var(--text-lg)' }}>
+                  <strong className="numeric text-lg">
                     {money(quote.totalCents, quote.currency as 'NIO' | 'USD')}
                   </strong>
                 </div>

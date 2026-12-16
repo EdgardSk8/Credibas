@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Wallet } from 'lucide-react';
 import { PageHeader } from '../../components/ui/PageHeader';
@@ -40,6 +41,21 @@ interface BillingAttempt {
   createdAt: string;
 }
 
+interface PendingBillingPayment {
+  id: string;
+  orgId: string;
+  orgName: string;
+  invoiceId: string | null;
+  provider: string;
+  reference: string | null;
+  amountCents: number;
+  currency: 'USD' | 'NIO';
+  kind: string | null;
+  planName: string | null;
+  billingCycle: 'monthly' | 'yearly' | null;
+  createdAt: string;
+}
+
 const ATTEMPT_LABELS: Record<string, string> = {
   pending: 'Enviado',
   confirmed: 'Confirmado',
@@ -58,6 +74,7 @@ const SUBSCRIPTION_STATUS: Record<string, string> = {
 export function AdminPaymentsPage() {
   const queryClient = useQueryClient();
   const toast = useToast();
+  const [busyPaymentId, setBusyPaymentId] = useState<string | null>(null);
 
   const statusQuery = useQuery({
     queryKey: ['admin-billing-status'],
@@ -74,6 +91,11 @@ export function AdminPaymentsPage() {
     queryFn: () => api.get<{ items: BillingAttempt[] }>('/api/admin/billing/attempts'),
   });
 
+  const pendingQuery = useQuery({
+    queryKey: ['admin-billing-payments'],
+    queryFn: () => api.get<{ items: PendingBillingPayment[] }>('/api/admin/billing-payments'),
+  });
+
   const retry = async (id: string) => {
     try {
       await api.post(`/api/admin/billing/attempts/${id}/retry`);
@@ -84,12 +106,30 @@ export function AdminPaymentsPage() {
     }
   };
 
+  const confirmPayment = async (id: string) => {
+    setBusyPaymentId(id);
+    try {
+      await api.post(`/api/admin/billing-payments/${id}/confirm`);
+      toast.success('Pago confirmado. El período de la suscripción se extendió.');
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['admin-billing-payments'] }),
+        queryClient.invalidateQueries({ queryKey: ['admin-billing-upcoming'] }),
+      ]);
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setBusyPaymentId(null);
+    }
+  };
+
   const upcoming = upcomingQuery.data?.items ?? [];
   const attempts = attemptsQuery.data?.items ?? [];
+  const pending = pendingQuery.data?.items ?? [];
   const upcomingPage = usePagination(upcoming);
   const attemptsPage = usePagination(attempts);
+  const pendingPage = usePagination(pending);
 
-  if (statusQuery.isLoading) return <LoadingBlock label="Cargando pagos…" />;
+  if (statusQuery.isLoading || pendingQuery.isLoading) return <LoadingBlock label="Cargando pagos…" />;
 
   const status = statusQuery.data;
 
@@ -98,7 +138,7 @@ export function AdminPaymentsPage() {
       <PageHeader
         icon={<Wallet size={16} />}
         title="Pagos"
-        description="Estado de la integración bancaria, próximos cobros e intentos."
+        description="Estado de la integración bancaria, pagos por verificar, próximos cobros e intentos."
       />
 
       <div className="dashboard-stack">
@@ -137,6 +177,70 @@ export function AdminPaymentsPage() {
                   {status.paymentMethods.active} activas de {status.paymentMethods.total}
                 </strong>
               </div>
+            </div>
+          )}
+        </section>
+
+        <section className="card">
+          <div className="card-header">
+            <div>
+              <div className="card-title">Pagos por verificar</div>
+              <div className="card-subtitle">Adelantos de suscripción notificados por WhatsApp.</div>
+            </div>
+          </div>
+          {pendingQuery.isError ? (
+            <div className="alert alert-danger">
+              <span>{errorMessage(pendingQuery.error)}</span>
+            </div>
+          ) : pending.length === 0 ? (
+            <p className="field-hint">No hay pagos pendientes por verificar.</p>
+          ) : (
+            <div className="table-wrap" style={{ border: 0 }}>
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Organización</th>
+                    <th>Plan</th>
+                    <th>Monto</th>
+                    <th>Referencia</th>
+                    <th>Fecha</th>
+                    <th>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pendingPage.pageItems.map((payment) => (
+                    <tr key={payment.id}>
+                      <td className="cell-strong">{payment.orgName}</td>
+                      <td>
+                        {payment.planName ?? 'Suscripción'}
+                        {payment.billingCycle ? ` · ${payment.billingCycle === 'yearly' ? 'anual' : 'mensual'}` : ''}
+                      </td>
+                      <td className="numeric">{money(payment.amountCents, payment.currency)}</td>
+                      <td className="mono">{payment.reference ?? '—'}</td>
+                      <td>{dateShort(payment.createdAt)}</td>
+                      <td className="cell-actions">
+                        <Button
+                          size="sm"
+                          variant="primary"
+                          loading={busyPaymentId === payment.id}
+                          onClick={() => confirmPayment(payment.id)}
+                        >
+                          Confirmar pago
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <Pagination
+                page={pendingPage.page}
+                totalPages={pendingPage.totalPages}
+                total={pendingPage.total}
+                pageSize={pendingPage.pageSize}
+                onPageChange={pendingPage.setPage}
+                onPageSizeChange={pendingPage.setPageSize}
+                itemLabel="pagos"
+              />
             </div>
           )}
         </section>

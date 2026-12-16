@@ -62,7 +62,7 @@ export async function getLimitState(db: Db, orgId: string, timezone = 'America/M
       active_loans: orgUsage.activeLoans,
       collectors: orgUsage.collectors,
       storage_mb: Math.ceil(orgUsage.storageBytes / (1024 * 1024)),
-      branches: 0,
+      branches: 1,
       exports_per_month: exportsUsed,
     },
   };

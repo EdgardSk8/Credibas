@@ -109,7 +109,7 @@ export function InvitationPage() {
 
           {!me ? (
             <div className="stack">
-              <p className="text-muted" style={{ fontSize: 'var(--text-sm)' }}>
+              <p className="text-muted text-sm">
                 Inicia sesión o crea una cuenta con el correo invitado para aceptar.
               </p>
               <Link to={`/login?next=${encodeURIComponent(nextPath)}`}>

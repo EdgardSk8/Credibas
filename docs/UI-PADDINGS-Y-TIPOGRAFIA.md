@@ -11,46 +11,65 @@ La raíz tipográfica del proyecto es `15px` (`html { font-size: 93.75% }` en
 
 ## Escala de tamaños de letra
 
+La app usa una escala única de **cuatro tamaños de interfaz** más los títulos:
+**11 / 12 / 13 / 15 px** y los títulos (`--text-lg` a `--text-hero`).
+
 | Uso | Tamaño | Elemento |
 |---|---|---|
 | Título de tarjeta | **15px** | `.card-title`, `.kpi-value`, título del topbar |
-| Secundario / panel de gráfica | **13px** | `.chart-panel-title`, `.chart-panel-row`, `.chart-panel-label` |
-| Subtítulos y datos de tabla | **12px** | `.card-subtitle`, `.table th`, `.table td`, `.dashboard-table th/td` |
-| Texto pequeño | **10px** | `small` de leyendas |
-| Meta de indicador | **9px** | `.kpi-meta` |
-| Rótulo de indicador | **8px** | `.kpi-label` |
+| Secundario / etiquetas | **13px** | `.field-label`, `.chart-panel-*`, `.meta-row` |
+| Subtítulos y datos de tabla | **12px** | `.card-subtitle`, `.table th`, `.table td` |
+| Texto pequeño / indicadores | **11px** | `.field-hint`, `.kpi-label`, `.kpi-meta`, `.stat-label`, `.badge` |
+| Títulos de sección | **var(--text-lg) – var(--text-hero)** | `h1`–`h4`, `.plan-summary-title` |
+
+Para asignar un tamaño puntual usa las clases utilitarias de `utilities.css`
+(`.text-2xs`, `.text-xs`, `.text-sm`, `.text-base`, `.text-lg`, `.text-xl`,
+`.text-2xl`, `.text-3xl`); evitan repetir `font-size` en estilos en línea.
 
 Tokens equivalentes en `tokens.css`:
 
 ```css
+--text-2xs: 0.733rem; /* 11px */
 --text-xs: 0.8rem;    /* 12px */
 --text-sm: 0.867rem;  /* 13px */
 --text-base: 1rem;    /* 15px */
---text-md: 1rem;      /* 15px (títulos de tarjeta) */
+--text-lg: 1.1875rem; /* 17.8px */
+--text-xl: 1.375rem;  /* 20.6px */
+--text-2xl: 1.625rem; /* 24.4px */
+--text-3xl: 2.025rem; /* 30.4px */
 ```
 
 ## Escala de paddings
 
+Cinco tokens en `tokens.css` (`--pad-2xs` 5px, `--pad-xs` 7px, `--pad-sm` 10px,
+`--pad-md` 12px, `--pad-lg` 15px) sustituyen los paddings literales de contenedores.
+
 | Contenedor | Padding | px reales |
 |---|---|---|
-| `main.app-content` | `1rem` (4 lados) | 15px |
-| `.card` | `1.067rem` | 16px |
-| `.kpi`, `.card-upcoming`, `.card-payments` | `0.867rem` | 13px |
-| `.panel`, `.chart-panel`, `.summary-strip` | `0.8rem` | 12px |
-| `.kpi-grid` | `0.467rem` | 7px |
-| `.table th`, `.table td`, `.dashboard-table th/td` | `0.333rem 0.467rem` | 5px arriba/abajo · 7px a los lados |
-| `.dashboard-stack`, `.dashboard-grid`, `.card-header`, `.chart-with-panel`, `.chart-main`, `.dashboard-table-wrap` | `0` | 0 |
+| `main.app-content` | `1rem` (4 lados) · móvil `12px 8px 72px` | 15px |
+| `.card` | `var(--pad-lg)` (móvil `var(--pad-md)`) | 15px |
+| `.panel`, `.chart-panel`, `.summary-strip`, `.modal-body` | `var(--pad-md)` | 12px |
+| `.kpi` | `var(--pad-md)` (móvil `var(--pad-sm)`) | 12px |
+| `.modal-header`, `.modal-footer` | `var(--pad-sm) var(--pad-md)` | 10px / 12px |
+| `.alert` | `var(--pad-md)` (móvil `var(--pad-sm)`) | 12px |
+| `.kpi-grid` | `var(--pad-xs)` | 7px |
+| `.table th`, `.table td` | `var(--pad-2xs) var(--pad-xs)` | 5px arriba/abajo · 7px a los lados |
+| `.menu-item`, `.notification`, `.plan-option`, `.plan-quote`, `.filters-panel` | `var(--pad-xs) var(--pad-sm)` | 7px / 10px |
+| `.plan-choice`, `.client-detail-card` | `var(--pad-sm) var(--pad-md)` | 10px / 12px |
+| `.dashboard-stack`, `.dashboard-grid`, `.card-header`, `.chart-with-panel`, `.chart-main` | `0` | 0 |
 
-Regla de redondeo: si un padding calculado termina en decimales (por ejemplo `15.75px`),
-se redondea al entero siguiente (`16px`) y se escribe en `rem` (`1.067rem`).
+Las medidas grandes de layout (`.empty`, `.app-content`, secciones de la landing)
+siguen usando los tokens `--space-*`.
 
 ## Tablas
 
-El diseño de la tabla del panel (`.dashboard-table`) se replica en las demás vistas
-mediante la clase genérica `.table` (sin reutilizar las clases del panel). **Todas las
-tablas de la app usan únicamente `className="table"`**; las antiguas variantes
-(`table-compact`, `table-centered`, `table-first-left`, `client-table`) quedaron
-unificadas en `.table`:
+**Todas las tablas de la app usan únicamente `className="table"`** dentro de
+`.table-wrap` (con `.pagination` cuando aplica). `.dashboard-table`, `.comparison`,
+`.mini-table-row` y `.schedule-preview-row` se migraron a `.table`; solo quedan
+modificadores contextuales (`.plan-compare`, `.dashboard-table-wrap`, `.comparison`,
+`.bento-visual`, `.panel-visual`) para anchos, columnas y el scroll del panel.
+Las antiguas variantes (`table-compact`, `table-centered`, `table-first-left`,
+`client-table`) también quedaron unificadas en `.table`:
 
 - Alineación de referencia (tabla de clientes): **todo centrado** excepto la primera
   columna y `.cell-contact`, que van a la izquierda; `.cell-actions` centrada.
@@ -90,7 +109,7 @@ unificadas en `.table`:
 - Celdas con código + dato secundario (préstamos): `.cell-main` en línea y `.cell-meta`
   a `10px` (`line-height: 1.2`), sin aumentar el alto de la fila.
 - En el panel (`.card-upcoming`, `.card-payments`) se mantiene la cabecera `sticky`
-  dentro de `.dashboard-table-wrap` y su barra de scroll oculta.
+  dentro de `.table-wrap.dashboard-table-wrap` y su barra de scroll oculta.
 
 ## Modales
 
@@ -169,6 +188,7 @@ Valores computados verificado en navegador (ventana de escritorio, datos demo):
 | `/app/reportes` | 15px | 16px | 15px | 12px | 12px · 5/7px | ✔ |
 | `/app/configuracion` | 15px | 16px | 15px | 12px | — | ✔ |
 | `/app/suscripcion` | 15px | 16px | 15px | 12px | 12px · 5/7px | ✔ |
+| `/app/planes` | 15px | 16px | 15px | 12px | 12px · 5/7px | ✔ |
 
 ### Hallazgos corregidos
 
@@ -183,10 +203,16 @@ Valores computados verificado en navegador (ventana de escritorio, datos demo):
 5. `.panel` y `.summary-strip` usaban `0.85rem` y `0.65rem` → ahora `0.8rem` (12px),
    igual que `.chart-panel`.
 6. `.card` ya estaba en `1.067rem` (16px) por el ajuste previo del panel.
+7. Los 36 valores `font-size` repartidos en el CSS y los 85 tamaños en línea del
+   TSX quedaron consolidados en la escala de 4 tamaños (`--text-2xs`, `--text-xs`,
+   `--text-sm`, `--text-base`) más los tokens de título; los tamaños puntuales se
+   aplican con las clases utilitarias de `utilities.css`.
 
 ## Archivos implicados
 
 - `src/client/styles/tokens.css` — tokens de tipografía.
+- `src/client/styles/base.css` — base tipográfica y utilidades de color.
+- `src/client/styles/utilities.css` — clases `.text-2xs` … `.text-3xl`.
 - `src/client/styles/layout.css` — `app-content`, `data-fill`, `data-wide`.
 - `src/client/styles/components.css` — `.card`, `.panel`, `.table`, `.table-compact`.
 - `src/client/styles/pages.css` — panel, tablas del panel, escala tipográfica del panel.

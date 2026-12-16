@@ -183,6 +183,7 @@ export function mapPlan(row: PlanRow, limits: Record<string, number> = {}): Plan
     priceYearlyCents: row.price_yearly_cents,
     currency: row.currency,
     trialDays: row.trial_days,
+    graceDays: row.grace_days,
     isActive: row.is_active === 1,
     isPublic: row.is_public === 1,
     sortOrder: row.sort_order,

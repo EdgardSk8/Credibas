@@ -11,7 +11,7 @@ export function NotFoundPage() {
         <span className="eyebrow" style={{ marginTop: '1rem' }}>
           Error 404
         </span>
-        <h1 style={{ fontSize: '2rem' }}>No encontramos esta página</h1>
+        <h1 className="text-3xl">No encontramos esta página</h1>
         <p className="text-muted">
           Puede que el enlace haya cambiado o que la página ya no exista. Vuelve al inicio y sigue desde ahí.
         </p>

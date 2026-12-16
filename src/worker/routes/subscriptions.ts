@@ -7,7 +7,9 @@ import { PERMISSIONS } from '../../shared/rbac';
 import { subscriptionQuoteSchema, subscriptionRequestSchema } from '../../shared/validation';
 import {
   cancelSubscription,
+  createBillingPayment,
   createSubscriptionRequest,
+  getPendingBillingPaymentForOrg,
   getPendingSubscriptionRequest,
   getPlanByKey,
   getPlanLimits,
@@ -36,7 +38,7 @@ import { PricingError, quoteSubscription } from '../../shared/billing/pricing';
 import { listAddons, listModules } from '../repositories/catalog';
 import { writeAudit } from '../repositories/audit';
 import { mapPlan, mapSubscription } from './mappers';
-import { toIso } from '../lib/crypto';
+import { randomToken, toIso } from '../lib/crypto';
 import type { AppEnv } from '../types';
 
 function parseFeatures(value: string): string[] {
@@ -156,6 +158,102 @@ subscriptionRoutes.get('/billing-payments', requirePermission(PERMISSIONS.billin
       createdAt: new Date(payment.created_at).toISOString(),
       confirmedAt: toIso(payment.confirmed_at),
     })),
+  });
+});
+
+subscriptionRoutes.post('/advance-payment', requirePermission(PERMISSIONS.billingManage), async (c) => {
+  const db = dbFrom(c.env.DB);
+  const orgId = c.get('orgId') as string;
+  const now = Date.now();
+  const subscription = await getSubscription(db, orgId);
+  if (!subscription) throw AppError.notFound('Tu negocio no tiene una suscripción');
+
+  const existing = await getPendingBillingPaymentForOrg(db, orgId);
+  if (existing) {
+    return c.json({
+      ok: true,
+      id: existing.id,
+      reference: existing.provider_ref,
+      amountCents: existing.amount_cents,
+      currency: existing.currency,
+      alreadyPending: true,
+    });
+  }
+
+  const quote = await quoteSubscriptionAmount(
+    db,
+    {
+      subscriptionId: subscription.id,
+      planKey: subscription.plan.key,
+      billingCycle: subscription.billing_cycle,
+      currency: subscription.plan.currency,
+      monthlyCents: subscription.plan.price_monthly_cents,
+      yearlyCents: subscription.plan.price_yearly_cents,
+    },
+    now,
+  );
+  if (quote.amountCents <= 0) throw AppError.badRequest('Tu plan actual no tiene un pago por adelantar.');
+
+  const reference = `ADV-${now.toString(36).toUpperCase()}-${randomToken(3).toUpperCase()}`;
+  const paymentId = await createBillingPayment(
+    db,
+    {
+      orgId,
+      invoiceId: null,
+      provider: 'manual',
+      providerRef: reference,
+      amountCents: quote.amountCents,
+      currency: quote.currency,
+      status: 'pending',
+      raw: {
+        kind: 'advance_payment',
+        planKey: subscription.plan.key,
+        planName: subscription.plan.name,
+        billingCycle: subscription.billing_cycle,
+        requestedBy: c.get('userId') as string,
+      },
+    },
+    now,
+  );
+
+  await recordSubscriptionEvent(
+    db,
+    {
+      orgId,
+      subscriptionId: subscription.id,
+      type: 'advance_payment_requested',
+      data: {
+        billingPaymentId: paymentId,
+        amountCents: quote.amountCents,
+        currency: quote.currency,
+        billingCycle: subscription.billing_cycle,
+      },
+      actorUserId: c.get('userId') as string,
+    },
+    now,
+  );
+
+  await writeAudit(
+    db,
+    {
+      orgId,
+      actorUserId: c.get('userId') as string,
+      action: 'billing.advance_payment_requested',
+      entityType: 'billing_payment',
+      entityId: paymentId,
+      after: { amountCents: quote.amountCents, currency: quote.currency, billingCycle: subscription.billing_cycle },
+      ip: c.get('clientIp'),
+    },
+    now,
+  );
+
+  return c.json({
+    ok: true,
+    id: paymentId,
+    reference,
+    amountCents: quote.amountCents,
+    currency: quote.currency,
+    alreadyPending: false,
   });
 });
 

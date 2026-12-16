@@ -193,7 +193,7 @@ export function AdminRequestsPage() {
           </>
         }
       >
-        <p className="text-muted" style={{ fontSize: 'var(--text-sm)' }}>
+        <p className="text-muted text-sm">
           El negocio verá la solicitud rechazada y podrá enviar otra cuando regularice el pago.
         </p>
         <Textarea

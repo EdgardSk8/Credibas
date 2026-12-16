@@ -1,8 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Puzzle } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
-import { Select } from '../../components/ui/Field';
+import { FieldHint, Select } from '../../components/ui/Field';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { useToast } from '../../components/ui/Toasts';
 import { api, errorMessage } from '../../lib/api';
@@ -60,12 +59,17 @@ export function CustomPlanBuilder({
   onSubmitted,
 }: CustomPlanBuilderProps) {
   const toast = useToast();
-  const [planKey, setPlanKey] = useState(currentPlanKey);
+  const selectablePlans = catalog.plans.filter((item) => item.priceMonthlyCents > 0 || item.priceYearlyCents > 0);
+  const defaultPlanKey = selectablePlans.some((item) => item.key === currentPlanKey)
+    ? currentPlanKey
+    : selectablePlans[0]?.key ?? currentPlanKey;
+  const [planKey, setPlanKey] = useState(defaultPlanKey);
   const [moduleKeys, setModuleKeys] = useState<string[]>([]);
-  const [targets, setTargets] = useState<Record<string, number>>(() => baseTargets(catalog, currentPlanKey));
+  const [targets, setTargets] = useState<Record<string, number>>(() => baseTargets(catalog, defaultPlanKey));
   const [saving, setSaving] = useState(false);
 
-  const plan = catalog.plans.find((item) => item.key === planKey) ?? catalog.plans[0];
+  const plan =
+    selectablePlans.find((item) => item.key === planKey) ?? selectablePlans[0] ?? catalog.plans[0];
   const activeModules = catalog.modules.filter((module) => module.isActive);
   const currency = asPlanCurrency(plan?.currency);
 
@@ -178,41 +182,26 @@ export function CustomPlanBuilder({
   };
 
   return (
-    <section className="card">
+    <section className="card subscription-card">
+      <FieldHint
+        label="Arma tu plan"
+        text="Fija el total que necesitas de cada límite y el precio se calcula solo por el excedente."
+      />
       <div className="card-header">
-        <div>
-          <div className="card-title">
-            <span className="icon-chip">
-              <Puzzle size={13} />
-            </span>
-            Arma tu plan
-          </div>
-          <div className="card-subtitle">
-            Fija el total que necesitas de cada límite y el precio se calcula solo por el excedente.
-          </div>
-        </div>
+        <div className="card-title">Arma tu plan</div>
       </div>
 
-      <div className="stack" style={{ gap: 'var(--space-4)' }}>
-        <Select
-          label="Plan base"
-          value={planKey}
-          onChange={(event) => changePlan(event.target.value)}
-          options={catalog.plans.map((item) => ({
-            value: item.key,
-            label: `${item.name} · ${item.priceMonthlyCents > 0 ? money(item.priceMonthlyCents, asPlanCurrency(item.currency)) : 'Gratis'} / mes`,
-          }))}
-        />
-
-        <div className="tabs">
-          <button type="button" className="tab" aria-selected={cycle === 'monthly'} onClick={() => onCycleChange('monthly')}>
-            Cada 30 días
-          </button>
-          <button type="button" className="tab" aria-selected={cycle === 'yearly'} onClick={() => onCycleChange('yearly')}>
-            Anual (−17%)
-          </button>
-        </div>
-
+      <div className="plan-builder-grid">
+        <div className="plan-builder-col">
+          <Select
+            label="Plan base"
+            value={planKey}
+            onChange={(event) => changePlan(event.target.value)}
+            options={selectablePlans.map((item) => ({
+              value: item.key,
+              label: `${item.name} · ${money(item.priceMonthlyCents, asPlanCurrency(item.currency))} / mes`,
+            }))}
+          />
         <div>
           <div className="field-label">Módulos</div>
           <div className="plan-builder-list">
@@ -229,7 +218,9 @@ export function CustomPlanBuilder({
                   />
                   <span className="plan-option-body">
                     <strong>{module.name}</strong>
-                    {module.description && <span className="field-hint">{module.description}</span>}
+                    {module.description && (
+                      <FieldHint label={module.name} title="¿Qué incluye?" text={module.description} />
+                    )}
                   </span>
                   <span className="plan-option-price">
                     {included
@@ -243,8 +234,34 @@ export function CustomPlanBuilder({
             })}
           </div>
         </div>
+        </div>
 
-        <div>
+        <div className="plan-builder-col">
+        <div className="field">
+          <div className="field-label-row">
+            <span className="field-label">Periodicidad</span>
+          </div>
+          <div className="segmented" role="group" aria-label="Periodicidad">
+            <button
+              type="button"
+              className="tab"
+              aria-pressed={cycle === 'monthly'}
+              onClick={() => onCycleChange('monthly')}
+            >
+              Cada 30 días
+            </button>
+            <button
+              type="button"
+              className="tab"
+              aria-pressed={cycle === 'yearly'}
+              onClick={() => onCycleChange('yearly')}
+            >
+              Anual (−17%)
+            </button>
+          </div>
+        </div>
+
+        <div className="plan-builder-capacity">
           <div className="field-label">Capacidad: escribe el total que necesitas</div>
           <div className="plan-builder-list">
             {CONFIGURABLE_METRICS.filter((metric) => addonFor(metric)).map((metric) => {
@@ -254,28 +271,26 @@ export function CustomPlanBuilder({
               const isStorage = metric === 'storage_mb';
               const displayValue = isStorage ? Math.round((targets[metric] ?? base) / 1024) : targets[metric] ?? base;
               const maxDisplay = isStorage ? Math.round(max / 1024) : max;
+              const includedText = isStorage ? `${Math.round(base / 1024)} GB` : base.toLocaleString('es-NI');
+              const maxText = isStorage ? `${maxDisplay.toLocaleString('es-NI')} GB` : maxDisplay.toLocaleString('es-NI');
+              const addonPriceText = addon
+                ? `${money(priceFor(addon.priceMonthlyCents, addon.priceYearlyCents), currency)} por ${
+                    isStorage
+                      ? `${(addon.unitAmount / 1024).toLocaleString('es-NI')} GB`
+                      : addon.unitAmount > 1
+                        ? `${addon.unitAmount.toLocaleString('es-NI')} ${addon.unitLabel}`
+                        : addon.unitLabel
+                  }`
+                : null;
+              const capacityHint = `Incluye ${includedText} · máx. ${maxText}${addonPriceText ? ` · ${addonPriceText}` : ''}`;
               return (
                 <div key={metric} className="plan-option plan-option-target">
                   <span className="plan-option-body">
                     <strong>{metricLabel(metric)}</strong>
-                    <span className="field-hint">
-                      Incluye {isStorage ? `${Math.round(base / 1024)} GB` : base.toLocaleString('es-NI')} · máx.{' '}
-                      {isStorage ? `${maxDisplay.toLocaleString('es-NI')} GB` : maxDisplay.toLocaleString('es-NI')}
-                      {addon && (
-                        <>
-                          {' '}
-                          · {money(priceFor(addon.priceMonthlyCents, addon.priceYearlyCents), currency)} por{' '}
-                          {isStorage
-                            ? `${(addon.unitAmount / 1024).toLocaleString('es-NI')} GB`
-                            : addon.unitAmount > 1
-                              ? `${addon.unitAmount.toLocaleString('es-NI')} ${addon.unitLabel}`
-                              : addon.unitLabel}
-                        </>
-                      )}
-                    </span>
+                    <span className="field-hint">{capacityHint}</span>
                   </span>
                   <input
-                    className="input plan-option-qty"
+                    className="input plan-option-qty text-xs"
                     type="number"
                     min={0}
                     max={maxDisplay}
@@ -290,12 +305,12 @@ export function CustomPlanBuilder({
             })}
           </div>
         </div>
+        </div>
 
+        <div className="plan-builder-footer">
         <div className="plan-quote">
           {quoteQuery.isError ? (
-            <p className="field-hint" style={{ color: 'var(--danger)' }}>
-              {errorMessage(quoteQuery.error)}
-            </p>
+            <p className="field-hint plan-quote-error">{errorMessage(quoteQuery.error)}</p>
           ) : (
             <>
               {quote?.lines.map((line) => {
@@ -308,22 +323,20 @@ export function CustomPlanBuilder({
                         ? limitLineLabel(line.key, line.quantity)
                         : catalog.addons.find((item) => item.key === line.key)?.name ?? line.key;
                 return (
-                  <div key={`${line.kind}-${line.key}`} className="row-between">
-                    <span className="field-hint">{label}</span>
-                    <strong className="numeric" style={{ fontSize: 13 }}>
-                      {money(line.totalCents, asPlanCurrency(quote.currency))}
-                    </strong>
+                  <div key={`${line.kind}-${line.key}`} className="meta-row">
+                    <span>{label}</span>
+                    <strong className="numeric">{money(line.totalCents, asPlanCurrency(quote.currency))}</strong>
                   </div>
                 );
               })}
-              <div className="row-between" style={{ marginTop: '0.4rem', paddingTop: '0.4rem', borderTop: '1px solid var(--border)' }}>
-                <strong>Total</strong>
+              <div className="meta-row plan-quote-total">
+                <span>Total</span>
                 <strong className="numeric">
                   {money(total, asPlanCurrency(quote?.currency ?? plan.currency))} / {cycle === 'yearly' ? 'año' : 'mes'}
                 </strong>
               </div>
               {quote && quote.effectiveLimits && (
-                <p className="field-hint" style={{ marginTop: '0.35rem' }}>
+                <p className="field-hint plan-quote-summary">
                   {(quote.effectiveLimits.users ?? 0).toLocaleString('es-NI')} usuarios ·{' '}
                   {(quote.effectiveLimits.clients ?? 0).toLocaleString('es-NI')} clientes ·{' '}
                   {(quote.effectiveLimits.active_loans ?? 0).toLocaleString('es-NI')} préstamos activos ·{' '}
@@ -334,9 +347,10 @@ export function CustomPlanBuilder({
           )}
         </div>
 
-        <Button variant="primary" block loading={saving} disabled={disabled || quoteQuery.isLoading} onClick={submit}>
-          {pending ? 'Solicitud pendiente' : 'Solicitar este plan'}
-        </Button>
+          <Button variant="primary" block loading={saving} disabled={disabled || quoteQuery.isLoading} onClick={submit}>
+            {pending ? 'Solicitud pendiente' : 'Solicitar este plan'}
+          </Button>
+        </div>
       </div>
     </section>
   );

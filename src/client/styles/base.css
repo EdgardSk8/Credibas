@@ -178,7 +178,6 @@ table {
 
 .mono {
   font-family: var(--font-mono);
-  font-size: 0.9em;
 }
 
 .text-muted {
@@ -232,12 +231,12 @@ table {
 }
 
 .section-title h2 {
-  font-size: clamp(1.6rem, 2.8vw, 2.3rem);
+  font-size: var(--text-3xl);
 }
 
 .section-title p {
   color: var(--text-muted);
-  font-size: var(--text-md);
+  font-size: var(--text-base);
   max-width: 60ch;
 }
 
@@ -367,6 +366,62 @@ html[data-theme='gold'] ::selection {
   color: var(--text);
 }
 
+/* ==========================================================================
+   Modo oscuro (gris)
+   Paleta neutra: #18181B (fondo) + #27272A (superficies) con acento dorado #D4AF37.
+   Se activa con data-theme="gray" en <html>.
+   ========================================================================== */
+html[data-theme='gray'] {
+  color-scheme: dark;
+
+  --bg: #18181b;
+  --bg-rgb: 24, 24, 27;
+  --surface-rgb: 39, 39, 42;
+  --ink-rgb: 244, 244, 245;
+  --overlay-rgb: 9, 9, 11;
+  --paper: #f4f4f5;
+
+  --surface-1: #1f1f23;
+  --surface-2: #27272a;
+  --surface-3: #323238;
+  --surface-glass: rgba(var(--surface-rgb), 0.72);
+  --surface-invert: #f4f4f5;
+
+  --sidebar-bg: rgba(var(--surface-rgb), 0.5);
+  --topbar-bg: rgba(var(--bg-rgb), 0.78);
+  --header-bg: rgba(var(--bg-rgb), 0.82);
+  --mobile-nav-bg: rgba(var(--bg-rgb), 0.97);
+  --overlay-bg: rgba(var(--overlay-rgb), 0.72);
+  --surface-hover: rgba(var(--ink-rgb), 0.05);
+  --surface-tint: rgba(var(--ink-rgb), 0.035);
+  --surface-subtle: rgba(var(--ink-rgb), 0.02);
+
+  --text: #f4f4f5;
+  --text-muted: rgba(var(--ink-rgb), 0.72);
+  --text-faint: rgba(var(--ink-rgb), 0.6);
+  --text-invert: #18181b;
+
+  --border: rgba(var(--ink-rgb), 0.09);
+  --border-strong: rgba(var(--ink-rgb), 0.18);
+
+  --accent: #d4af37;
+  --accent-rgb: 212, 175, 55;
+  --accent-ink: #d4af37;
+  --accent-contrast: #17211f;
+  --accent-hover: #e0bf52;
+  --border-accent: rgba(var(--accent-rgb), 0.45);
+  --accent-soft: rgba(var(--accent-rgb), 0.14);
+  --accent-softer: rgba(var(--accent-rgb), 0.07);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-md: 0 14px 40px -18px rgba(0, 0, 0, 0.7);
+  --shadow-lg: 0 40px 90px -45px rgba(0, 0, 0, 0.85);
+  --ring: 0 0 0 3px rgba(var(--accent-rgb), 0.24);
+}
+
+html[data-theme='gray'] .btn-primary {
+  box-shadow: 0 10px 26px -16px rgba(0, 0, 0, 0.65);
+}
 
 @media print {
   body {

@@ -69,6 +69,7 @@ export async function buildMeResponse(c: Context<AppEnv>): Promise<MeResponse | 
     memberId: item.memberId,
     orgName: item.orgName,
     orgSlug: item.orgSlug,
+    logoUrl: item.logoR2Key ? `/api/files/logo/${item.orgId}` : null,
     currency: item.currency,
     timezone: item.timezone,
     dateFormat: item.dateFormat,

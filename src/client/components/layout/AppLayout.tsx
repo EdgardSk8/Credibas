@@ -24,6 +24,7 @@ import {
   KeyRound,
   Moon,
   Sparkles,
+  Layers,
 } from 'lucide-react';
 import { Logo, LogoMark } from '../brand/Logo';
 import { Button } from '../ui/Button';
@@ -99,6 +100,7 @@ const pageTitles: Array<{ match: RegExp; title: string }> = [
   { match: /^\/app\/reportes$/, title: 'Reportes' },
   { match: /^\/app\/configuracion$/, title: 'Configuración' },
   { match: /^\/app\/suscripcion$/, title: 'Suscripción' },
+  { match: /^\/app\/planes$/, title: 'Planes' },
 ];
 
 export function AppLayout() {
@@ -143,7 +145,9 @@ export function AppLayout() {
     return found ?? { title: 'Credibas' };
   }, [location.pathname]);
 
-  const fillLayout = /^\/app\/?$/.test(location.pathname) || /^\/app\/clientes\/?$/.test(location.pathname);
+  const fillLayout =
+    /^\/app\/?$/.test(location.pathname) ||
+    /^\/app\/(clientes|prestamos|cuotas|pagos|cobros)\/?$/.test(location.pathname);
 
   const notificationsQuery = useQuery({
     queryKey: ['notifications'],
@@ -172,6 +176,7 @@ export function AppLayout() {
         items: [
           { to: '/app/configuracion', label: 'Configuración', icon: Settings, permission: PERMISSIONS.orgRead, module: null },
           { to: '/app/suscripcion', label: 'Suscripción', icon: CreditCard, permission: PERMISSIONS.billingRead, module: null },
+          { to: '/app/planes', label: 'Planes', icon: Layers, permission: PERMISSIONS.billingRead, module: null },
         ],
       },
     ],
@@ -258,7 +263,13 @@ export function AppLayout() {
             onClick={() => setOrgMenuOpen((open) => !open)}
             aria-expanded={orgMenuOpen}
           >
-            <span className="avatar">{initials(activeMembership?.orgName ?? 'C')}</span>
+            {activeMembership?.logoUrl ? (
+              <span className="avatar has-logo">
+                <img src={activeMembership.logoUrl} alt="" />
+              </span>
+            ) : (
+              <span className="avatar">{initials(activeMembership?.orgName ?? 'C')}</span>
+            )}
             <span className="org-switcher-meta">
               <strong>{activeMembership?.orgName ?? 'Mi negocio'}</strong>
               <span>{activeMembership?.roleName ?? 'Propietario'}</span>
@@ -357,13 +368,13 @@ export function AppLayout() {
                       padding: '0.35rem 0.5rem 0.5rem',
                     }}
                   >
-                    <strong style={{ fontSize: 13 }}>Notificaciones</strong>
-                    <button type="button" className="link" style={{ fontSize: 11 }} onClick={markAllRead}>
+                    <strong className="text-sm">Notificaciones</strong>
+                    <button type="button" className="link text-2xs" onClick={markAllRead}>
                       Marcar leídas
                     </button>
                   </div>
                   {notificationsQuery.data?.items.length === 0 && (
-                    <p style={{ padding: '0.75rem 0.5rem', fontSize: 12, color: 'var(--text-faint)' }}>
+                    <p className="text-xs" style={{ padding: '0.75rem 0.5rem', color: 'var(--text-faint)' }}>
                       Sin notificaciones por ahora.
                     </p>
                   )}
@@ -429,7 +440,13 @@ export function AppLayout() {
                 aria-label={`Cuenta de ${me?.user.fullName ?? 'usuario'}`}
                 aria-expanded={userMenuOpen}
               >
-                <span className="avatar">{initials(me?.user.fullName ?? 'U')}</span>
+                {activeMembership?.logoUrl ? (
+                  <span className="avatar has-logo">
+                    <img src={activeMembership.logoUrl} alt="" />
+                  </span>
+                ) : (
+                  <span className="avatar">{initials(me?.user.fullName ?? 'U')}</span>
+                )}
                 <span className="topbar-user-meta">
                   <strong>{me?.user.fullName}</strong>
                   <span>{activeMembership?.roleName ?? 'Propietario'}</span>
@@ -440,8 +457,8 @@ export function AppLayout() {
               {userMenuOpen && (
                 <div className="menu" style={{ width: 230 }}>
                   <div style={{ padding: '0.45rem 0.6rem', borderBottom: '1px solid var(--border)' }}>
-                    <strong style={{ display: 'block', fontSize: 12.5 }}>{me?.user.fullName}</strong>
-                    <span style={{ fontSize: 11, color: 'var(--text-faint)' }}>{me?.user.email}</span>
+                    <strong className="text-xs" style={{ display: 'block' }}>{me?.user.fullName}</strong>
+                    <span className="text-2xs" style={{ color: 'var(--text-faint)' }}>{me?.user.email}</span>
                   </div>
                   <Link to="/app/configuracion" className="menu-item">
                     <Settings size={14} />
@@ -459,7 +476,7 @@ export function AppLayout() {
                   </button>
                   <button type="button" className="menu-item" onClick={toggleTheme}>
                     {isGold ? <Moon size={14} /> : <Sparkles size={14} />}
-                    {isGold ? 'Volver al modo oscuro' : 'Probar modo oro'}
+                    {isGold ? 'Volver al modo Verde' : 'Probar modo oro'}
                   </button>
                   <div className="menu-separator" />
                   <button type="button" className="menu-item menu-item-danger" onClick={handleLogout}>

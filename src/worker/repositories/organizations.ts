@@ -12,6 +12,7 @@ export interface OrgRow {
   date_format: string;
   locale: string;
   logo_r2_key: string | null;
+  logo_size_bytes: number;
   status: 'active' | 'suspended' | 'closed';
   created_at: number;
   updated_at: number;
@@ -34,6 +35,7 @@ export interface MembershipListItem {
   memberId: string;
   orgName: string;
   orgSlug: string;
+  logoR2Key: string | null;
   currency: 'NIO' | 'USD';
   timezone: string;
   dateFormat: string;
@@ -147,7 +149,7 @@ export async function createOrganization(db: Db, input: CreateOrgInput, now: num
 
 export async function listMembershipsForUser(db: Db, userId: string): Promise<MembershipListItem[]> {
   return db.all<MembershipListItem>(
-    `SELECT o.id AS orgId, m.id AS memberId, o.name AS orgName, o.slug AS orgSlug, o.currency,
+    `SELECT o.id AS orgId, m.id AS memberId, o.name AS orgName, o.slug AS orgSlug, o.logo_r2_key AS logoR2Key, o.currency,
             o.timezone, o.date_format AS dateFormat, r.key AS roleKey, r.name AS roleName,
             COALESCE(s.status, 'expired') AS subscriptionStatus
        FROM organization_members m
@@ -171,6 +173,7 @@ export async function getMembershipContext(db: Db, userId: string, orgId: string
     date_format: string;
     locale: string;
     logo_r2_key: string | null;
+    logo_size_bytes: number;
     status: 'active' | 'suspended' | 'closed';
     created_at: number;
     updated_at: number;
@@ -183,7 +186,7 @@ export async function getMembershipContext(db: Db, userId: string, orgId: string
     plan_key: string | null;
   }>(
     `SELECT o.id, o.name, o.slug, o.owner_user_id, o.currency, o.timezone, o.date_format, o.locale,
-            o.logo_r2_key, o.status, o.created_at, o.updated_at,
+            o.logo_r2_key, o.logo_size_bytes, o.status, o.created_at, o.updated_at,
             m.id AS member_id, m.status AS member_status,
             r.id AS role_id, r.key AS role_key, r.name AS role_name,
             s.status AS subscription_status, p.key AS plan_key
@@ -214,6 +217,7 @@ export async function getMembershipContext(db: Db, userId: string, orgId: string
       date_format: row.date_format,
       locale: row.locale,
       logo_r2_key: row.logo_r2_key,
+      logo_size_bytes: row.logo_size_bytes,
       status: row.status,
       created_at: row.created_at,
       updated_at: row.updated_at,
@@ -231,7 +235,7 @@ export async function getMembershipContext(db: Db, userId: string, orgId: string
 
 export async function getOrgById(db: Db, orgId: string): Promise<OrgRow | null> {
   return db.first<OrgRow>(
-    `SELECT id, name, slug, owner_user_id, currency, timezone, date_format, locale, logo_r2_key, status, created_at, updated_at
+    `SELECT id, name, slug, owner_user_id, currency, timezone, date_format, locale, logo_r2_key, logo_size_bytes, status, created_at, updated_at
        FROM organizations WHERE id = ?`,
     [orgId],
   );
@@ -240,7 +244,7 @@ export async function getOrgById(db: Db, orgId: string): Promise<OrgRow | null> 
 export async function updateOrganization(
   db: Db,
   orgId: string,
-  input: { name?: string; currency?: 'NIO' | 'USD'; timezone?: string; dateFormat?: string; logoR2Key?: string | null },
+  input: { name?: string; currency?: 'NIO' | 'USD'; timezone?: string; dateFormat?: string; logoR2Key?: string | null; logoSizeBytes?: number },
   now: number,
 ): Promise<void> {
   const fields: string[] = [];
@@ -265,6 +269,10 @@ export async function updateOrganization(
   if (input.logoR2Key !== undefined) {
     fields.push('logo_r2_key = ?');
     params.push(input.logoR2Key);
+  }
+  if (input.logoSizeBytes !== undefined) {
+    fields.push('logo_size_bytes = ?');
+    params.push(input.logoSizeBytes);
   }
 
   fields.push('updated_at = ?');

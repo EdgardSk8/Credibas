@@ -100,8 +100,9 @@ export async function getOrgUsage(db: Db, orgId: string): Promise<OrgUsage> {
       (SELECT COUNT(*) FROM loans WHERE org_id = ? AND status = 'active' AND deleted_at IS NULL) AS activeLoans,
       (SELECT COUNT(*) FROM organization_members m JOIN roles r ON r.id = m.role_id
         WHERE m.org_id = ? AND m.status = 'active' AND r.key = 'collector') AS collectors,
-      (SELECT COALESCE(SUM(size_bytes), 0) FROM client_documents WHERE org_id = ?) AS storageBytes`,
-    [orgId, orgId, orgId, orgId, orgId],
+      (SELECT COALESCE(SUM(size_bytes), 0) FROM client_documents WHERE org_id = ?) +
+      COALESCE((SELECT logo_size_bytes FROM organizations WHERE id = ?), 0) AS storageBytes`,
+    [orgId, orgId, orgId, orgId, orgId, orgId],
   );
   return {
     members: Number(row?.members ?? 0),
@@ -388,6 +389,18 @@ export async function getBillingPayment(db: Db, id: string): Promise<BillingPaym
             confirmed_by, confirmed_at, created_at
        FROM billing_payments WHERE id = ?`,
     [id],
+  );
+}
+
+export async function getPendingBillingPaymentForOrg(db: Db, orgId: string): Promise<BillingPaymentRow | null> {
+  return db.first<BillingPaymentRow>(
+    `SELECT id, org_id, invoice_id, provider, provider_ref, amount_cents, currency, status, proof_r2_key, raw_json,
+            confirmed_by, confirmed_at, created_at
+       FROM billing_payments
+      WHERE org_id = ? AND status = 'pending'
+      ORDER BY created_at ASC
+      LIMIT 1`,
+    [orgId],
   );
 }
 

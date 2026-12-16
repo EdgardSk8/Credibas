@@ -272,7 +272,7 @@ export function ReportsPage() {
                   </div>
                 ))}
               </div>
-              <div className="row-between" style={{ marginTop: '0.5rem', fontSize: 'var(--text-xs)', color: 'var(--text-faint)' }}>
+              <div className="row-between text-xs" style={{ marginTop: '0.5rem', color: 'var(--text-faint)' }}>
                 <span>{dateShort(paymentsSeries[0]?.period ?? from)}</span>
                 <span>Total: {money(paymentsSeries.reduce((total, item) => total + (item.totalCents ?? 0), 0), currency)}</span>
                 <span>{dateShort(paymentsSeries[paymentsSeries.length - 1]?.period ?? to)}</span>

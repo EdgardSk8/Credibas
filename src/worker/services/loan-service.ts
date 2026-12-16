@@ -7,7 +7,7 @@ import { generateSchedule } from '../../shared/finance/schedule';
 import { addFrequency, todayInTimezone } from '../../shared/finance/dates';
 import type { LoanInput } from '../../shared/validation';
 import { assertCanAdd, assertSubscriptionWritable } from './limits';
-import { getClient } from '../repositories/clients';
+import { getClient, getClientOpenBalanceCents, getClientStats } from '../repositories/clients';
 import {
   createLoan,
   createScheduleVersion,
@@ -47,6 +47,13 @@ export async function createLoanForOrganization(
 
   const client = await getClient(db, context.orgId, input.clientId);
   if (!client) throw AppError.notFound('El cliente no existe en esta organización');
+  if (client.status === 'blocked') {
+    throw AppError.conflict('El cliente está bloqueado y no puede recibir préstamos');
+  }
+  const clientStats = await getClientStats(db, context.orgId, client.id, todayInTimezone(context.orgTimezone));
+  if (clientStats.activeLoans === 0 && (await getClientOpenBalanceCents(db, context.orgId, client.id)) > 0) {
+    throw AppError.conflict('Un cliente inactivo solo puede recibir un préstamo si no tiene saldo pendiente');
+  }
 
   await assertCanAdd(db, context.orgId, 'active_loans');
 

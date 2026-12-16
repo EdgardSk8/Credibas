@@ -72,6 +72,14 @@ export const subscriptionStatus: Record<string, { label: string; tone: BadgeTone
   expired: { label: 'Expirada', tone: 'danger' },
 };
 
+export const invoiceStatus: Record<string, { label: string; tone: BadgeTone }> = {
+  draft: { label: 'Borrador', tone: 'neutral' },
+  open: { label: 'Pendiente', tone: 'warning' },
+  paid: { label: 'Pagada', tone: 'success' },
+  overdue: { label: 'Vencida', tone: 'danger' },
+  void: { label: 'Anulada', tone: 'neutral' },
+};
+
 export const collectionType: Record<string, string> = {
   call: 'Llamada',
   visit: 'Visita',

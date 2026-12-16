@@ -115,7 +115,7 @@ export function LoginPage() {
             checked={remember}
             onChange={(event) => setRemember(event.target.checked)}
           />
-          <Link to="/recuperar-contrasena" className="link" style={{ fontSize: 'var(--text-sm)' }}>
+          <Link to="/recuperar-contrasena" className="link text-sm">
             ¿Olvidaste tu contraseña?
           </Link>
         </div>

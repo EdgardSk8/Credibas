@@ -21,6 +21,8 @@ const frequencies = [
   { value: 'custom', label: 'Personalizada' },
 ];
 
+const FEE_HINT = 'Cargo opcional que se reparte entre las cuotas del préstamo.';
+
 export function LoanFormFields({ values, onChange, errors = {} }: LoanFormFieldsProps) {
   const patch = (partial: Partial<LoanFormValues>) => onChange({ ...values, ...partial });
 
@@ -35,6 +37,7 @@ export function LoanFormFields({ values, onChange, errors = {} }: LoanFormFields
           error={errors.principal}
           onChange={(event) => patch({ principal: event.target.value })}
           placeholder="50,000.00"
+          hint="Monto principal que se entrega al cliente y se recupera con las cuotas."
         />
         <Input
           label="Tasa de interés por período"
@@ -44,7 +47,7 @@ export function LoanFormFields({ values, onChange, errors = {} }: LoanFormFields
           error={errors.ratePercent}
           onChange={(event) => patch({ ratePercent: event.target.value })}
           suffix="%"
-          hint="Ej. 5% mensual"
+          hint="Porcentaje de interés que se cobra en cada período de pago; por ejemplo, 5% mensual."
         />
       </div>
 
@@ -54,12 +57,14 @@ export function LoanFormFields({ values, onChange, errors = {} }: LoanFormFields
           value={values.method}
           onChange={(event) => patch({ method: event.target.value as LoanFormValues['method'] })}
           options={methods}
+          hint="Forma de calcular cada cuota: cuota fija, interés plano o capital constante."
         />
         <Select
           label="Frecuencia de pago"
           value={values.frequency}
           onChange={(event) => patch({ frequency: event.target.value as LoanFormValues['frequency'] })}
           options={frequencies}
+          hint="Cada cuánto paga el cliente: diario, semanal, quincenal, mensual o personalizado."
         />
       </div>
 
@@ -73,6 +78,7 @@ export function LoanFormFields({ values, onChange, errors = {} }: LoanFormFields
           value={values.installmentCount}
           error={errors.installmentCount}
           onChange={(event) => patch({ installmentCount: Number(event.target.value) || 1 })}
+          hint="Cantidad total de pagos en que se divide el préstamo."
         />
         {values.frequency === 'custom' ? (
           <Input
@@ -84,6 +90,7 @@ export function LoanFormFields({ values, onChange, errors = {} }: LoanFormFields
             value={values.customDays}
             error={errors.customDays}
             onChange={(event) => patch({ customDays: Number(event.target.value) || 1 })}
+            hint="Intervalo en días entre cada cuota cuando la frecuencia es personalizada."
           />
         ) : (
           <Input
@@ -91,7 +98,7 @@ export function LoanFormFields({ values, onChange, errors = {} }: LoanFormFields
             inputMode="decimal"
             value={values.fee}
             onChange={(event) => patch({ fee: event.target.value })}
-            hint="Opcional, se reparte en las cuotas"
+            hint={FEE_HINT}
           />
         )}
         <Input
@@ -102,7 +109,7 @@ export function LoanFormFields({ values, onChange, errors = {} }: LoanFormFields
             patch({ lateFeeDailyBps: Math.round((Number.parseFloat(event.target.value.replace(',', '.')) || 0) * 100) })
           }
           suffix="%"
-          hint="Sobre saldo vencido"
+          hint="Interés diario adicional que se aplica sobre el saldo vencido."
         />
       </div>
 
@@ -114,6 +121,7 @@ export function LoanFormFields({ values, onChange, errors = {} }: LoanFormFields
           value={values.disbursementDate}
           error={errors.disbursementDate}
           onChange={(event) => patch({ disbursementDate: event.target.value })}
+          hint="Fecha en que se entrega el dinero al cliente; inicia el calendario del préstamo."
         />
         <Input
           label="Primer vencimiento"
@@ -122,6 +130,7 @@ export function LoanFormFields({ values, onChange, errors = {} }: LoanFormFields
           value={values.firstDueDate}
           error={errors.firstDueDate}
           onChange={(event) => patch({ firstDueDate: event.target.value })}
+          hint="Fecha en que vence la primera cuota; desde aquí se programan las siguientes."
         />
         <Input
           label="Días de gracia"
@@ -130,6 +139,7 @@ export function LoanFormFields({ values, onChange, errors = {} }: LoanFormFields
           max={120}
           value={values.graceDays}
           onChange={(event) => patch({ graceDays: Number(event.target.value) || 0 })}
+          hint="Días de espera después del vencimiento antes de aplicar la mora."
         />
       </div>
 
@@ -139,7 +149,7 @@ export function LoanFormFields({ values, onChange, errors = {} }: LoanFormFields
           inputMode="decimal"
           value={values.fee}
           onChange={(event) => patch({ fee: event.target.value })}
-          hint="Opcional, se reparte en las cuotas"
+          hint={FEE_HINT}
         />
       )}
     </div>

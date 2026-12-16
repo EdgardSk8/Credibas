@@ -80,7 +80,7 @@ export function AdminPlansPage() {
       priceMonthly: (plan.priceMonthlyCents / 100).toFixed(2),
       priceYearly: (plan.priceYearlyCents / 100).toFixed(2),
       trialDays: String(plan.trialDays),
-      graceDays: String(plan.limits.grace_days ?? 7),
+      graceDays: String(plan.graceDays ?? 7),
       sortOrder: String(plan.sortOrder),
       isActive: plan.isActive,
       isPublic: plan.isPublic,
@@ -157,7 +157,7 @@ export function AdminPlansPage() {
                     <CreditCard size={16} />
                   </div>
                   <div>
-                    <h3 style={{ fontSize: 'var(--text-md)' }}>{plan.name}</h3>
+                    <h3 className="text-base">{plan.name}</h3>
                     <span className="field-hint">clave: {plan.key}</span>
                   </div>
                 </div>
@@ -165,7 +165,7 @@ export function AdminPlansPage() {
               <div style={{ textAlign: 'right' }}>
                 <div className="numeric" style={{ fontWeight: 700 }}>
                   {money(plan.priceMonthlyCents, 'USD')}
-                  <span style={{ color: 'var(--text-faint)', fontSize: 11 }}> /mes</span>
+                  <span className="text-2xs" style={{ color: 'var(--text-faint)' }}> /mes</span>
                 </div>
                 <span className="field-hint">{money(plan.priceYearlyCents, 'USD')} /año</span>
               </div>

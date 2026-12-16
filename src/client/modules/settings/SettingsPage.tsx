@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Check,
@@ -13,6 +13,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   Trash2,
+  Upload,
   UserPlus,
   Users,
 } from 'lucide-react';
@@ -24,10 +25,11 @@ import { Modal } from '../../components/ui/Modal';
 import { Pagination } from '../../components/ui/Pagination';
 import { usePagination } from '../../hooks/usePagination';
 import { api, errorMessage } from '../../lib/api';
-import { dateTime, relativeTime, plural } from '../../lib/format';
+import { dateTime, initials, relativeTime, plural } from '../../lib/format';
+import { prepareLogo } from '../../lib/images';
 import { roleLabel, subscriptionStatus } from '../../lib/status';
 import { useAuth } from '../../hooks/useAuth';
-import { useTheme } from '../../hooks/useTheme';
+import { useTheme, type ThemeMode } from '../../hooks/useTheme';
 import { useToast } from '../../components/ui/Toasts';
 import {
   ASSIGNABLE_ROLE_KEYS,
@@ -56,6 +58,7 @@ interface OrgResponse {
     timezone: string;
     dateFormat: string;
     status: string;
+    logoUrl: string | null;
   } | null;
   preferences: {
     defaultLateFeeDailyBps?: number;
@@ -161,9 +164,28 @@ const allocationPresets = [
   { value: 'principal,interest,fee,late_fee', label: 'Capital → Interés → Comisión → Mora' },
 ];
 
+const themePreviews: Record<ThemeMode, { colors: string[]; palette: string; note: string }> = {
+  gold: {
+    colors: ['#D4AF37', '#17211F', '#F2F6EF'],
+    palette: '#D4AF37 · #17211F · fondo #F2F6EF',
+    note: 'El modo Claro usa la paleta dorada de la marca sobre un fondo claro verdoso. Se guarda solo en este navegador y no cambia datos del negocio.',
+  },
+  green: {
+    colors: ['#35D6A0', '#16211F', '#1B2725'],
+    palette: '#35D6A0 · #16211F · superficie #1B2725',
+    note: 'El modo Verde usa el tono verde de Credibas (#35D6A0) sobre fondo #16211F y superficies #1B2725. Se guarda solo en este navegador y no cambia datos del negocio.',
+  },
+  gray: {
+    colors: ['#D4AF37', '#18181B', '#27272A'],
+    palette: '#D4AF37 · #18181B · superficie #27272A',
+    note: 'El modo Oscuro (gris) usa superficies grises neutras (#18181B / #27272A) con el acento dorado base de Credibas (#D4AF37). Se guarda solo en este navegador y no cambia datos del negocio.',
+  },
+};
+
 export function SettingsPage() {
   const { hasPermission, refresh } = useAuth();
   const { mode, setMode } = useTheme();
+  const themePreview = themePreviews[mode];
   const queryClient = useQueryClient();
   const toast = useToast();
 
@@ -174,6 +196,8 @@ export function SettingsPage() {
   const [createdAccount, setCreatedAccount] = useState<CreatedAccount | null>(null);
   const [copied, setCopied] = useState<'email' | 'password' | 'all' | null>(null);
   const [saving, setSaving] = useState(false);
+  const [logoUploading, setLogoUploading] = useState(false);
+  const logoInputRef = useRef<HTMLInputElement>(null);
 
   const [businessForm, setBusinessForm] = useState({
     name: '',
@@ -247,6 +271,53 @@ export function SettingsPage() {
       toast.error(errorMessage(error));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const uploadLogo = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      toast.error('Usa una imagen JPG, PNG o WEBP.');
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      toast.error('La imagen no puede superar 8 MB.');
+      return;
+    }
+
+    setLogoUploading(true);
+    try {
+      const prepared = await prepareLogo(file);
+      if (prepared.size > 512 * 1024) {
+        toast.error('No se pudo comprimir el logo por debajo de 512 KB. Prueba con otra imagen.');
+        return;
+      }
+      const form = new FormData();
+      form.append('logo', prepared);
+      await api.upload('/api/organizations/current/logo', form);
+      toast.success('Logo actualizado.');
+      await queryClient.invalidateQueries({ queryKey: ['org-current'] });
+      await refresh();
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setLogoUploading(false);
+    }
+  };
+
+  const removeLogo = async () => {
+    setLogoUploading(true);
+    try {
+      await api.delete('/api/organizations/current/logo');
+      toast.success('Logo eliminado.');
+      await queryClient.invalidateQueries({ queryKey: ['org-current'] });
+      await refresh();
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setLogoUploading(false);
     }
   };
 
@@ -407,6 +478,48 @@ export function SettingsPage() {
             </div>
 
             <div className="stack">
+              <div className="org-logo-field">
+                <span className={`avatar avatar-lg org-logo-preview${org.logoUrl ? ' has-logo' : ''}`}>
+                  {org.logoUrl ? <img src={org.logoUrl} alt="Logo del negocio" /> : initials(org.name)}
+                </span>
+                <div className="org-logo-copy">
+                  <strong>Logo del negocio</strong>
+                  <p className="field-hint">JPG, PNG o WEBP. Se comprime automáticamente antes de guardar.</p>
+                  <div className="row" style={{ gap: '0.4rem', flexWrap: 'wrap' }}>
+                    <input
+                      ref={logoInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      hidden
+                      onChange={uploadLogo}
+                    />
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      icon={<Upload size={14} />}
+                      loading={logoUploading}
+                      disabled={!hasPermission(PERMISSIONS.orgSettings)}
+                      onClick={() => logoInputRef.current?.click()}
+                    >
+                      {org.logoUrl ? 'Cambiar logo' : 'Subir logo'}
+                    </Button>
+                    {org.logoUrl && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        icon={<Trash2 size={14} />}
+                        disabled={logoUploading || !hasPermission(PERMISSIONS.orgSettings)}
+                        onClick={removeLogo}
+                      >
+                        Quitar
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
               <Input
                 label="Nombre del negocio"
                 value={businessForm.name}
@@ -534,7 +647,9 @@ export function SettingsPage() {
                 </span>
                 Apariencia
               </div>
-              <div className="card-subtitle">El tema claro con dorado es el predeterminado; el oscuro es opcional.</div>
+              <div className="card-subtitle">
+                El tema claro con dorado es el predeterminado; Verde y Oscuro (gris) son opcionales.
+              </div>
             </div>
           </div>
 
@@ -550,24 +665,39 @@ export function SettingsPage() {
               </button>
               <button
                 type="button"
-                className={`btn ${mode === 'dark' ? 'btn-primary' : 'btn-secondary'}`}
-                onClick={() => setMode('dark')}
+                className={`btn ${mode === 'green' ? 'btn-primary' : 'btn-secondary'}`}
+                onClick={() => setMode('green')}
               >
-                Oscuro
+                Verde
+              </button>
+              <button
+                type="button"
+                className={`btn ${mode === 'gray' ? 'btn-primary' : 'btn-secondary'}`}
+                onClick={() => setMode('gray')}
+              >
+                Oscuro (gris)
               </button>
             </div>
 
             <div className="panel" style={{ display: 'grid', gap: '0.5rem' }}>
-              <div className="row" style={{ gap: '0.6rem' }}>
-                <span style={{ width: 28, height: 28, borderRadius: 8, background: '#D4AF37' }} />
-                <span style={{ width: 28, height: 28, borderRadius: 8, background: '#17211F' }} />
-                <span style={{ width: 28, height: 28, borderRadius: 8, background: '#F2F6EF', border: '1px solid var(--border-strong)' }} />
-                <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>#D4AF37 · #17211F · fondo #F2F6EF</span>
+              <div className="row" style={{ gap: '0.6rem', flexWrap: 'wrap' }}>
+                {themePreview.colors.map((color) => (
+                  <span
+                    key={color}
+                    style={{
+                      width: 28,
+                      height: 28,
+                      borderRadius: 8,
+                      background: color,
+                      border: '1px solid var(--border-strong)',
+                    }}
+                  />
+                ))}
+                <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                  {themePreview.palette}
+                </span>
               </div>
-              <p className="field-hint">
-                El modo oro usa la paleta dorada de la marca sobre un fondo claro verdoso. Se guarda solo en este
-                navegador, no cambia datos del negocio y puedes volver al modo oscuro con un clic.
-              </p>
+              <p className="field-hint">{themePreview.note}</p>
             </div>
           </div>
         </section>
@@ -621,8 +751,8 @@ export function SettingsPage() {
                     <tr key={member.memberId}>
                       <td>
                         <div style={{ display: 'grid' }}>
-                          <strong style={{ fontSize: 13 }}>{member.fullName}</strong>
-                          <span style={{ fontSize: 11, color: 'var(--text-faint)' }}>{member.email}</span>
+                          <strong className="text-sm">{member.fullName}</strong>
+                          <span className="text-2xs" style={{ color: 'var(--text-faint)' }}>{member.email}</span>
                         </div>
                       </td>
                       <td>
@@ -643,7 +773,7 @@ export function SettingsPage() {
                           <Badge tone={member.role === 'owner' ? 'accent' : 'neutral'}>{member.roleName}</Badge>
                         )}
                       </td>
-                      <td style={{ fontSize: 12 }}>{member.lastLoginAt ? relativeTime(member.lastLoginAt) : 'Nunca'}</td>
+                      <td className="text-xs">{member.lastLoginAt ? relativeTime(member.lastLoginAt) : 'Nunca'}</td>
                       <td>
                         <Badge tone={member.status === 'active' ? 'success' : 'neutral'}>{member.status}</Badge>
                       </td>
@@ -730,20 +860,20 @@ export function SettingsPage() {
                   </div>
                   <div className="panel" style={{ padding: '0.75rem' }}>
                     <span className="field-label">Usuarios</span>
-                    <strong style={{ fontSize: 13 }}>
+                    <strong className="text-sm">
                       {membersQuery.data?.usage.members ?? 0} de {formatLimit('users', orgQuery.data.limits.limits.users)}
                     </strong>
                   </div>
                   <div className="panel" style={{ padding: '0.75rem' }}>
                     <span className="field-label">Cobradores</span>
-                    <strong style={{ fontSize: 13 }}>
+                    <strong className="text-sm">
                       {membersQuery.data?.usage.collectors ?? 0} de{' '}
                       {formatLimit('collectors', orgQuery.data.limits.limits.collectors)}
                     </strong>
                   </div>
                   <div className="panel" style={{ padding: '0.75rem' }}>
                     <span className="field-label">Clientes</span>
-                    <strong style={{ fontSize: 13 }}>
+                    <strong className="text-sm">
                       {membersQuery.data?.usage.clients ?? 0} de {formatLimit('clients', orgQuery.data.limits.limits.clients)}
                     </strong>
                   </div>
@@ -797,8 +927,8 @@ export function SettingsPage() {
                     <div key={role.key} className="panel" style={{ display: 'grid', gap: '0.65rem' }}>
                       <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
                         <div>
-                          <strong style={{ fontSize: 13 }}>{role.name}</strong>
-                          <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{role.description}</div>
+                          <strong className="text-sm">{role.name}</strong>
+                          <div className="text-xs" style={{ color: 'var(--text-muted)' }}>{role.description}</div>
                         </div>
                         <div className="row" style={{ gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                           {role.key === 'owner' && <Badge tone="accent">Propietario</Badge>}
@@ -821,11 +951,11 @@ export function SettingsPage() {
                       <div style={{ display: 'grid', gap: 5 }}>
                         {[...groups.entries()].map(([group, permissions]) => (
                           <div key={group} className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-                            <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-faint)', minWidth: 78 }}>
+                            <span className="text-2xs" style={{ fontWeight: 700, color: 'var(--text-faint)', minWidth: 78 }}>
                               {PERMISSION_GROUP_LABELS[group] ?? group}
                             </span>
                             {permissions.map((permission) => (
-                              <Badge key={permission} tone="neutral" style={{ fontSize: 10 }}>
+                              <Badge className="text-2xs" key={permission} tone="neutral">
                                 {PERMISSION_LABELS[permission]}
                               </Badge>
                             ))}
@@ -870,7 +1000,7 @@ export function SettingsPage() {
                       {entry.actorName ? ` · ${entry.actorName}` : ''}
                     </span>
                   </div>
-                  <span style={{ fontSize: 11, color: 'var(--text-faint)' }}>{dateTime(entry.createdAt)}</span>
+                  <span className="text-2xs" style={{ color: 'var(--text-faint)' }}>{dateTime(entry.createdAt)}</span>
                 </div>
               ))}
             </div>
@@ -933,7 +1063,7 @@ export function SettingsPage() {
               <div className="row" style={{ justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
                 <div style={{ display: 'grid', minWidth: 0 }}>
                   <span className="field-label">Correo para iniciar sesión</span>
-                  <strong style={{ fontSize: 13, overflowWrap: 'anywhere' }}>{createdAccount.email}</strong>
+                  <strong className="text-sm" style={{ overflowWrap: 'anywhere' }}>{createdAccount.email}</strong>
                 </div>
                 <Button
                   variant="secondary"
@@ -949,7 +1079,7 @@ export function SettingsPage() {
               <div className="row" style={{ justifyContent: 'space-between', gap: 8, alignItems: 'center' }}>
                 <div style={{ display: 'grid', minWidth: 0 }}>
                   <span className="field-label">Contraseña temporal</span>
-                  <strong style={{ fontFamily: 'var(--font-mono, monospace)', fontSize: 14 }}>
+                  <strong className="text-sm" style={{ fontFamily: 'var(--font-mono, monospace)' }}>
                     {createdAccount.temporaryPassword}
                   </strong>
                 </div>
@@ -1074,7 +1204,7 @@ export function SettingsPage() {
           </>
         }
       >
-        <p className="text-muted" style={{ fontSize: 'var(--text-sm)' }}>
+        <p className="text-muted text-sm">
           El miembro perderá acceso a este negocio. Sus registros históricos se conservan.
         </p>
       </Modal>

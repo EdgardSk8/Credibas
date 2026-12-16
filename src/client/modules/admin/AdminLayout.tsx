@@ -78,7 +78,7 @@ export function AdminLayout() {
             onClick={toggleTheme}
           >
             {isGold ? <Moon size={17} /> : <Sparkles size={17} />}
-            {isGold ? 'Modo oscuro' : 'Modo oro'}
+            {isGold ? 'Modo Verde' : 'Modo oro'}
           </button>
           <button
             type="button"

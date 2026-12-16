@@ -304,7 +304,7 @@ export function LoanDetailModal({ loanId, onClose }: LoanDetailModalProps) {
                         <td>{dateShort(payment.paidAt)}</td>
                         <td className="numeric cell-strong">{money(payment.amountCents, payment.currency)}</td>
                         <td>{paymentMethod[payment.method] ?? payment.method}</td>
-                        <td style={{ fontSize: 12 }}>{payment.createdByName ?? '—'}</td>
+                        <td className="text-xs">{payment.createdByName ?? '—'}</td>
                         <td>
                           <StatusBadge map={paymentStatus} value={payment.status} />
                         </td>
@@ -442,7 +442,7 @@ export function LoanDetailModal({ loanId, onClose }: LoanDetailModalProps) {
                   <div className="card-header">
                     <div className="card-title">Notas</div>
                   </div>
-                  <p className="text-muted" style={{ fontSize: 'var(--text-sm)', whiteSpace: 'pre-wrap' }}>
+                  <p className="text-muted text-sm" style={{ whiteSpace: 'pre-wrap' }}>
                     {loan.notes}
                   </p>
                 </section>

@@ -260,11 +260,11 @@ export function CollectionsPage() {
                   {agendaPage.items.map((item) => (
                     <tr key={item.installmentId}>
                       <td className="cell-strong">{item.clientName}</td>
-                      <td className="mono" style={{ fontSize: 12 }}>{item.loanCode}</td>
+                      <td className="mono text-xs">{item.loanCode}</td>
                       <td className="numeric">#{String(item.number).padStart(2, '0')}</td>
                       <td>{dateShort(item.dueDate)}</td>
                       <td className="numeric">{money(item.outstandingCents, item.currency)}</td>
-                      <td style={{ fontSize: 12 }}>{item.collectorName ?? 'Sin asignar'}</td>
+                      <td className="text-xs">{item.collectorName ?? 'Sin asignar'}</td>
                       <td>
                         {item.overdue ? <Badge tone="danger" dot>Vencida</Badge> : <Badge tone="neutral" dot>Próxima</Badge>}
                       </td>
@@ -323,7 +323,7 @@ export function CollectionsPage() {
                   {assignmentsPage.items.map((assignment) => (
                     <tr key={assignment.id}>
                       <td className="cell-strong">{assignment.clientName}</td>
-                      <td className="mono" style={{ fontSize: 12 }}>{assignment.loanCode ?? 'Sin préstamo'}</td>
+                      <td className="mono text-xs">{assignment.loanCode ?? 'Sin préstamo'}</td>
                       <td>{assignment.collectorName}</td>
                       <td className="numeric" style={{ color: assignment.overdueCents > 0 ? 'var(--danger)' : undefined }}>
                         {money(assignment.overdueCents)}
@@ -396,7 +396,7 @@ export function CollectionsPage() {
                         {activity.promiseDate ? ` · ${dateShort(activity.promiseDate)}` : ''}
                       </td>
                       <td>{activity.createdByName ?? '—'}</td>
-                      <td style={{ fontSize: 12 }}>{activity.notes ?? '—'}</td>
+                      <td className="text-xs">{activity.notes ?? '—'}</td>
                     </tr>
                   ))}
                 </tbody>

@@ -59,7 +59,7 @@ export function MonthlyBarChart({ items, currency, onSelectMonth }: MonthlyBarCh
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const chartRef = useRef<ChartInstance | null>(null);
   const selectRef = useRef(onSelectMonth);
-  const { isGold } = useTheme();
+  const { mode } = useTheme();
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
 
   selectRef.current = onSelectMonth;
@@ -205,8 +205,8 @@ export function MonthlyBarChart({ items, currency, onSelectMonth }: MonthlyBarCh
       chartRef.current?.destroy();
       chartRef.current = null;
     };
-    // isGold solo fuerza a releer los colores del tema.
-  }, [items, currency, isGold]);
+    // mode solo fuerza a releer los colores del tema.
+  }, [items, currency, mode]);
 
   return (
     <div className="chart-canvas-wrap">
@@ -229,7 +229,7 @@ interface PortfolioPieChartProps {
 export function PortfolioPieChart({ currentCents, overdueCents, currency }: PortfolioPieChartProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const chartRef = useRef<ChartInstance | null>(null);
-  const { isGold } = useTheme();
+  const { mode } = useTheme();
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const total = currentCents + overdueCents;
 
@@ -335,8 +335,8 @@ export function PortfolioPieChart({ currentCents, overdueCents, currency }: Port
       chartRef.current?.destroy();
       chartRef.current = null;
     };
-    // isGold solo fuerza a releer los colores del tema.
-  }, [currentCents, overdueCents, currency, isGold, total]);
+    // mode solo fuerza a releer los colores del tema.
+  }, [currentCents, overdueCents, currency, mode, total]);
 
   return (
     <div className="pie-canvas-wrap">

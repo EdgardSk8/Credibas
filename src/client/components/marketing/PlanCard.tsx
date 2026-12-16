@@ -38,7 +38,7 @@ export function PlanCard({ plan, cta = 'Comenzar prueba' }: { plan: PlanSummary;
         {!isFree && <span>/ mes</span>}
       </div>
 
-      <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-faint)', marginTop: '-0.6rem' }}>
+      <p className="text-xs" style={{ color: 'var(--text-faint)', marginTop: '-0.6rem' }}>
         {isFree
           ? `Sin costo · ${plan.trialDays} días de prueba`
           : `o ${money(plan.priceYearlyCents, 'USD')} al año · ${plan.trialDays} días de prueba`}
@@ -54,7 +54,7 @@ export function PlanCard({ plan, cta = 'Comenzar prueba' }: { plan: PlanSummary;
       </ul>
 
       {limitLabel(plan) && (
-        <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-faint)' }}>{limitLabel(plan)}</p>
+        <p className="text-xs" style={{ color: 'var(--text-faint)' }}>{limitLabel(plan)}</p>
       )}
 
       <Link to="/registro" style={{ marginTop: 'auto' }}>

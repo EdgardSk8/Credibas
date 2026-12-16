@@ -41,7 +41,7 @@
 4. Si se supera, responde **402** con `code: plan_limit_reached` y detalles (`metric`, `limit`, `current`, `planKey`). El cliente muestra el mensaje y el enlace a suscripción.
 5. Los límites con valor `-1` o ausentes se consideran ilimitados.
 
-El frontend muestra barras de uso en `/app/suscripcion`, pero la decisión siempre es del backend.
+El frontend muestra barras de uso en `/app/suscripcion` y la solicitud de cambio de plan con la comparativa completa en `/app/planes`; la decisión siempre es del backend. El botón **Adelantar pago** de la suscripción actual crea una solicitud de pago pendiente (visible en **Admin → Pagos → Pagos por verificar**) y abre WhatsApp para coordinar el pago; el administrador confirma el pago para extender el período.
 
 ## Ciclo de vida
 

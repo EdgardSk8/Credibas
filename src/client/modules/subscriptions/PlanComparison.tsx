@@ -1,7 +1,5 @@
 import type { ReactNode } from 'react';
 import { Check, Minus } from 'lucide-react';
-import { Pagination } from '../../components/ui/Pagination';
-import { usePagination } from '../../hooks/usePagination';
 import { money } from '../../lib/format';
 import { PLAN_LIMIT_ROWS, asPlanCurrency, formatPlanLimit, type SubscriptionCatalog } from './plan-catalog';
 
@@ -14,12 +12,13 @@ interface PlanComparisonProps {
 export function PlanComparison({ catalog, currentPlanKey }: PlanComparisonProps) {
   const plans = catalog.plans;
   const modules = catalog.modules.filter((module) => module.isActive);
+  const cellClass = (planKey: string) => (planKey === currentPlanKey ? 'is-current' : undefined);
 
   const rows: ReactNode[] = [
     <tr key="price-monthly">
       <th scope="row">Precio mensual</th>
       {plans.map((plan) => (
-        <td key={plan.key}>
+        <td key={plan.key} className={cellClass(plan.key)}>
           {plan.priceMonthlyCents > 0 ? money(plan.priceMonthlyCents, asPlanCurrency(plan.currency)) : 'Gratis'}
         </td>
       ))}
@@ -27,7 +26,7 @@ export function PlanComparison({ catalog, currentPlanKey }: PlanComparisonProps)
     <tr key="price-yearly">
       <th scope="row">Precio anual</th>
       {plans.map((plan) => (
-        <td key={plan.key}>
+        <td key={plan.key} className={cellClass(plan.key)}>
           {plan.priceYearlyCents > 0 ? money(plan.priceYearlyCents, asPlanCurrency(plan.currency)) : 'Gratis'}
         </td>
       ))}
@@ -36,15 +35,12 @@ export function PlanComparison({ catalog, currentPlanKey }: PlanComparisonProps)
       <tr key={`limit-${row.metric}`}>
         <th scope="row">{row.label}</th>
         {plans.map((plan) => (
-          <td key={plan.key}>{formatPlanLimit(row.metric, plan.limits[row.metric])}</td>
+          <td key={plan.key} className={cellClass(plan.key)}>
+            {formatPlanLimit(row.metric, plan.limits[row.metric])}
+          </td>
         ))}
       </tr>
     )),
-    <tr key="section-modules" className="plan-compare-section">
-      <th scope="row" colSpan={plans.length + 1}>
-        Módulos
-      </th>
-    </tr>,
     ...modules.map((module) => (
       <tr key={`module-${module.key}`}>
         <th scope="row">
@@ -54,7 +50,7 @@ export function PlanComparison({ catalog, currentPlanKey }: PlanComparisonProps)
         {plans.map((plan) => {
           const included = module.isCore || module.includedIn.includes(plan.key);
           return (
-            <td key={plan.key}>
+            <td key={plan.key} className={cellClass(plan.key)}>
               {included ? (
                 <span className="plan-compare-yes">
                   <Check size={14} aria-hidden="true" /> Incluido
@@ -72,7 +68,6 @@ export function PlanComparison({ catalog, currentPlanKey }: PlanComparisonProps)
       </tr>
     )),
   ];
-  const pageData = usePagination(rows);
 
   return (
     <div className="table-wrap plan-compare">
@@ -83,25 +78,15 @@ export function PlanComparison({ catalog, currentPlanKey }: PlanComparisonProps)
             {plans.map((plan) => (
               <th key={plan.key} scope="col" className={plan.key === currentPlanKey ? 'is-current' : undefined}>
                 <span className="plan-compare-name">{plan.name}</span>
-                {plan.key === currentPlanKey && <span className="plan-compare-current">Actual</span>}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody>{pageData.pageItems}</tbody>
+        <tbody>{rows}</tbody>
       </table>
       <p className="field-hint" style={{ padding: '0.6rem 0.2rem 0' }}>
         Los módulos que no están incluidos se pueden agregar al armar un plan personalizado (precio mensual).
       </p>
-      <Pagination
-        page={pageData.page}
-        totalPages={pageData.totalPages}
-        total={pageData.total}
-        pageSize={pageData.pageSize}
-        onPageChange={pageData.setPage}
-        onPageSizeChange={pageData.setPageSize}
-        itemLabel="filas"
-      />
     </div>
   );
 }

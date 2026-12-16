@@ -23,6 +23,7 @@ const PRIVATE_TITLES: Array<{ match: RegExp; title: string }> = [
   { match: /^\/app\/reportes/, title: 'Reportes' },
   { match: /^\/app\/configuracion/, title: 'Configuración' },
   { match: /^\/app\/suscripcion/, title: 'Suscripción' },
+  { match: /^\/app\/planes/, title: 'Planes' },
   { match: /^\/admin/, title: 'Administración' },
   { match: /^\/onboarding/, title: 'Configura tu negocio' },
 ];

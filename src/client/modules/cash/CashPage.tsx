@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDownLeft, ArrowUpRight, Info, Landmark, Lock, Plus } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Landmark, Lock, Plus } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { ColumnSelector } from '../../components/ui/ColumnSelector';
-import { Input, Select, Textarea } from '../../components/ui/Field';
+import { FieldHint, Input, Select, Textarea } from '../../components/ui/Field';
 import { Badge } from '../../components/ui/Badge';
 import { EmptyState, LoadingBlock } from '../../components/ui/EmptyState';
 import { Modal } from '../../components/ui/Modal';
@@ -213,16 +213,10 @@ export function CashPage() {
             <div className="toolbar">
               <div className="card-title">
                 Movimientos de la caja
-                <button
-                  type="button"
-                  className="hint-tip"
-                  aria-label="Cada cobro y desembolso queda vinculado a su operación."
-                >
-                  <Info size={12} aria-hidden="true" />
-                  <span className="hint-tip-bubble" role="tooltip">
-                    Cada cobro y desembolso queda vinculado a su operación.
-                  </span>
-                </button>
+                <FieldHint
+                  label="Movimientos de la caja"
+                  text="Cada cobro y desembolso queda vinculado a su operación."
+                />
               </div>
               <div className="toolbar-end" style={{ marginLeft: 'auto' }}>
                 <ColumnSelector
@@ -280,7 +274,7 @@ export function CashPage() {
                         )}
                         {showColumn('category') && <td>{cashCategory[movement.category] ?? movement.category}</td>}
                         {showColumn('description') && (
-                          <td style={{ fontSize: 12 }}>{movement.description ?? '—'}</td>
+                          <td className="text-xs">{movement.description ?? '—'}</td>
                         )}
                         {showColumn('amount') && (
                           <td
@@ -291,7 +285,7 @@ export function CashPage() {
                           </td>
                         )}
                         {showColumn('createdBy') && (
-                          <td style={{ fontSize: 12 }}>{movement.createdByName ?? '—'}</td>
+                          <td className="text-xs">{movement.createdByName ?? '—'}</td>
                         )}
                       </tr>
                     ))}

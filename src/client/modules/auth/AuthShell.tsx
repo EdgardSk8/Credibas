@@ -58,14 +58,14 @@ export function AuthShell({ title, subtitle, children, footer }: AuthShellProps)
           aria-hidden="true"
         />
 
-        <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-faint)' }}>
+        <p className="text-xs" style={{ color: 'var(--text-faint)' }}>
           © {new Date().getFullYear()} Credibas · Gestión profesional de créditos
         </p>
       </aside>
 
       <main className="auth-main">
         <div className="auth-card">
-          <Link to="/" className="row" style={{ gap: '0.4rem', color: 'var(--text-faint)', fontSize: 'var(--text-xs)' }}>
+          <Link to="/" className="row text-xs" style={{ gap: '0.4rem', color: 'var(--text-faint)' }}>
             <ArrowLeft size={14} />
             Volver al sitio
           </Link>

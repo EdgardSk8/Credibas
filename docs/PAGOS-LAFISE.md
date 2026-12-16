@@ -46,8 +46,8 @@
 
 ### 2.2 Rutas existentes
 
-- Prestamista: `GET /api/subscriptions/current`, `/invoices`, `/billing-payments`, `/plans`, `/catalog`, `/requests`; `POST /quote`, `/request`, `/start-free`, `/cancel`, `/resume`.
-- Administrador (`requireAuth` + `requirePlatformAdmin`): planes, catálogo, `subscription-config` (ver, previsualizar, aplicar), `subscription-requests` (aprobar/rechazar), `billing-payments` (listar, confirmar), `invoice`.
+- Prestamista: `GET /api/subscriptions/current`, `/invoices`, `/billing-payments`, `/plans`, `/catalog`, `/requests`; `POST /quote`, `/request`, `/advance-payment`, `/start-free`, `/cancel`, `/resume`.
+- Administrador (`requireAuth` + `requirePlatformAdmin`): planes, catálogo, `subscription-config` (ver, previsualizar, aplicar), `subscription-requests` (aprobar/rechazar), `billing-payments` (listar pagos por verificar, confirmar y extender el período), `invoice`.
 - Webhook: `POST /api/webhooks/billing/:provider` con firma HMAC-SHA256 en `x-credibas-signature`.
 
 ### 2.3 Automatización

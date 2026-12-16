@@ -228,7 +228,7 @@ export function DashboardPage() {
                 Próximos vencimientos
                 <span className="card-title-hint">10 próximos</span>
               </div>
-              <Link to="/app/cuotas" className="link" style={{ fontSize: 'var(--text-xs)' }}>
+              <Link to="/app/cuotas" className="link text-xs">
                 Ver todas
               </Link>
             </div>
@@ -240,8 +240,8 @@ export function DashboardPage() {
                 description="No hay cuotas por vencer en este momento."
               />
             ) : (
-              <div className="dashboard-table-wrap">
-                <table className="dashboard-table">
+              <div className="table-wrap dashboard-table-wrap">
+                <table className="table">
                   <thead>
                     <tr>
                       <th className="col-client">Cliente</th>
@@ -297,15 +297,15 @@ export function DashboardPage() {
                 Pagos
                 <span className="card-title-hint">últimos 10 pagos</span>
               </div>
-              <Link to="/app/pagos" className="link" style={{ fontSize: 'var(--text-xs)' }}>
+              <Link to="/app/pagos" className="link text-xs">
                 Ver todas
               </Link>
             </div>
             {data.recentActivity.length === 0 ? (
               <p className="field-hint">Aún no hay pagos registrados.</p>
             ) : (
-              <div className="dashboard-table-wrap">
-                <table className="dashboard-table">
+              <div className="table-wrap dashboard-table-wrap">
+                <table className="table">
                   <thead>
                     <tr>
                       <th className="col-activity">Cliente</th>
@@ -368,10 +368,10 @@ export function DashboardPage() {
             </div>
             <div className="stack" style={{ gap: '0.5rem' }}>
               <div className="row-between">
-                <span className="text-muted" style={{ fontSize: '13px' }}>
+                <span className="text-muted text-sm">
                   {money(totals.collectedTodayCents, currency)} de {money(totals.expectedTodayCents, currency)}
                 </span>
-                <strong className="numeric" style={{ fontSize: '13px' }}>
+                <strong className="numeric text-sm">
                   {collectionProgress}%
                 </strong>
               </div>

@@ -42,10 +42,10 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
           className="card"
           style={{ maxWidth: '460px', width: '100%', padding: '32px', textAlign: 'center' }}
         >
-          <p style={{ margin: '0 0 8px', fontSize: '1.5rem', fontWeight: 700, letterSpacing: '-0.02em' }}>
+          <p className="text-xl" style={{ margin: '0 0 8px', fontWeight: 700, letterSpacing: '-0.02em' }}>
             credibas
           </p>
-          <h1 style={{ margin: '0 0 12px', fontSize: '1.25rem' }}>Algo salió mal</h1>
+          <h1 className="text-lg" style={{ margin: '0 0 12px' }}>Algo salió mal</h1>
           <p style={{ margin: '0 0 24px', color: 'var(--text-muted)', lineHeight: 1.6 }}>
             Ocurrió un error inesperado en esta pantalla. Tus datos están seguros; recarga la página
             para continuar.

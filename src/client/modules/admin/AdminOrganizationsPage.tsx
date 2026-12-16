@@ -152,14 +152,14 @@ export function AdminOrganizationsPage() {
                   <tr key={org.id}>
                     <td>
                       <div style={{ display: 'grid' }}>
-                        <strong style={{ fontSize: 13 }}>{org.name}</strong>
-                        <span style={{ fontSize: 11, color: 'var(--text-faint)' }}>
+                        <strong className="text-sm">{org.name}</strong>
+                        <span className="text-2xs" style={{ color: 'var(--text-faint)' }}>
                           {org.slug} · {dateShort(org.createdAt)}
                         </span>
                       </div>
                     </td>
                     <td>
-                      <div style={{ display: 'grid', fontSize: 12 }}>
+                      <div className="text-xs" style={{ display: 'grid' }}>
                         {org.ownerName}
                         <span style={{ color: 'var(--text-faint)' }}>{org.ownerEmail}</span>
                       </div>
@@ -167,7 +167,7 @@ export function AdminOrganizationsPage() {
                     <td>
                       <div style={{ display: 'grid', gap: 3 }}>
                         <Badge tone="accent">{org.planKey}</Badge>
-                        <span style={{ fontSize: 10, color: 'var(--text-faint)' }}>{org.subscriptionStatus}</span>
+                        <span className="text-2xs" style={{ color: 'var(--text-faint)' }}>{org.subscriptionStatus}</span>
                       </div>
                     </td>
                     <td className="numeric">{org.membersCount}</td>

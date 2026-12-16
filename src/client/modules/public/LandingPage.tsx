@@ -213,29 +213,37 @@ export function LandingPage() {
                   </div>
                   <span className="loan-preview-badge">4 cuotas · mensual</span>
                 </div>
-                <div className="mini-table">
-                  <div className="mini-table-row head">
-                    <span>Cuota</span>
-                    <span>Monto</span>
-                    <span>Vencimiento</span>
-                    <span>Estado</span>
-                  </div>
-                  {[
-                    ['#01', 'C$ 4,250.00', '12 de noviembre de 2026', '12/11/26', 'Pagada'],
-                    ['#02', 'C$ 4,250.00', '12 de diciembre de 2026', '12/12/26', 'Pagada'],
-                    ['#03', 'C$ 4,250.00', '12 de enero de 2027', '12/01/27', 'Pendiente'],
-                    ['#04', 'C$ 4,250.00', '12 de febrero de 2027', '12/02/27', 'Pendiente'],
-                  ].map(([numero, monto, vence, venceCorto, estado], index) => (
-                    <div className="mini-table-row" key={numero}>
-                      <b>{numero}</b>
-                      <span className="amount">{monto}</span>
-                      <span className="due">
-                        <span className="due-largo">{vence}</span>
-                        <span className="due-corto">{venceCorto}</span>
-                      </span>
-                      <span className={index < 2 ? 'status ok' : 'status pending'}>{estado}</span>
-                    </div>
-                  ))}
+                <div className="table-wrap">
+                  <table className="table">
+                    <thead>
+                      <tr>
+                        <th>Cuota</th>
+                        <th>Monto</th>
+                        <th>Vencimiento</th>
+                        <th>Estado</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {[
+                        ['#01', 'C$ 4,250.00', '12 de noviembre de 2026', '12/11/26', 'Pagada'],
+                        ['#02', 'C$ 4,250.00', '12 de diciembre de 2026', '12/12/26', 'Pagada'],
+                        ['#03', 'C$ 4,250.00', '12 de enero de 2027', '12/01/27', 'Pendiente'],
+                        ['#04', 'C$ 4,250.00', '12 de febrero de 2027', '12/02/27', 'Pendiente'],
+                      ].map(([numero, monto, vence, venceCorto, estado], index) => (
+                        <tr key={numero}>
+                          <td className="cell-strong">{numero}</td>
+                          <td className="numeric">{monto}</td>
+                          <td>
+                            <span className="due-largo">{vence}</span>
+                            <span className="due-corto">{venceCorto}</span>
+                          </td>
+                          <td>
+                            <span className={index < 2 ? 'badge badge-success' : 'badge badge-warning'}>{estado}</span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
                 <div className="loan-preview-footer">
                   <span>Total a pagar</span>
@@ -323,24 +331,30 @@ export function LandingPage() {
               revierte con motivo, responsable y auditoría.
             </p>
             <div className="bento-visual">
-              <div className="mini-table">
-                <div className="mini-table-row head">
-                  <span>Componente</span>
-                  <span>Aplicado</span>
-                  <span>Destino</span>
-                </div>
-                {[
-                  ['Mora', 'C$ 120.00', 'Cuota #03'],
-                  ['Interés', 'C$ 850.00', 'Cuota #03'],
-                  ['Capital', 'C$ 3,180.00', 'Cuota #03'],
-                  ['Comisión', 'C$ 100.00', 'Cuota #03'],
-                ].map(([componente, monto, destino]) => (
-                  <div className="mini-table-row" key={componente}>
-                    <b>{componente}</b>
-                    <span>{monto}</span>
-                    <span className="ok">{destino}</span>
-                  </div>
-                ))}
+              <div className="table-wrap">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Componente</th>
+                      <th>Aplicado</th>
+                      <th>Destino</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[
+                      ['Mora', 'C$ 120.00', 'Cuota #03'],
+                      ['Interés', 'C$ 850.00', 'Cuota #03'],
+                      ['Capital', 'C$ 3,180.00', 'Cuota #03'],
+                      ['Comisión', 'C$ 100.00', 'Cuota #03'],
+                    ].map(([componente, monto, destino]) => (
+                      <tr key={componente}>
+                        <td className="cell-strong">{componente}</td>
+                        <td className="numeric">{monto}</td>
+                        <td className="text-accent">{destino}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             </div>
           </article>
@@ -399,26 +413,32 @@ export function LandingPage() {
                 </div>
                 <span className="badge badge-accent">Cuota fija</span>
               </div>
-              <div className="schedule-preview">
-                <div className="schedule-preview-row head">
-                  <span>#</span>
-                  <span>Vence</span>
-                  <span>Interés</span>
-                  <span>Cuota</span>
-                </div>
-                {[
-                  ['01', '12 nov 2026', 'C$ 2,250', 'C$ 5,660'],
-                  ['02', '12 dic 2026', 'C$ 2,109', 'C$ 5,660'],
-                  ['03', '12 ene 2027', 'C$ 1,963', 'C$ 5,660'],
-                  ['04', '12 feb 2027', 'C$ 1,814', 'C$ 5,660'],
-                ].map(([n, vence, interes, cuota]) => (
-                  <div className="schedule-preview-row" key={n}>
-                    <span>{n}</span>
-                    <span>{vence}</span>
-                    <span>{interes}</span>
-                    <span style={{ color: 'var(--text)' }}>{cuota}</span>
-                  </div>
-                ))}
+              <div className="table-wrap">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>Vence</th>
+                      <th>Interés</th>
+                      <th>Cuota</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[
+                      ['01', '12 nov 2026', 'C$ 2,250', 'C$ 5,660'],
+                      ['02', '12 dic 2026', 'C$ 2,109', 'C$ 5,660'],
+                      ['03', '12 ene 2027', 'C$ 1,963', 'C$ 5,660'],
+                      ['04', '12 feb 2027', 'C$ 1,814', 'C$ 5,660'],
+                    ].map(([n, vence, interes, cuota]) => (
+                      <tr key={n}>
+                        <td>{n}</td>
+                        <td>{vence}</td>
+                        <td>{interes}</td>
+                        <td className="numeric">{cuota}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
               <div className="summary-strip" style={{ marginBottom: 0 }}>
                 <div>
@@ -535,7 +555,7 @@ export function LandingPage() {
               Aislamiento por organización, permisos por rol, sesiones protegidas, validación en el backend y auditoría
               de operaciones financieras. Los movimientos confirmados no se borran: se revierten con trazabilidad.
             </p>
-            <div className="row" style={{ flexWrap: 'wrap', gap: '1.5rem', fontSize: 'var(--text-sm)' }}>
+            <div className="row text-sm" style={{ flexWrap: 'wrap', gap: '1.5rem' }}>
               <span className="row" style={{ gap: '0.4rem' }}>
                 <ShieldCheck size={16} color="var(--accent)" /> Aislamiento multi-negocio
               </span>

@@ -1,11 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-export type ThemeMode = 'dark' | 'gold';
+export type ThemeMode = 'gold' | 'green' | 'gray';
 
 const STORAGE_KEY = 'credibas-theme-v2';
 const THEME_COLORS: Record<ThemeMode, string> = {
-  dark: '#16211f',
   gold: '#f2f6ef',
+  green: '#16211f',
+  gray: '#18181b',
 };
 
 interface ThemeContextValue {
@@ -17,9 +18,15 @@ interface ThemeContextValue {
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
+function normalizeTheme(value: string | null): ThemeMode {
+  if (value === 'dark' || value === 'green') return 'green';
+  if (value === 'gray') return 'gray';
+  return 'gold';
+}
+
 function readStoredTheme(): ThemeMode {
   try {
-    return window.localStorage.getItem(STORAGE_KEY) === 'dark' ? 'dark' : 'gold';
+    return normalizeTheme(window.localStorage.getItem(STORAGE_KEY));
   } catch {
     return 'gold';
   }
@@ -29,6 +36,7 @@ function applyTheme(mode: ThemeMode): void {
   const root = document.documentElement;
 
   if (mode === 'gold') root.setAttribute('data-theme', 'gold');
+  else if (mode === 'gray') root.setAttribute('data-theme', 'gray');
   else root.removeAttribute('data-theme');
 
   const themeColor = document.getElementById('theme-color-meta');
@@ -39,8 +47,8 @@ function applyTheme(mode: ThemeMode): void {
 }
 
 /**
- * Modo oro: paleta opcional #D4AF37 + #17211F sobre fondo claro.
- * Se guarda solo en el navegador y puede desactivarse en cualquier momento.
+ * Tres temas visuales: Claro (oro), Verde (oscuro verdoso) y Oscuro (gris).
+ * Se guarda solo en el navegador y puede cambiarse en cualquier momento.
  */
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [mode, setMode] = useState<ThemeMode>(readStoredTheme);
@@ -55,7 +63,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, [mode]);
 
   const toggle = useCallback(() => {
-    setMode((current) => (current === 'gold' ? 'dark' : 'gold'));
+    setMode((current) => (current === 'gold' ? 'green' : 'gold'));
   }, []);
 
   const value = useMemo<ThemeContextValue>(

@@ -56,8 +56,8 @@ export function ContactPage() {
         <div className="split">
           <div className="stack">
             <span className="eyebrow">Contacto</span>
-            <h1 style={{ fontSize: 'clamp(2rem, 4vw, 3rem)' }}>Hablemos de tu operación</h1>
-            <p className="text-muted" style={{ fontSize: 'var(--text-lg)' }}>
+            <h1>Hablemos de tu operación</h1>
+            <p className="text-muted text-lg">
               Cuéntanos cómo trabajas hoy: tipo de cartera, moneda, cantidad de cobradores y qué te gustaría resolver.
               Te respondemos con una propuesta concreta.
             </p>
@@ -68,7 +68,7 @@ export function ContactPage() {
                   <Mail size={16} />
                 </span>
                 <div>
-                  <strong style={{ display: 'block', fontSize: 'var(--text-sm)' }}>Correo</strong>
+                  <strong className="text-sm" style={{ display: 'block' }}>Correo</strong>
                   <a href="mailto:tellezsoftware@gmail.com" className="link">
                     tellezsoftware@gmail.com
                   </a>
@@ -79,8 +79,8 @@ export function ContactPage() {
                   <MessageSquare size={16} />
                 </span>
                 <div>
-                  <strong style={{ display: 'block', fontSize: 'var(--text-sm)' }}>Soporte</strong>
-                  <span className="text-muted" style={{ fontSize: 'var(--text-sm)' }}>
+                  <strong className="text-sm" style={{ display: 'block' }}>Soporte</strong>
+                  <span className="text-muted text-sm">
                     Lunes a viernes · 8:00 a 17:00 (Managua)
                   </span>
                 </div>
@@ -90,8 +90,8 @@ export function ContactPage() {
                   <Building2 size={16} />
                 </span>
                 <div>
-                  <strong style={{ display: 'block', fontSize: 'var(--text-sm)' }}>Demos guiadas</strong>
-                  <span className="text-muted" style={{ fontSize: 'var(--text-sm)' }}>
+                  <strong className="text-sm" style={{ display: 'block' }}>Demos guiadas</strong>
+                  <span className="text-muted text-sm">
                     Para equipos de 3 o más personas
                   </span>
                 </div>
@@ -105,7 +105,7 @@ export function ContactPage() {
                 <span className="bento-icon" style={{ margin: '0 auto' }}>
                   <ShieldCheck size={18} />
                 </span>
-                <h2 style={{ fontSize: 'var(--text-xl)' }}>Mensaje recibido</h2>
+                <h2 className="text-xl">Mensaje recibido</h2>
                 <p className="text-muted">Gracias por escribirnos. Te responderemos en menos de 24 horas hábiles.</p>
                 <Button variant="secondary" onClick={() => { setSent(false); setForm({ name: '', email: '', company: '', message: '' }); }}>
                   Enviar otro mensaje
