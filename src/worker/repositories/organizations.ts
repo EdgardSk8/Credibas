@@ -1,6 +1,6 @@
 import type { Db } from '../db';
 import { newId } from '../lib/crypto';
-import { ROLE_TEMPLATES } from '../../shared/rbac';
+import { ROLE_TEMPLATES, effectivePermissions } from '../../shared/rbac';
 
 export interface OrgRow {
   id: string;
@@ -227,7 +227,9 @@ export async function getMembershipContext(db: Db, userId: string, orgId: string
     roleKey: row.role_key,
     roleName: row.role_name,
     memberStatus: row.member_status,
-    permissions: permissions.map((item) => item.permission_key),
+    // Solo cuentan los permisos coherentes: sin la vista (`.read`) del módulo,
+    // sus acciones no aplican aunque estén guardadas en el rol.
+    permissions: effectivePermissions(permissions.map((item) => item.permission_key)),
     subscriptionStatus: row.subscription_status ?? 'expired',
     planKey: row.plan_key ?? 'trial',
   };

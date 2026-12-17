@@ -1,5 +1,6 @@
 import type { Db } from '../db';
 import { newId } from '../lib/crypto';
+import { effectivePermissions } from '../../shared/rbac';
 
 export interface MemberRow {
   id: string;
@@ -39,15 +40,80 @@ export async function listMembers(db: Db, orgId: string): Promise<MemberListItem
   );
 }
 
-export async function listRoles(db: Db, orgId: string) {
-  return db.all<{ id: string; key: string; name: string; description: string | null; isSystem: number }>(
-    `SELECT id, key, name, description, is_system AS isSystem FROM roles WHERE org_id = ? ORDER BY is_system DESC, name ASC`,
+export interface RoleRow {
+  id: string;
+  key: string;
+  name: string;
+  description: string | null;
+  isSystem: number;
+  permissions: string[];
+}
+
+/** Roles del negocio con sus permisos efectivos (`role_permissions`). */
+export async function listRoles(db: Db, orgId: string): Promise<RoleRow[]> {
+  const rows = await db.all<{
+    id: string;
+    key: string;
+    name: string;
+    description: string | null;
+    isSystem: number;
+    permissionKey: string | null;
+  }>(
+    `SELECT r.id, r.key, r.name, r.description, r.is_system AS isSystem, rp.permission_key AS permissionKey
+       FROM roles r
+       LEFT JOIN role_permissions rp ON rp.role_id = r.id
+      WHERE r.org_id = ?
+      ORDER BY r.is_system DESC, r.name ASC, rp.permission_key ASC`,
     [orgId],
+  );
+
+  const roles = new Map<string, RoleRow>();
+  for (const row of rows) {
+    let role = roles.get(row.id);
+    if (!role) {
+      role = {
+        id: row.id,
+        key: row.key,
+        name: row.name,
+        description: row.description,
+        isSystem: row.isSystem,
+        permissions: [],
+      };
+      roles.set(row.id, role);
+    }
+    if (row.permissionKey) role.permissions.push(row.permissionKey);
+  }
+  // Igual que en la sesión: solo permisos coherentes con la vista del módulo.
+  return [...roles.values()].map((role) => ({
+    ...role,
+    permissions: effectivePermissions(role.permissions),
+  }));
+}
+
+export async function findRoleByKey(
+  db: Db,
+  orgId: string,
+  key: string,
+): Promise<{ id: string; key: string; name: string } | null> {
+  return db.first<{ id: string; key: string; name: string }>(
+    `SELECT id, key, name FROM roles WHERE org_id = ? AND key = ?`,
+    [orgId, key],
   );
 }
 
-export async function findRoleByKey(db: Db, orgId: string, key: string): Promise<{ id: string } | null> {
-  return db.first<{ id: string }>(`SELECT id FROM roles WHERE org_id = ? AND key = ?`, [orgId, key]);
+/** Reemplaza los permisos del rol en una sola transacción. */
+export async function updateRolePermissions(
+  db: Db,
+  roleId: string,
+  permissions: string[],
+): Promise<void> {
+  await db.batch([
+    { sql: `DELETE FROM role_permissions WHERE role_id = ?`, params: [roleId] },
+    ...permissions.map((permission) => ({
+      sql: `INSERT INTO role_permissions (role_id, permission_key) VALUES (?, ?)`,
+      params: [roleId, permission],
+    })),
+  ]);
 }
 
 export async function findMemberById(db: Db, orgId: string, memberId: string): Promise<MemberRow | null> {

@@ -120,6 +120,19 @@
   border-color: rgba(232, 106, 95, 0.5);
 }
 
+/* Variante informativa (azul): misma familia que `.btn-secondary`, en tono --info. */
+.btn-info {
+  --btn-bg: var(--info-soft);
+  --btn-fg: var(--info);
+  --btn-border: color-mix(in srgb, var(--info) 45%, transparent);
+}
+
+.btn-info:hover {
+  border-color: color-mix(in srgb, var(--info) 60%, transparent);
+  background: color-mix(in srgb, var(--info) 18%, transparent);
+  color: var(--info);
+}
+
 .btn-sm {
   height: 27px;
   padding: 0 0.55rem;
@@ -198,15 +211,30 @@
   }
 }
 
-/* Mantiene el texto personalizado visible frente al formato nativo del navegador. */
-.date-input-wrap.is-empty input[type='date'] {
+/* Mantiene el texto personalizado visible frente al formato nativo del navegador:
+   mientras esté vacío (y no se esté tecleando) se oculta la máscara «dd/mm/aaaa»
+   y el resaltado del segmento activo, aunque el campo esté enfocado. */
+.date-input-wrap.is-empty:not(.is-editing) input[type='date'] {
   color: transparent;
 }
 
 @supports selector(input::-webkit-datetime-edit) {
-  .date-input-wrap.is-empty input[type='date']::-webkit-datetime-edit {
+  .date-input-wrap.is-empty:not(.is-editing) input[type='date']::-webkit-datetime-edit,
+  .date-input-wrap.is-empty:not(.is-editing) input[type='date']::-webkit-datetime-edit-fields-wrapper,
+  .date-input-wrap.is-empty:not(.is-editing) input[type='date']::-webkit-datetime-edit-day-field,
+  .date-input-wrap.is-empty:not(.is-editing) input[type='date']::-webkit-datetime-edit-month-field,
+  .date-input-wrap.is-empty:not(.is-editing) input[type='date']::-webkit-datetime-edit-year-field,
+  .date-input-wrap.is-empty:not(.is-editing) input[type='date']::-webkit-datetime-edit-day-field:focus,
+  .date-input-wrap.is-empty:not(.is-editing) input[type='date']::-webkit-datetime-edit-month-field:focus,
+  .date-input-wrap.is-empty:not(.is-editing) input[type='date']::-webkit-datetime-edit-year-field:focus {
     color: transparent;
+    background-color: transparent;
   }
+}
+
+/* Al teclear en un campo vacío se revela el editor nativo para ver lo escrito. */
+.date-input-wrap.is-editing .date-placeholder {
+  display: none;
 }
 
 .field-label {
@@ -312,7 +340,9 @@
   color: var(--danger);
 }
 
-.code-field .input {
+/* Campo de código de un solo uso (autocomplete="one-time-code"): monoespaciado,
+   centrado y con espaciado entre dígitos. */
+.input[autocomplete='one-time-code'] {
   font-family: var(--font-mono);
   font-size: var(--text-base);
   letter-spacing: 0.35em;
@@ -445,6 +475,14 @@
   gap: var(--space-4);
 }
 
+/* Rejilla de dos columnas estables (formularios de configuración): 2 campos por
+   fila en escritorio y 1 en pantallas angostas. */
+.field-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--space-3) var(--space-4);
+}
+
 /* Teléfono con prefijo: primero el país, luego el número formateado. */
 .phone-field {
   display: flex;
@@ -453,13 +491,13 @@
   min-width: 0;
 }
 
-.phone-field-country {
+.phone-field > .select {
   flex: 0 0 116px;
   width: 116px;
   min-width: 0;
 }
 
-.phone-field-number {
+.phone-field > .input {
   flex: 1 1 auto;
   min-width: 0;
 }
@@ -551,6 +589,27 @@ a.card .card-subtitle {
   margin-left: 0;
 }
 
+/* El subtítulo de la tarjeta se alinea con el título; solo conserva la sangría
+   cuando el título lleva icon-chip (22px + separación). */
+.card-header .card-title + .card-subtitle {
+  margin-left: 0;
+}
+
+.card-header .card-title:has(.icon-chip) + .card-subtitle {
+  margin-left: 1.75rem;
+}
+
+/* Título y subtítulo de la tarjeta comparten fila cuando el ancho lo permite
+   (alineados por línea base); si no caben, el subtítulo baja de línea. */
+.card-header > div:has(> .card-title + .card-subtitle) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.5rem;
+  row-gap: 0.05rem;
+  min-width: 0;
+}
+
 .panel {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -637,6 +696,14 @@ a.card .card-subtitle {
   color: var(--text-faint);
 }
 
+/* Fila de etiquetas que salta de línea si no caben. */
+.badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
 .dot {
   width: 6px;
   height: 6px;
@@ -648,7 +715,7 @@ a.card .card-subtitle {
 .table-wrap {
   --table-row-height: 32px;
   --table-head-height: 30px;
-  --table-pagination-height: 48px;
+  --table-pagination-height: 38px;
   display: flex;
   flex-direction: column;
   border: 1px solid var(--border);
@@ -658,7 +725,7 @@ a.card .card-subtitle {
   background: var(--surface-1);
   scrollbar-width: thin;
   scrollbar-color: var(--accent) transparent;
-  min-height: calc(10 * var(--table-row-height) + var(--table-head-height) + var(--table-pagination-height) + 2px);
+  min-height: calc(15 * var(--table-row-height) + var(--table-head-height) + var(--table-pagination-height) + 2px);
 }
 
 .table-wrap > .pagination {
@@ -791,23 +858,20 @@ a.card .card-subtitle {
   border: 0;
   background: none;
   font: inherit;
-  color: inherit;
   text-align: left;
   vertical-align: middle;
   cursor: pointer;
 }
 
+/* Los botones de texto (`.cell-button`) heredan el color de la celda; los `.btn`
+   conservan su color propio y el de sus modificadores de tono (`.btn-icon-view`,
+   `.btn-icon-reverse`). */
+.table .cell-button {
+  color: inherit;
+}
+
 .table .cell-button:hover {
   text-decoration: underline;
-}
-
-/* Acciones de tabla con color: detalle (azul) y revertir (rojo). */
-.table .cell-actions .btn.btn-info-text {
-  color: var(--info);
-}
-
-.table .cell-actions .btn.btn-danger-text {
-  color: var(--danger);
 }
 
 .table .icon-button {
@@ -832,6 +896,12 @@ a.card .card-subtitle {
   border-color: transparent;
   background: transparent;
   color: var(--info);
+}
+
+/* Icono de acción destructiva. */
+.icon-button.icon-button-danger,
+.icon-button.icon-button-danger:hover {
+  color: var(--danger);
 }
 
 .table .btn-sm {
@@ -1058,38 +1128,24 @@ a.card .card-subtitle {
   height: 30px;
 }
 
-.modal-header-actions .btn-edit {
-  --btn-bg: var(--info-soft);
-  --btn-border: color-mix(in srgb, var(--info) 45%, transparent);
-  --btn-fg: var(--info);
-}
-
-.modal-header-actions .btn-edit:hover {
-  border-color: color-mix(in srgb, var(--info) 60%, transparent);
-  background: color-mix(in srgb, var(--info) 18%, transparent);
-  color: var(--info);
-}
-
-/* En pantallas angostas los botones del header quedan solo con el icono. */
+/* En pantallas angostas los botones de la cabecera del modal quedan solo con el icono. */
 @media (max-width: 480px) {
-  .modal:not(.modal-xl) .modal-header-actions .btn-edit,
-  .modal:not(.modal-xl) .modal-header-actions .btn-view {
+  .modal:not(.modal-xl) .modal-header-actions .btn {
     padding: 0 var(--pad-xs);
   }
 
-  .modal:not(.modal-xl) .modal-header-actions .btn-edit .btn-text,
-  .modal:not(.modal-xl) .modal-header-actions .btn-view .btn-text {
+  .modal:not(.modal-xl) .modal-header-actions .btn .btn-text {
     display: none;
   }
 }
 
 /* El detalle de préstamo tiene un solo botón en la cabecera: el texto cabe hasta muy angosto. */
 @media (max-width: 340px) {
-  .modal-xl .modal-header-actions .btn-view {
+  .modal-xl .modal-header-actions .btn {
     padding: 0 var(--pad-xs);
   }
 
-  .modal-xl .modal-header-actions .btn-view .btn-text {
+  .modal-xl .modal-header-actions .btn .btn-text {
     display: none;
   }
 }
@@ -1383,7 +1439,8 @@ a.card .card-subtitle {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
+  /* En escritorio la barra es baja (~38px): el alto lo marca el botón (.btn-sm). */
+  padding: 0.3rem var(--space-4);
   border-top: 1px solid var(--border);
   background: var(--surface-1);
   font-size: var(--text-xs);
@@ -1513,6 +1570,12 @@ a.card .card-subtitle {
   .pagination-size > span:first-of-type {
     display: none;
   }
+
+  /* En pantallas estrechas el resumen va sin el sustantivo («1 - 10 de 22»)
+     para que el total quepa antes de recortar con elipsis. */
+  .pagination-summary-label {
+    display: none;
+  }
 }
 
 @container pagination (max-width: 340px) {
@@ -1558,17 +1621,19 @@ a.card .card-subtitle {
 
 .org-logo-field {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
-  padding: var(--pad-sm);
+  gap: var(--space-2);
+  padding: 0.4rem var(--pad-sm);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: rgba(var(--ink-rgb), 0.02);
 }
 
 .org-logo-preview {
-  width: 56px;
-  height: 56px;
+  flex: none;
+  width: 44px;
+  height: 44px;
   overflow: hidden;
   background: var(--surface-1);
 }
@@ -1579,8 +1644,25 @@ a.card .card-subtitle {
 
 .org-logo-copy {
   display: grid;
-  gap: 2px;
+  gap: 0;
+  flex: 1 1 180px;
   min-width: 0;
+}
+
+/* Título del bloque de logo con su botón informativo flotante. */
+.org-logo-title {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+/* Botones del logo a la derecha del bloque, en la misma fila. */
+.org-logo-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  flex-shrink: 0;
 }
 
 /* ------------------------------------------------------------------ Menú */
@@ -1731,7 +1813,10 @@ a.card .card-subtitle {
   text-transform: uppercase;
 }
 
-.menu-check {
+/* Fila de casilla seleccionable: menús (`.menu-check`) y listas editables
+   (`.check-item`, p. ej. permisos por rol). */
+.menu-check,
+.check-item {
   position: relative;
   display: flex;
   align-items: center;
@@ -1744,12 +1829,14 @@ a.card .card-subtitle {
   cursor: pointer;
 }
 
-.menu-check:hover {
+.menu-check:hover,
+.check-item:hover {
   background: rgba(var(--ink-rgb), 0.06);
   color: var(--text);
 }
 
-.menu-check-box {
+.menu-check-box,
+.check-box {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -1762,14 +1849,32 @@ a.card .card-subtitle {
   color: var(--accent-contrast);
 }
 
-.menu-check input:checked + .menu-check-box {
+.menu-check input:checked + .menu-check-box,
+.check-item input:checked + .check-box {
   border-color: var(--accent);
   background: var(--accent);
 }
 
-.menu-check input:focus-visible + .menu-check-box {
+.menu-check input:focus-visible + .menu-check-box,
+.check-item input:focus-visible + .check-box {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* Casilla bloqueada (solo lectura): sin realce ni cursor de mano. */
+.check-item:has(input:disabled) {
+  color: var(--text-faint);
+  cursor: default;
+}
+
+.check-item:has(input:disabled):hover {
+  background: transparent;
+}
+
+.check-item:has(input:disabled) input:checked + .check-box {
+  border-color: var(--border-strong);
+  background: rgba(var(--ink-rgb), 0.08);
+  color: var(--text-faint);
 }
 
 .table th.cell-center,
@@ -2314,6 +2419,14 @@ a.card .card-subtitle {
   color: var(--text-muted);
 }
 
+/* Leyenda en una fila (gráficos de barras). */
+.legend--row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 0.35rem;
+}
+
 .legend-item {
   display: flex;
   align-items: center;
@@ -2324,6 +2437,14 @@ a.card .card-subtitle {
   width: 8px;
   height: 8px;
   border-radius: 2px;
+}
+
+.legend-swatch-accent {
+  background: var(--accent);
+}
+
+.legend-swatch-muted {
+  background: rgba(var(--ink-rgb), 0.2);
 }
 
 .bars {
@@ -2408,7 +2529,7 @@ a.card .card-subtitle {
     font-size: var(--text-xs);
   }
 
-  .phone-field-country {
+  .phone-field > .select {
     flex-basis: 110px;
     width: 110px;
   }
@@ -2431,7 +2552,7 @@ a.card .card-subtitle {
     align-items: stretch;
   }
 
-  .phone-field-country {
+  .phone-field > .select {
     flex-basis: auto;
     width: 100%;
   }

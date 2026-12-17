@@ -9,7 +9,8 @@ import { Pagination } from '../../components/ui/Pagination';
 import { usePagination } from '../../hooks/usePagination';
 import { Textarea } from '../../components/ui/Field';
 import { api, errorMessage } from '../../lib/api';
-import { dateShort, money, plural } from '../../lib/format';
+import { dateShort, formatNumber, money, plural } from '../../lib/format';
+import { planMetricNoun } from '@shared/plans/metrics';
 import { useToast } from '../../components/ui/Toasts';
 
 interface AdminPlanRequest {
@@ -128,7 +129,7 @@ export function AdminRequestsPage() {
                         <span className="field-hint" style={{ display: 'block' }}>
                           Límites:{' '}
                           {Object.entries(request.limits)
-                            .map(([metric, value]) => `${value.toLocaleString('es-NI')} ${metric}`)
+                            .map(([metric, value]) => `${formatNumber(value)} ${planMetricNoun(metric)}`)
                             .join(' · ')}
                         </span>
                       )}

@@ -105,7 +105,7 @@ const pageTitles: Array<{ match: RegExp; title: string }> = [
 
 export function AppLayout() {
   const { me, activeMembership, hasPermission, logout, switchOrganization } = useAuth();
-  const { isGold, toggle: toggleTheme } = useTheme();
+  const { isGold, toggle: toggleTheme, sidebarMode } = useTheme();
   const toast = useToast();
   const location = useLocation();
   const navigate = useNavigate();
@@ -248,7 +248,7 @@ export function AppLayout() {
 
   return (
     <DetailModalsProvider>
-    <div className="app-shell">
+    <div className="app-shell" data-sidebar={sidebarMode}>
       <aside className="app-sidebar" data-open={sidebarOpen}>
         <div className="sidebar-brand">
           <Link to="/app" aria-label="Credibas" className="sidebar-logo-link">
@@ -343,6 +343,7 @@ export function AppLayout() {
             className="icon-button sidebar-toggle"
             onClick={() => setSidebarOpen((open) => !open)}
             aria-label="Abrir navegación"
+            aria-expanded={sidebarOpen}
           >
             <Menu size={20} />
           </button>

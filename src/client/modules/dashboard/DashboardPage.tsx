@@ -65,8 +65,10 @@ export function DashboardPage() {
     queryFn: () => api.get<DashboardMetrics>('/api/reports/dashboard'),
   });
 
-  const upcomingPage = usePagination(query.data?.upcoming ?? []);
-  const activityPage = usePagination(query.data?.recentActivity ?? []);
+  // El panel muestra 10 filas fijas (rótulos «10 próximos» y «últimos 10 pagos»);
+  // no sigue el tamaño de página global de las listas.
+  const upcomingPage = usePagination(query.data?.upcoming ?? [], 10);
+  const activityPage = usePagination(query.data?.recentActivity ?? [], 10);
 
   if (query.isLoading) return <LoadingBlock label="Calculando tu cartera…" />;
   if (query.isError) {

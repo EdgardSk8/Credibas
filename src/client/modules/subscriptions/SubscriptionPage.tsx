@@ -7,11 +7,13 @@ import { FieldHint } from '../../components/ui/Field';
 import { Pagination } from '../../components/ui/Pagination';
 import { usePagination } from '../../hooks/usePagination';
 import { api, errorMessage } from '../../lib/api';
-import { dateShort, daysUntil, money, plural } from '../../lib/format';
+import { dateShort, daysUntil, formatNumber, money, plural } from '../../lib/format';
+import { formatPlanLimitValue } from '@shared/plans/metrics';
 import { invoiceStatus, subscriptionStatus } from '../../lib/status';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../components/ui/Toasts';
 import { CustomPlanBuilder } from './CustomPlanBuilder';
+import { paymentWhatsAppUrl } from './payment-info';
 import type { SubscriptionCatalog } from './plan-catalog';
 import { PERMISSIONS } from '@shared/rbac';
 import type { SubscriptionRequestSummary, SubscriptionSummary, UsageSummary } from '@shared/types';
@@ -61,12 +63,21 @@ interface AdvancePaymentResponse {
   alreadyPending: boolean;
 }
 
-const PAYMENT_WHATSAPP_NUMBER = '50584774288';
-const TOLERANCE_DAYS = 3;
-
 type DaysTone = 'ok' | 'soon' | 'late' | 'muted';
 
-function billingDays(end: string): { tone: DaysTone; label: string; hint: string | null } {
+/**
+ * Estado de los días restantes del período: etiqueta legible, tono visual y
+ * aviso de tolerancia. `daysUntil` devuelve un número negativo si ya venció.
+ *
+ * La tolerancia sale del servidor: `graceEndsAt` es el fin real del período de
+ * gracia y `graceDays` sus días totales (los del plan). Si el servidor aún no
+ * responde, la ventana se calcula con `graceDays + days`.
+ */
+function billingDays(
+  end: string,
+  graceEndsAt: string | null,
+  graceDays: number,
+): { tone: DaysTone; label: string; hint: string | null } {
   const days = daysUntil(end);
   if (days === null) return { tone: 'muted', label: '—', hint: null };
 
@@ -80,15 +91,20 @@ function billingDays(end: string): { tone: DaysTone; label: string; hint: string
           ? 'Vence hoy'
           : `Vencido hace ${Math.abs(days)} ${Math.abs(days) === 1 ? 'día' : 'días'}`;
 
-  const toleranceLeft = Math.max(0, TOLERANCE_DAYS + days);
+  const toleranceDays = Math.max(0, graceDays);
+  const toleranceLeft =
+    toleranceDays > 0 ? (daysUntil(graceEndsAt) ?? Math.max(0, toleranceDays + days)) : 0;
+
   const hint =
-    days < 0
-      ? toleranceLeft > 0
-        ? `Tolerancia: ${toleranceLeft === 1 ? 'queda' : 'quedan'} ${toleranceLeft} de ${TOLERANCE_DAYS} días`
-        : `Período de tolerancia finalizado (${TOLERANCE_DAYS} días)`
-      : tone === 'late'
-        ? `Incluye ${TOLERANCE_DAYS} días de tolerancia.`
-        : null;
+    toleranceDays === 0
+      ? null
+      : days < 0
+        ? toleranceLeft > 0
+          ? `Tolerancia: ${toleranceLeft === 1 ? 'queda' : 'quedan'} ${toleranceLeft} de ${toleranceDays} días`
+          : `Período de tolerancia finalizado (${toleranceDays} días)`
+        : tone === 'late'
+          ? `Incluye ${toleranceDays} días de tolerancia.`
+          : null;
 
   return { tone, label, hint };
 }
@@ -101,7 +117,7 @@ function UsageRow({ usage }: { usage: UsageSummary }) {
       <div className="usage-label">
         <strong>{usage.label}</strong>
         <span>
-          {usage.used} / {usage.limit < 0 ? '∞' : usage.limit}
+          {formatNumber(usage.used)} / {formatPlanLimitValue(usage.limit)}
         </span>
       </div>
       <div className={`progress ${exceeded ? 'progress-danger' : warning ? 'progress-warning' : ''}`}>
@@ -175,7 +191,7 @@ export function SubscriptionPage() {
       ]
         .filter(Boolean)
         .join('\n');
-      const waUrl = `https://wa.me/${PAYMENT_WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+      const waUrl = paymentWhatsAppUrl(message);
       try {
         if (waWindow && !waWindow.closed) {
           waWindow.location.href = waUrl;
@@ -247,7 +263,11 @@ export function SubscriptionPage() {
     );
   }
 
-  const billing = billingDays(subscription.currentPeriodEnd);
+  const billing = billingDays(
+    subscription.currentPeriodEnd,
+    upcomingQuery.data?.graceEndsAt ?? null,
+    subscription.plan.graceDays,
+  );
   const usageRows = subscription.usage.filter(
     (usage) => usage.metric !== 'history_days' && (usage.metric !== 'collectors' || usage.limit > 0),
   );
@@ -369,11 +389,13 @@ export function SubscriptionPage() {
         )}
 
         <div className="detail-grid">
-          <section className="card subscription-card card-invoices">
+          <section className="card card-table subscription-card card-invoices">
+            <FieldHint
+              label="Historial de facturación"
+              text="Facturas de tu suscripción: número, fecha de emisión, monto, estado y fecha de pago. Se emiten al confirmar cada cobro."
+            />
             <div className="card-header">
-              <div>
-                <div className="card-title">Historial de facturación</div>
-              </div>
+              <div className="card-title">Historial de facturación</div>
             </div>
             {(invoicesQuery.data?.items.length ?? 0) === 0 ? (
               <p className="field-hint">Aún no hay facturas generadas.</p>
@@ -383,28 +405,20 @@ export function SubscriptionPage() {
                   <thead>
                     <tr>
                       <th>Factura</th>
+                      <th>Emitida</th>
                       <th>Monto</th>
                       <th>Estado</th>
+                      <th>Pagada</th>
                     </tr>
                   </thead>
                   <tbody>
                     {invoicesPage.pageItems.map((invoice) => (
                       <tr key={invoice.id}>
-                        <td>
-                          <span className="mono">{invoice.number}</span>
-                          <span className="field-hint" style={{ display: 'block' }}>
-                            {dateShort(invoice.issuedAt)}
-                          </span>
-                        </td>
+                        <td className="mono">{invoice.number}</td>
+                        <td>{dateShort(invoice.issuedAt)}</td>
                         <td className="numeric">{money(invoice.amountCents, invoice.currency as 'NIO' | 'USD')}</td>
-                        <td>
-                          <span>{invoiceStatus[invoice.status]?.label ?? invoice.status}</span>
-                          {invoice.paidAt && (
-                            <span className="field-hint" style={{ display: 'block' }}>
-                              {dateShort(invoice.paidAt)}
-                            </span>
-                          )}
-                        </td>
+                        <td>{invoiceStatus[invoice.status]?.label ?? invoice.status}</td>
+                        <td>{invoice.paidAt ? dateShort(invoice.paidAt) : '—'}</td>
                       </tr>
                     ))}
                   </tbody>

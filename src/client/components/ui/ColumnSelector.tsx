@@ -12,6 +12,8 @@ interface ColumnSelectorProps<T extends string> {
   hidden: readonly T[];
   onToggle: (key: T) => void;
   onReset: () => void;
+  /** Tamaño del botón; `sm` para cabeceras de tarjeta. */
+  size?: 'sm' | 'md' | 'lg';
 }
 
 /** Menú para mostrar u ocultar columnas de una tabla. */
@@ -20,6 +22,7 @@ export function ColumnSelector<T extends string>({
   hidden,
   onToggle,
   onReset,
+  size = 'md',
 }: ColumnSelectorProps<T>) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -47,6 +50,7 @@ export function ColumnSelector<T extends string>({
     <div className="dropdown" ref={containerRef}>
       <Button
         variant="secondary"
+        size={size}
         icon={<Columns3 size={15} />}
         aria-expanded={open}
         aria-controls={menuId}

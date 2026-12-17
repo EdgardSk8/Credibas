@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 
-export const TABLE_PAGE_SIZE = 10;
-export const TABLE_PAGE_SIZES = [10, 20, 50, 100] as const;
+export const TABLE_PAGE_SIZE = 15;
+export const TABLE_PAGE_SIZES = [10, 15, 20, 50, 100] as const;
 export type TablePageSize = (typeof TABLE_PAGE_SIZES)[number];
 
 export function slicePage<T>(items: T[], page: number, pageSize = TABLE_PAGE_SIZE) {

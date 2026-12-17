@@ -22,6 +22,11 @@ export function percentFromBps(bps: number): string {
   return `${(bps / 100).toFixed(2)}%`;
 }
 
+/** Número con separadores locales (es-NI); admite las opciones de Intl. */
+export function formatNumber(value: number, options?: Intl.NumberFormatOptions): string {
+  return value.toLocaleString('es-NI', options);
+}
+
 /**
  * Conteo con concordancia: 0 y 1 usan singular, 2 o más el plural.
  * `plural(1, 'activo', 'activos')` → "1 activo"; `plural(3, ...)` → "3 activos".

@@ -1057,10 +1057,38 @@
 }
 
 /* Tarjeta con tabla a sangre: sin padding lateral ni inferior para que la tabla y la
-   paginación toquen los bordes de la tarjeta; la cabecera conserva el inset. */
+   paginación toquen los bordes de la tarjeta; la cabecera conserva el inset.
+   No recorta (overflow visible) para que los menús de la cabecera, como el de
+   columnas, puedan sobresalir; el área de tabla conserva las esquinas inferiores. */
 .card-table {
   padding: var(--pad-md) 0 0;
-  overflow: hidden;
+  overflow: visible;
+}
+
+/* En tarjetas el scroll de la página no se bloquea al pasar el mouse sobre una
+   tabla que no tiene scroll propio (`.table-wrap` usa `contain` en listados). */
+.card > .table-wrap {
+  overscroll-behavior: auto;
+}
+
+/* Variante que ocupa el alto disponible de la pantalla y hace scroll interno
+   (cabecera y paginación fijas), igual que las vistas de listado. */
+.app-content > .card-table--fill:has(> .table-wrap) {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.app-content > .card-table--fill > .table-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* Solo las tablas a sangre (sin padding inferior de tarjeta) necesitan recuperar
+   las esquinas inferiores; las tarjetas del panel conservan su padding. */
+.card-table:not(.card-upcoming):not(.card-payments) > .table-wrap {
+  border-radius: 0 0 calc(var(--radius-lg) - 1px) calc(var(--radius-lg) - 1px);
 }
 
 .card-table > .card-header {
@@ -1068,9 +1096,16 @@
 }
 
 /* Contenido intermedio de una tarjeta con tabla (p. ej. la barra de progreso del
-   calendario de cuotas) conserva el inset lateral. */
-.card-table > :not(.card-header):not(.table-wrap):not(.pagination) {
+   calendario de cuotas) conserva el inset lateral. El botón informativo
+   (`.field-hint-wrap`) se excluye porque su posición la fija la tarjeta. */
+.card-table > :not(.card-header):not(.table-wrap):not(.pagination):not(.field-hint-wrap) {
   margin-inline: var(--pad-md);
+}
+
+/* Mensaje vacío de una tarjeta con tabla: conserva el inset lateral que da la
+   regla anterior y recupera el inferior que `.card-table` quita. */
+.card-table > .field-hint {
+  margin-block: var(--pad-xs) var(--pad-md);
 }
 
 .card-upcoming .card-header,
@@ -1266,6 +1301,28 @@
   margin-bottom: var(--space-3);
 }
 
+/* Dentro de una tarjeta el resumen no necesita margen inferior propio. */
+.card > .summary-strip {
+  margin-bottom: 0;
+}
+
+/* Variante compacta: columnas más angostas y un `.stat--wide` de doble ancho. */
+.summary-strip--compact {
+  grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+}
+
+@media (min-width: 380px) {
+  .summary-strip--compact .stat--wide {
+    grid-column: span 2;
+  }
+}
+
+/* Los badges dentro de un `.stat` se centran y saltan de línea en su columna. */
+.summary-strip .badge-row {
+  justify-self: stretch;
+  justify-content: center;
+}
+
 /* ------------------------------------------------------------------ Simulador */
 .simulator {
   display: grid;
@@ -1294,6 +1351,22 @@
 
 .simulator-compact-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* Parámetros del simulador: misma escala compacta que los controles de las barras
+   (30px de alto y 12px de texto) para que la tarjeta no se agrande en escritorio. */
+@media (min-width: 641px) {
+  .simulator-parameters .input,
+  .simulator-parameters .select {
+    height: 30px;
+    min-height: 30px;
+    padding-block: 0;
+    font-size: var(--text-xs);
+  }
+
+  .simulator-parameters .date-placeholder {
+    font-size: var(--text-xs);
+  }
 }
 
 .simulator-results {
@@ -1446,66 +1519,49 @@
   gap: 0.25rem;
 }
 
-.subscription-overview .plan-choice-list,
-.plans-page .plan-choice-list {
-  flex: 1;
-  align-content: start;
-  gap: var(--space-2);
-}
-
-.subscription-overview .plan-choice,
-.plans-page .plan-choice {
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas: 'head action';
+/* Título y periodicidad comparten la fila de la cabecera para ahorrar alto
+   (la etiqueta + el segmented compacto van al lado del título). */
+.plans-page .plan-header {
+  justify-content: flex-start;
   align-items: center;
-  gap: 0.25rem var(--space-2);
-  padding: var(--pad-xs) var(--pad-sm);
-}
-
-.subscription-overview .plan-choice-head,
-.plans-page .plan-choice-head {
-  grid-area: head;
-}
-
-.subscription-overview .plan-choice .field-hint,
-.plans-page .plan-choice .field-hint {
-  grid-area: desc;
-  display: none;
-}
-
-.subscription-overview .plan-choice > .btn,
-.plans-page .plan-choice > .btn {
-  grid-area: action;
-  justify-self: end;
-  align-self: center;
+  column-gap: var(--space-3);
+  row-gap: 0.35rem;
+  /* Hueco para el botón informativo anclado en la esquina superior derecha. */
+  padding-right: 1.75rem;
 }
 
 .plans-page .plan-cycle {
-  max-width: 320px;
-  margin-bottom: var(--space-3);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: 0;
+  max-width: none;
 }
 
-@container subscription-card (min-width: 300px) {
-  .subscription-overview .plan-choice,
-  .plans-page .plan-choice {
-    padding: var(--pad-sm) var(--pad-md);
-  }
+.plans-page .plan-cycle .field-label {
+  white-space: nowrap;
 }
 
-@container subscription-card (min-width: 320px) {
-  .subscription-overview .plan-choice,
-  .plans-page .plan-choice {
-    grid-template-areas:
-      'head action'
-      'desc action';
-  }
+.plans-page .plan-cycle .segmented {
+  flex: 0 1 200px;
+  width: 200px;
+  max-width: 100%;
+}
 
-  .subscription-overview .plan-choice .field-hint,
-  .plans-page .plan-choice .field-hint {
-    display: block;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+.plans-page .plan-cycle .segmented .tab {
+  height: 24px;
+  padding-inline: 0.5rem;
+  font-size: var(--text-xs);
+}
+
+/* En tarjetas anchas (≥520px) cada plan cabe en una sola fila: nombre y precio,
+   descripción y acción. */
+@container subscription-card (min-width: 520px) {
+  .plans-page .plan-choice {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'head desc action';
+    column-gap: var(--space-3);
+    padding: 0.35rem 0.6rem;
   }
 }
 
@@ -1547,22 +1603,10 @@
     text-align: left;
   }
 
-  .subscription-overview .plan-choice,
   .plans-page .plan-choice {
     padding-inline: var(--pad-xs);
   }
 
-  .subscription-overview .plan-choice-head,
-  .plans-page .plan-choice-head {
-    gap: 0.25rem;
-  }
-
-  .subscription-overview .plan-choice-head strong,
-  .plans-page .plan-choice-head strong {
-    font-size: var(--text-xs);
-  }
-
-  .subscription-overview .plan-choice-price span,
   .plans-page .plan-choice-price span {
     display: none;
   }
@@ -1711,16 +1755,6 @@
   .toolbar--installments .segmented-status .tab {
     padding-inline: 0.25rem;
     font-size: var(--text-2xs);
-  }
-
-  .toolbar--installments .toolbar-date-field {
-    flex: 0 0 108px;
-    width: 108px;
-  }
-
-  .toolbar--installments .toolbar-date-field .input {
-    width: 108px;
-    min-width: 0;
   }
 
   .toolbar--collections > .select {
@@ -2197,6 +2231,13 @@
   white-space: nowrap;
 }
 
+/* La última columna (último plan) mide lo mismo que las demás y su contenido va centrado. */
+.plan-compare .table th:last-child,
+.plan-compare .table td:last-child {
+  width: 15%;
+  text-align: center;
+}
+
 .plan-compare tbody th,
 .plan-compare thead th:first-child {
   color: var(--text);
@@ -2254,45 +2295,130 @@
   color: var(--text-faint);
 }
 
+/* Planes por defecto: lista compacta de filas con separadores (sin una tarjeta
+   por plan). Nombre y precio van juntos; la descripción y la acción comparten fila. */
 .plan-choice-list {
   display: grid;
-  gap: 0.5rem;
+  gap: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--surface-1);
 }
 
 .plan-choice {
   display: grid;
-  gap: 0.35rem;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'head action'
+    'desc action';
+  align-items: center;
+  gap: 0.1rem var(--space-2);
+  padding: 0.4rem 0.55rem;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  transition: background var(--fast) var(--ease);
+}
+
+.plan-choice:last-child {
+  border-bottom: 0;
+}
+
+.plan-choice:hover {
+  background: rgba(var(--ink-rgb), 0.025);
+}
+
+.plan-choice.is-current {
+  background: var(--accent-softer);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.plan-choice-head {
+  grid-area: head;
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.plan-choice-head strong {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.plan-choice-price {
+  font-size: var(--text-base);
+  font-weight: 600;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.plan-choice-price span {
+  font-size: var(--text-2xs);
+  font-weight: 500;
+  color: var(--text-faint);
+}
+
+.plan-choice > .field-hint {
+  grid-area: desc;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.plan-choice > .btn {
+  grid-area: action;
+  justify-self: end;
+  align-self: center;
+}
+
+/* Mensaje prellenado de WhatsApp y datos de pago en el modal de solicitud. */
+.plan-message {
+  margin-top: var(--space-2);
+  padding: var(--pad-sm) var(--pad-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.plan-pay {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.plan-pay-block {
+  display: grid;
+  gap: var(--space-2);
   padding: var(--pad-sm) var(--pad-md);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface-subtle);
 }
 
-.plan-choice.is-current {
-  border-color: var(--border-accent);
-  background: var(--accent-softer);
+.plan-pay-block .meta-row {
+  flex-wrap: wrap;
+  row-gap: 0.15rem;
 }
 
-.plan-choice-head {
+.plan-pay-block .meta-row strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+.plan-pay-actions {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.plan-choice-head strong {
-  font-size: var(--text-sm);
-  font-weight: 600;
-}
-
-.plan-choice-price {
-  font-size: var(--text-xs);
-  color: var(--text-muted);
-  white-space: nowrap;
-}
-
-.plan-choice-price span {
-  color: var(--text-faint);
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
 .plan-builder-list {
@@ -2355,7 +2481,8 @@
   white-space: nowrap;
 }
 
-.input.plan-option-qty {
+/* Cantidad de un objetivo de plan (input numérico dentro de `.plan-option`). */
+.plan-option > .input {
   flex: 0 0 auto;
   width: 52px;
   height: 28px;
@@ -2366,8 +2493,8 @@
   -moz-appearance: textfield;
 }
 
-.input.plan-option-qty::-webkit-outer-spin-button,
-.input.plan-option-qty::-webkit-inner-spin-button {
+.plan-option > .input::-webkit-outer-spin-button,
+.plan-option > .input::-webkit-inner-spin-button {
   -webkit-appearance: none;
   margin: 0;
 }
@@ -2451,9 +2578,8 @@
   background: var(--surface-1);
 }
 
-.document-thumb {
-  display: grid;
-  place-items: center;
+/* Miniatura del documento: botón de icono con la vista previa. */
+.document-item > .icon-button {
   width: 56px;
   height: 56px;
   padding: 0;
@@ -2462,10 +2588,9 @@
   border-radius: var(--radius-sm);
   background: rgba(var(--ink-rgb), 0.04);
   color: var(--text-faint);
-  cursor: pointer;
 }
 
-.document-thumb img {
+.document-item > .icon-button img {
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -2559,11 +2684,6 @@
 
 .table .badge .dot {
   display: none;
-}
-
-/* Icono de acción destructiva dentro de una tabla. */
-.table .icon-button.icon-button-danger {
-  color: var(--danger);
 }
 
 /* Ficha del cliente dentro del modal. */
@@ -2770,7 +2890,7 @@
     grid-template-columns: 48px minmax(0, 1fr);
   }
 
-  .document-thumb {
+  .document-item > .icon-button {
     width: 48px;
     height: 48px;
   }
@@ -2974,7 +3094,9 @@ main.app-content:has(> .dashboard-grid) .kpi-label {
 }
 
 /* ------------------------------------------------------------------ Barras: reparto en filas */
-/* La barra de registros se reparte en 1, 2 o 3 filas llenas, sin huecos, según su ancho. */
+/* La barra de registros se reparte en 1, 2 o 3 filas según su ancho. En 2 filas
+   las acciones bajan a su ancho natural (sin estirarse como botones largos);
+   en móvil (3 filas) sí ocupan la fila completa para el toque. */
 .toolbar--records {
   container-type: inline-size;
 }
@@ -2989,10 +3111,7 @@ main.app-content:has(> .dashboard-grid) .kpi-label {
   .toolbar--records > .segmented {
     flex: 1 1 100%;
   }
-}
 
-/* 2 filas: controles arriba y acciones abajo repartidas a todo lo ancho. */
-@container (max-width: 954px) {
   .toolbar--records > .toolbar-end {
     flex: 1 1 100%;
     order: 3;
@@ -3021,10 +3140,6 @@ main.app-content:has(> .dashboard-grid) .kpi-label {
     width: 100%;
   }
 
-  .toolbar--records .segmented .tab {
-    flex: 1 1 0;
-  }
-
   /* Fechas y selectores también se reparten la fila. */
   .toolbar--records > .field,
   .toolbar--records > .tabs,
@@ -3032,11 +3147,177 @@ main.app-content:has(> .dashboard-grid) .kpi-label {
     flex: 1 1 140px;
     min-width: 0;
   }
+}
+
+/* Reglas compartidas de 2 y 3 filas. */
+@container (max-width: 954px) {
+  .toolbar--records .segmented .tab {
+    flex: 1 1 0;
+  }
 
   .toolbar--records > .field .input,
   .toolbar--records > .field .select {
     width: 100%;
     min-width: 0;
+  }
+}
+
+/* 2 filas: controles arriba y acciones abajo a su ancho natural (no se estiran). */
+@container (min-width: 561px) and (max-width: 954px) {
+  .toolbar--records > .search {
+    flex: 1 1 200px;
+    max-width: none;
+  }
+
+  .toolbar--records > .segmented {
+    flex: 1 1 240px;
+    min-width: max-content;
+  }
+
+  .toolbar--records > .toolbar-end {
+    flex: 0 1 auto;
+    margin-left: auto;
+    flex-wrap: nowrap;
+    gap: 0.3rem;
+  }
+
+  .toolbar--records > .toolbar-end > .page-actions {
+    display: contents;
+  }
+
+  .toolbar--records > .toolbar-end > *,
+  .toolbar--records > .toolbar-end > .page-actions > * {
+    flex: 0 0 auto;
+  }
+
+  .toolbar--records > .toolbar-end .btn {
+    width: auto;
+  }
+
+  /* Fechas, pestañas y selectores a su ancho; los que tienen regla propia
+     (pagos, cuotas) conservan su reparto. */
+  .toolbar--records > .field,
+  .toolbar--records > .tabs,
+  .toolbar--records > .select {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+}
+
+/* En 2 filas (625-1001px de barra) el buscador comparte la segunda fila con
+   las acciones y crece para llenar el espacio que queda a su izquierda; los
+   filtros ocupan la primera fila. El pseudo con base 100% fuerza el salto de
+   fila entre ambos grupos. */
+@container (min-width: 625px) and (max-width: 1001px) {
+  .toolbar--records:has(> .search)::before {
+    content: '';
+    order: 2;
+    flex: 0 0 100%;
+    height: 0;
+  }
+
+  .toolbar--records:has(> .search) > .segmented,
+  .toolbar--records:has(> .search) > .field,
+  .toolbar--records:has(> .search) > .tabs,
+  .toolbar--records:has(> .search) > .select {
+    order: 1;
+  }
+
+  /* La fila de filtros se estira para no dejar hueco a la derecha. */
+  .toolbar--records:has(> .search) > .segmented {
+    flex: 1 1 240px;
+    min-width: max-content;
+  }
+
+  .toolbar--records:has(> .search) .segmented .tab {
+    flex: 1 1 0;
+  }
+
+  .toolbar--records:has(> .search) > .search {
+    order: 3;
+    flex: 1 1 180px;
+  }
+
+  .toolbar--records:has(> .search) > .toolbar-end {
+    order: 4;
+  }
+}
+
+/* Pagos tiene cinco controles (buscador, dos selects y dos fechas) y necesita
+   dos filas hasta ~1100px de barra: mantiene el mismo reparto para no dejar
+   huecos arriba de 1001px. */
+@container (min-width: 1002px) and (max-width: 1100px) {
+  .toolbar--records.toolbar--payments:has(> .search)::before {
+    content: '';
+    order: 2;
+    flex: 0 0 100%;
+    height: 0;
+  }
+
+  .toolbar--records.toolbar--payments:has(> .search) > .segmented,
+  .toolbar--records.toolbar--payments:has(> .search) > .field,
+  .toolbar--records.toolbar--payments:has(> .search) > .tabs,
+  .toolbar--records.toolbar--payments:has(> .search) > .select {
+    order: 1;
+  }
+
+  .toolbar--records.toolbar--payments:has(> .search) > .search {
+    order: 3;
+  }
+
+  .toolbar--records.toolbar--payments:has(> .search) > .toolbar-end {
+    order: 4;
+  }
+}
+
+/* En móvil (≤640px de viewport) la barra conserva el reparto en filas con las
+   acciones a todo lo ancho: la prioridad es el área táctil. */
+@media (max-width: 640px) {
+  @container (min-width: 561px) and (max-width: 954px) {
+    .toolbar--records > .search {
+      flex: 1 1 200px;
+      max-width: none;
+    }
+
+    .toolbar--records > .segmented {
+      flex: 1 1 240px;
+      min-width: max-content;
+    }
+
+    .toolbar--records > .toolbar-end {
+      flex: 1 1 100%;
+      order: 3;
+      display: flex;
+      flex-wrap: nowrap;
+      gap: 0.3rem;
+      margin-left: 0;
+    }
+
+    .toolbar--records > .toolbar-end > .page-actions {
+      display: contents;
+    }
+
+    .toolbar--records > .toolbar-end .filters-dropdown {
+      flex: 0 0 auto;
+      order: 0;
+    }
+
+    .toolbar--records > .toolbar-end > *,
+    .toolbar--records > .toolbar-end > .page-actions > * {
+      flex: 1 1 0;
+      min-width: 0;
+    }
+
+    .toolbar--records > .toolbar-end .btn {
+      width: 100%;
+    }
+
+    .toolbar--records > .field,
+    .toolbar--records > .tabs,
+    .toolbar--records > .select {
+      flex: 1 1 140px;
+      min-width: 0;
+    }
   }
 }
 
@@ -3049,20 +3330,9 @@ main.app-content:has(> .dashboard-grid) .kpi-label {
   }
 }
 
-/* En 2 filas los controles se reparten el ancho de su fila y el buscador crece. */
-@container (min-width: 561px) and (max-width: 954px) {
-  .toolbar--records > .search {
-    flex: 1 1 200px;
-    max-width: none;
-  }
-
-  .toolbar--records > .segmented {
-    flex: 1 1 240px;
-    min-width: max-content;
-  }
-}
-
-/* 1 fila: el buscador absorbe el espacio libre y las acciones quedan a la derecha. */
+/* El buscador puede crecer sin tope de ancho desde 955px (en el reparto en 2
+   filas llena la fila junto a las acciones). En 1 fila (≥1002px; Pagos ≥1102px)
+   absorbe todo el espacio libre y las acciones quedan a la derecha. */
 @container (min-width: 955px) {
   .toolbar--records > .search {
     flex: 1 1 auto;
@@ -3070,15 +3340,19 @@ main.app-content:has(> .dashboard-grid) .kpi-label {
   }
 }
 
-/* Fechas compactas en la barra de cuotas para que quepa en una sola fila. */
-.toolbar--installments .toolbar-date-field {
-  flex: 0 0 108px;
-  width: 108px;
-}
+/* Fechas compactas en la barra de cuotas para que quepa en una sola fila. En
+   3 filas (≤560px de barra) se comportan como cualquier `.field`: se reparten
+   la fila y la llenan. */
+@container (min-width: 561px) {
+  .toolbar--installments > .field {
+    flex: 0 0 108px;
+    width: 108px;
+  }
 
-.toolbar--installments .toolbar-date-field .input {
-  width: 108px;
-  min-width: 0;
+  .toolbar--installments > .field .input {
+    width: 108px;
+    min-width: 0;
+  }
 }
 
 /* La barra de pagos reparte sus filtros para llenar cada fila. */
@@ -3109,7 +3383,8 @@ main.app-content:has(> .dashboard-grid) .kpi-label {
   min-width: 0;
 }
 
-/* La barra de pagos reparte también sus acciones (columnas, exportar, registrar). */
+/* La barra de pagos reparte sus acciones como el resto de barras de registros:
+   en 1 fila a la derecha y, si bajan de línea, a su ancho natural. */
 .toolbar--payments {
   container-type: inline-size;
 }
@@ -3119,8 +3394,9 @@ main.app-content:has(> .dashboard-grid) .kpi-label {
   margin-left: auto;
 }
 
-@container (max-width: 1120px) {
-  .toolbar--payments > .toolbar-end {
+/* En móvil las acciones de Pagos recuperan el reparto a todo lo ancho. */
+@media (max-width: 640px) {
+  .toolbar--records.toolbar--payments > .toolbar-end {
     flex: 1 1 100%;
     display: flex;
     flex-wrap: nowrap;
@@ -3128,12 +3404,161 @@ main.app-content:has(> .dashboard-grid) .kpi-label {
     margin-left: 0;
   }
 
-  .toolbar--payments > .toolbar-end > * {
+  .toolbar--records.toolbar--payments > .toolbar-end > * {
     flex: 1 1 0;
     min-width: 0;
   }
 
-  .toolbar--payments > .toolbar-end .btn {
+  .toolbar--records.toolbar--payments > .toolbar-end .btn {
     width: 100%;
   }
+}
+
+/* ------------------------------------------------------------------ Configuración: roles y permisos */
+.roles-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.role-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.55rem;
+}
+
+/* Nombre y descripción del rol en la misma línea (la descripción baja si no cabe). */
+.role-card-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.1rem 0.45rem;
+}
+
+.role-card-name {
+  font-size: var(--text-sm);
+  font-weight: 650;
+  color: var(--text);
+}
+
+.role-card-desc {
+  font-size: var(--text-2xs);
+  color: var(--text-muted);
+}
+
+/* La tabla de permisos reutiliza el formato general `.table` dentro de la
+   tarjeta: solo se ajusta el ancho (sin desborde) y las celdas que envuelven. */
+.card-table .permission-table {
+  min-width: 0;
+}
+
+.card-table .permission-table thead tr th:last-child {
+  width: auto;
+  text-align: left;
+}
+
+.card-table .permission-table tbody th {
+  position: static;
+  width: 92px;
+  padding-top: 0.42rem;
+  font-size: var(--text-2xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+  white-space: nowrap;
+  background: transparent;
+  box-shadow: none;
+}
+
+.card-table .permission-table tbody tr td,
+.card-table .permission-table tbody tr td:last-child {
+  width: auto;
+  text-align: left;
+  white-space: normal;
+  vertical-align: top;
+}
+
+/* Permisos como etiquetas (mismo tono que `.badge`): al marcarse toman el acento. */
+.permission-list {
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  gap: 0.2rem 0.25rem;
+}
+
+.permission-list .check-item {
+  width: auto;
+  max-width: 100%;
+  height: 20px;
+  padding: 0 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: rgba(var(--ink-rgb), 0.04);
+  color: var(--text-faint);
+  font-size: var(--text-xs);
+  font-weight: 650;
+  line-height: 1;
+  transition:
+    border-color var(--fast) var(--ease),
+    background var(--fast) var(--ease),
+    color var(--fast) var(--ease);
+}
+
+.permission-list .check-item:hover {
+  border-color: var(--border-strong);
+  background: rgba(var(--ink-rgb), 0.06);
+  color: var(--text);
+}
+
+.permission-list .check-item:has(input:checked),
+.permission-list .check-item:has(input:checked):hover {
+  border-color: var(--border-accent);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+/* Bloqueado (propietario o rol propio): no reacciona al mouse. */
+.permission-list .check-item:has(input:disabled) {
+  cursor: default;
+}
+
+.permission-list .check-item:has(input:disabled):hover {
+  border-color: var(--border);
+  background: rgba(var(--ink-rgb), 0.04);
+  color: var(--text-faint);
+}
+
+.permission-list .check-item:has(input:disabled):has(input:checked),
+.permission-list .check-item:has(input:disabled):has(input:checked):hover {
+  border-color: var(--border-accent);
+  background: var(--accent-softer);
+  color: var(--accent-ink);
+  opacity: 0.7;
+}
+
+/* ------------------------------------------------------------------ Configuración: apariencia */
+.appearance-options {
+  gap: 0.5rem;
+}
+
+.appearance-preview {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.theme-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.theme-swatch {
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
 }

@@ -5,19 +5,20 @@ import { hashToken, newId, randomToken } from '../lib/crypto';
 import { sniffFileType } from '../lib/file-type';
 import { parseBody } from '../middleware/core';
 import { requireAuth, requireOrg, requirePermission, requireVerifiedEmail } from '../middleware/guards';
-import { PERMISSIONS, ROLE_LABELS, roleTemplate, type Permission } from '../../shared/rbac';
+import { PERMISSIONS, ROLE_LABELS, effectivePermissions, roleTemplate, type Permission } from '../../shared/rbac';
 import {
   createMemberSchema,
   createOrganizationSchema,
   inviteMemberSchema,
   organizationSettingsSchema,
   updateMemberSchema,
+  updateRolePermissionsSchema,
 } from '../../shared/validation';
 import { hashPassword, resolvePasswordIterations } from '../lib/passwords';
 import { createUserOrganization, sendInvitationEmail } from '../services/auth-service';
 import { assertCanAdd, getActiveModuleKeys, getLimitState } from '../services/limits';
 import { generateMemberEmail, generateTemporaryPassword } from '../services/member-service';
-import { createUser, findUserByEmail } from '../repositories/users';
+import { createUser, findUserByEmail, updateUserPassword, updateUserProfile } from '../repositories/users';
 import {
   getOrgSetting,
   getOrgById,
@@ -36,8 +37,10 @@ import {
   removeMember,
   updateMemberRole,
   updateMemberStatus,
+  updateRolePermissions,
 } from '../repositories/members';
 import { getOrgUsage, getSubscription } from '../repositories/subscriptions';
+import { revokeAllSessions } from '../repositories/sessions';
 import { listAudit, writeAudit } from '../repositories/audit';
 import type { AppEnv } from '../types';
 
@@ -460,19 +463,43 @@ organizationRoutes.patch('/members/:id', requireAuth, requireOrg, requirePermiss
   if (!member) throw AppError.notFound('Miembro no encontrado');
 
   const org = await getOrgById(db, orgId);
-  if (org?.owner_user_id === member.user_id && input.roleKey !== 'owner') {
-    throw AppError.conflict('No puedes cambiar el rol del propietario');
+  const isOwner = org?.owner_user_id === member.user_id;
+
+  if (input.roleKey !== undefined) {
+    if (isOwner && input.roleKey !== 'owner') throw AppError.conflict('No puedes cambiar el rol del propietario');
+    if (!isOwner && input.roleKey === 'owner') {
+      throw AppError.forbidden('La propiedad del negocio no se transfiere desde aquí');
+    }
   }
 
-  if (input.roleKey === 'owner') {
-    throw AppError.forbidden('La propiedad del negocio no se transfiere desde aquí');
+  if (input.status !== undefined && isOwner && input.status === 'suspended') {
+    throw AppError.conflict('No puedes suspender al propietario');
   }
 
-  const role = await findRoleByKey(db, orgId, input.roleKey);
-  if (!role) throw AppError.badRequest('Rol inválido');
+  // Se valida todo antes de escribir para no dejar cambios a medias si algo falla.
+  const nextRole =
+    input.roleKey !== undefined && !isOwner ? await findRoleByKey(db, orgId, input.roleKey) : null;
+  if (input.roleKey !== undefined && !isOwner && !nextRole) throw AppError.badRequest('Rol inválido');
 
-  await updateMemberRole(db, orgId, memberId, role.id, now);
-  if (input.status) await updateMemberStatus(db, orgId, memberId, input.status, now);
+  if (input.email !== undefined) {
+    const existing = await findUserByEmail(db, input.email);
+    if (existing && existing.id !== member.user_id) throw AppError.conflict('Ese correo ya pertenece a otro usuario');
+  }
+
+  if (nextRole) await updateMemberRole(db, orgId, memberId, nextRole.id, now);
+  if (input.status !== undefined) await updateMemberStatus(db, orgId, memberId, input.status, now);
+
+  if (input.fullName !== undefined || input.email !== undefined) {
+    await updateUserProfile(db, member.user_id, { fullName: input.fullName, email: input.email }, now);
+  }
+
+  if (input.password !== undefined) {
+    const password = await hashPassword(input.password, resolvePasswordIterations(c.env.PASSWORD_ITERATIONS));
+    await updateUserPassword(db, member.user_id, password, now);
+    // Cierra las sesiones del miembro para que use la contraseña nueva; si el
+    // actor cambia su propia contraseña, su sesión actual se conserva.
+    if (member.user_id !== c.get('userId')) await revokeAllSessions(db, member.user_id, now);
+  }
 
   await writeAudit(
     db,
@@ -483,7 +510,14 @@ organizationRoutes.patch('/members/:id', requireAuth, requireOrg, requirePermiss
       entityType: 'organization_member',
       entityId: memberId,
       before: { roleId: member.role_id, status: member.status },
-      after: input,
+      // La contraseña nunca se guarda en la auditoría: solo se indica si cambió.
+      after: {
+        fullName: input.fullName,
+        email: input.email,
+        roleKey: input.roleKey,
+        status: input.status,
+        passwordChanged: input.password !== undefined,
+      },
       ip: c.get('clientIp'),
       userAgent: c.req.header('user-agent') ?? null,
     },
@@ -491,6 +525,56 @@ organizationRoutes.patch('/members/:id', requireAuth, requireOrg, requirePermiss
   );
 
   return c.json({ ok: true });
+});
+
+organizationRoutes.patch('/roles/:key/permissions', requireAuth, requireOrg, requirePermission(PERMISSIONS.membersUpdate), async (c) => {
+  const db = dbFrom(c.env.DB);
+  const orgId = c.get('orgId') as string;
+  const input = await parseBody(c, updateRolePermissionsSchema);
+  const now = Date.now();
+
+  const role = await findRoleByKey(db, orgId, c.req.param('key'));
+  if (!role) throw AppError.notFound('Rol no encontrado');
+  if (role.key === 'owner') throw AppError.conflict('El propietario siempre tiene todos los permisos');
+
+  const org = await getOrgById(db, orgId);
+  const isOwner = org?.owner_user_id === c.get('userId');
+  if (!isOwner) {
+    // Un administrador no edita su propio rol (evita bloquearse) ni concede
+    // permisos que él mismo no tiene.
+    if (c.get('roleKey') === role.key) throw AppError.forbidden('No puedes cambiar los permisos de tu propio rol');
+    const actorPermissions = c.get('permissions') ?? [];
+    if (input.permissions.some((permission) => !actorPermissions.includes(permission))) {
+      throw AppError.forbidden('No puedes otorgar permisos que no tienes');
+    }
+  }
+
+  const before = await db.all<{ permission_key: string }>(
+    `SELECT permission_key FROM role_permissions WHERE role_id = ? ORDER BY permission_key ASC`,
+    [role.id],
+  );
+  // Se guarda solo lo coherente: toda acción necesita la vista de su módulo.
+  const permissions = effectivePermissions(input.permissions).sort();
+
+  await updateRolePermissions(db, role.id, permissions);
+
+  await writeAudit(
+    db,
+    {
+      orgId,
+      actorUserId: c.get('userId'),
+      action: 'role.permissions_updated',
+      entityType: 'role',
+      entityId: role.id,
+      before: { permissions: before.map((item) => item.permission_key) },
+      after: { roleKey: role.key, permissions },
+      ip: c.get('clientIp'),
+      userAgent: c.req.header('user-agent') ?? null,
+    },
+    now,
+  );
+
+  return c.json({ ok: true, permissions });
 });
 
 organizationRoutes.delete('/members/:id', requireAuth, requireOrg, requirePermission(PERMISSIONS.membersRemove), async (c) => {

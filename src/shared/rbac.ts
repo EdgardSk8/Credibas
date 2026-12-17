@@ -40,7 +40,7 @@ export interface RoleTemplate {
   permissions: Permission[];
 }
 
-const ALL_PERMISSIONS = Object.values(PERMISSIONS) as Permission[];
+export const ALL_PERMISSIONS = Object.values(PERMISSIONS) as Permission[];
 
 const ADMIN_PERMISSIONS = ALL_PERMISSIONS.filter((permission) => permission !== PERMISSIONS.billingManage);
 
@@ -162,7 +162,7 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
 };
 
 export const PERMISSION_GROUP_LABELS: Record<string, string> = {
-  organization: 'Negocio',
+  org: 'Negocio',
   members: 'Equipo',
   clients: 'Clientes',
   loans: 'Préstamos',
@@ -187,6 +187,86 @@ export const MODULE_LABELS: Record<string, string> = {
 export function permissionGroup(permission: Permission): string {
   return permission.split('.')[0] ?? permission;
 }
+
+/** Permiso de vista (`.read`) del grupo de un permiso, si el grupo tiene uno. */
+export function permissionBase(permission: Permission): Permission | null {
+  const base = `${permissionGroup(permission)}.read` as Permission;
+  return ALL_PERMISSIONS.includes(base) ? base : null;
+}
+
+/**
+ * Deja solo permisos coherentes: cualquier acción requiere la vista (`.read`)
+ * de su grupo. Si falta la vista, el resto de permisos del grupo no aplica.
+ */
+export function effectivePermissions(permissions: readonly string[]): Permission[] {
+  const granted = new Set(permissions);
+  return ALL_PERMISSIONS.filter((permission) => {
+    if (!granted.has(permission)) return false;
+    const base = permissionBase(permission);
+    return !base || permission === base || granted.has(base);
+  });
+}
+
+/**
+ * Alterna un permiso manteniendo la coherencia vista → acciones: activar una
+ * acción activa también la vista de su módulo y desactivar la vista desactiva
+ * todas las acciones de ese módulo.
+ */
+export function togglePermission(granted: readonly string[], permission: Permission): Permission[] {
+  const next = new Set(granted);
+  const base = permissionBase(permission);
+  if (next.has(permission)) {
+    next.delete(permission);
+    if (base === permission) {
+      for (const item of ALL_PERMISSIONS) {
+        if (item !== permission && permissionBase(item) === permission) next.delete(item);
+      }
+    }
+  } else {
+    next.add(permission);
+    if (base && !next.has(base)) next.add(base);
+  }
+  return effectivePermissions([...next]);
+}
+
+/** Módulo del producto al que pertenece cada grupo de permisos. */
+const GROUP_MODULE: Record<string, string> = {
+  org: 'core',
+  members: 'team',
+  clients: 'clients',
+  loans: 'core',
+  payments: 'core',
+  collections: 'collections',
+  cash: 'cash',
+  reports: 'reports',
+  billing: 'core',
+  audit: 'core',
+};
+
+export interface PermissionGroupInfo {
+  key: string;
+  label: string;
+  moduleKey: string;
+  permissions: Array<{ key: Permission; label: string }>;
+}
+
+/**
+ * Todos los permisos agrupados por módulo (en el orden de `PERMISSIONS`),
+ * para pintar listas editables de permisos por rol.
+ */
+export const PERMISSION_GROUPS: PermissionGroupInfo[] = (() => {
+  const grouped = new Map<string, Permission[]>();
+  for (const permission of ALL_PERMISSIONS) {
+    const group = permissionGroup(permission);
+    grouped.set(group, [...(grouped.get(group) ?? []), permission]);
+  }
+  return [...grouped.entries()].map(([key, permissions]) => ({
+    key,
+    label: PERMISSION_GROUP_LABELS[key] ?? key,
+    moduleKey: GROUP_MODULE[key] ?? 'core',
+    permissions: permissions.map((permission) => ({ key: permission, label: PERMISSION_LABELS[permission] })),
+  }));
+})();
 
 /** Módulos del producto a los que un rol puede entrar según sus permisos. */
 export function roleModuleKeys(roleKey: RoleKey): string[] {

@@ -41,7 +41,7 @@
 4. Si se supera, responde **402** con `code: plan_limit_reached` y detalles (`metric`, `limit`, `current`, `planKey`). El cliente muestra el mensaje y el enlace a suscripción.
 5. Los límites con valor `-1` o ausentes se consideran ilimitados.
 
-El frontend muestra barras de uso en `/app/suscripcion` y la solicitud de cambio de plan con la comparativa completa en `/app/planes`; la decisión siempre es del backend. El botón **Adelantar pago** de la suscripción actual crea una solicitud de pago pendiente (visible en **Admin → Pagos → Pagos por verificar**) y abre WhatsApp para coordinar el pago; el administrador confirma el pago para extender el período.
+El frontend muestra barras de uso en `/app/suscripcion` y la selección de planes por defecto (stock) con la comparativa completa en `/app/planes`; la decisión siempre es del backend. El botón **Adelantar pago** de la suscripción actual crea una solicitud de pago pendiente (visible en **Admin → Pagos → Pagos por verificar**) y abre WhatsApp para coordinar el pago; el administrador confirma el pago para extender el período.
 
 ## Ciclo de vida
 
@@ -63,7 +63,7 @@ trialing ──(pago confirmado)──► active ──(fin de período)──�
 
 Regla innegociable: **el frontend nunca activa un plan de pago**.
 
-1. La organización envía una solicitud (`POST /api/subscriptions/request`). Se guarda en `subscription_requests` con estado `pending` y el plan actual no cambia.
+1. La organización envía una solicitud (`POST /api/subscriptions/request`). Se guarda en `subscription_requests` con estado `pending` y el plan actual no cambia. Desde `/app/planes` el plan stock se elige en un modal que muestra el mensaje prellenado (con los datos del solicitante) y los datos para pagar por Billetera Móvil o LAFISE; al enviar se abre WhatsApp.
 2. El administrador de plataforma verifica el pago fuera del sistema (transferencia o comprobante) y revisa la cola en `/admin/solicitudes`.
 3. Al aprobar (`POST /api/admin/subscription-requests/:id/approve`) se activa el plan por el ciclo solicitado, se emite la factura como pagada y se registra el evento y la auditoría.
 4. Al rechazar (`POST /api/admin/subscription-requests/:id/reject`) la solicitud se cierra con motivo y la organización puede enviar otra cuando regularice el pago.

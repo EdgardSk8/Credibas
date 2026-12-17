@@ -116,6 +116,7 @@ Los tres precios de Credibas coinciden con el tramo latinoamericano y quedan por
 
 | Qué | Dónde |
 | --- | --- |
+| Elegir un plan por defecto (stock) y compararlo | `/app/planes` |
 | Precio mensual/anual, prueba, visibilidad y features | `/admin/planes` |
 | Límites por plan | `/admin/planes` (formulario de límites) |
 | Módulos y complementos | `/admin/catalogo` |

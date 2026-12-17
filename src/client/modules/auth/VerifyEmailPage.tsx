@@ -125,7 +125,6 @@ export function VerifyEmailPage() {
             required
             inputMode="numeric"
             autoComplete="one-time-code"
-            fieldClassName="code-field"
             value={code}
             onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
             placeholder="000000"

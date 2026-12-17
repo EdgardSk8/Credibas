@@ -10,24 +10,13 @@ import { Modal } from '../../components/ui/Modal';
 import { api, errorMessage } from '../../lib/api';
 import { money } from '../../lib/format';
 import { useToast } from '../../components/ui/Toasts';
+import { PLAN_LIMIT_ROWS, formatPlanLimitValue } from '@shared/plans/metrics';
 import type { PlanSummary } from '@shared/types';
 
-const LIMIT_FIELDS: Array<{ key: string; label: string }> = [
-  { key: 'users', label: 'Usuarios' },
-  { key: 'clients', label: 'Clientes' },
-  { key: 'active_loans', label: 'Préstamos activos' },
-  { key: 'storage_mb', label: 'Almacenamiento (MB)' },
-  { key: 'collectors', label: 'Cobradores' },
-  { key: 'branches', label: 'Sucursales' },
-  { key: 'exports_per_month', label: 'Exportaciones / mes' },
-  { key: 'history_days', label: 'Días de historial' },
-];
-
-/** -1 (o negativo) significa ilimitado en el motor de límites. */
-function limitText(value: number | undefined): string {
-  if (value === undefined) return '∞';
-  return value < 0 ? '∞' : value.toLocaleString('es-NI');
-}
+const LIMIT_FIELDS: Array<{ key: string; label: string }> = PLAN_LIMIT_ROWS.map(({ metric, label }) => ({
+  key: metric,
+  label,
+}));
 
 interface PlanForm {
   key: string;
@@ -178,9 +167,9 @@ export function AdminPlansPage() {
             </div>
 
             <p className="field-hint" style={{ display: 'flex', gap: '0.8rem', flexWrap: 'wrap' }}>
-              <span>Usuarios: {limitText(plan.limits.users)}</span>
-              <span>Clientes: {limitText(plan.limits.clients)}</span>
-              <span>Préstamos: {limitText(plan.limits.active_loans)}</span>
+              <span>Usuarios: {formatPlanLimitValue(plan.limits.users)}</span>
+              <span>Clientes: {formatPlanLimitValue(plan.limits.clients)}</span>
+              <span>Préstamos: {formatPlanLimitValue(plan.limits.active_loans)}</span>
             </p>
 
             <Button variant="secondary" size="sm" onClick={() => openEdit(plan)}>

@@ -7,7 +7,7 @@ import { Badge } from '../../components/ui/Badge';
 import { EmptyState, LoadingBlock } from '../../components/ui/EmptyState';
 import { Modal } from '../../components/ui/Modal';
 import { Pagination } from '../../components/ui/Pagination';
-import { TABLE_PAGE_SIZE } from '../../hooks/usePagination';
+import { slicePage, TABLE_PAGE_SIZE } from '../../hooks/usePagination';
 import { api, errorMessage } from '../../lib/api';
 import { dateShort, money } from '../../lib/format';
 import { collectionType } from '../../lib/status';
@@ -41,18 +41,6 @@ interface MemberItem {
 }
 
 type Tab = 'agenda' | 'assignments' | 'activities';
-
-function paginate<T>(items: T[], page: number, pageSize: number) {
-  const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
-  const current = Math.min(Math.max(1, page), totalPages);
-  return {
-    items: items.slice((current - 1) * pageSize, current * pageSize),
-    page: current,
-    totalPages,
-    total: items.length,
-    pageSize,
-  };
-}
 
 export function CollectionsPage() {
   const { hasPermission } = useAuth();
@@ -145,9 +133,9 @@ export function CollectionsPage() {
     }
   };
 
-  const agendaPage = paginate(agendaQuery.data?.items ?? [], page, pageSize);
-  const assignmentsPage = paginate(assignmentsQuery.data?.items ?? [], page, pageSize);
-  const activitiesPage = paginate(activitiesQuery.data?.items ?? [], page, pageSize);
+  const agendaPage = slicePage(agendaQuery.data?.items ?? [], page, pageSize);
+  const assignmentsPage = slicePage(assignmentsQuery.data?.items ?? [], page, pageSize);
+  const activitiesPage = slicePage(activitiesQuery.data?.items ?? [], page, pageSize);
 
   const createActivity = async () => {
     if (!activityForm.clientId) {

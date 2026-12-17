@@ -96,7 +96,7 @@ export function PhoneField({
       {(id) => (
         <div className="phone-field">
           <select
-            className="select phone-field-country"
+            className="select"
             aria-label="País del teléfono"
             value={country}
             onChange={(event) => handleCountry(event.target.value as CountryCode)}
@@ -109,7 +109,7 @@ export function PhoneField({
           </select>
           <input
             id={id}
-            className="input phone-field-number"
+            className="input"
             type="tel"
             inputMode="tel"
             autoComplete="tel-national"

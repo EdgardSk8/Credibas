@@ -3,14 +3,11 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Check,
   Copy,
-  CreditCard,
   History,
   KeyRound,
-  Palette,
+  Pencil,
   Plus,
-  Settings2,
   ShieldCheck,
-  SlidersHorizontal,
   Sparkles,
   Trash2,
   Upload,
@@ -18,16 +15,20 @@ import {
   Users,
 } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
-import { Checkbox, Input, Select } from '../../components/ui/Field';
-import { Badge } from '../../components/ui/Badge';
+import { ColumnSelector } from '../../components/ui/ColumnSelector';
+import { Checkbox, FieldHint, Input, PasswordInput, Select } from '../../components/ui/Field';
+import { Badge, StatusBadge } from '../../components/ui/Badge';
 import { EmptyState, LoadingBlock } from '../../components/ui/EmptyState';
 import { Modal } from '../../components/ui/Modal';
 import { Pagination } from '../../components/ui/Pagination';
+import { useHiddenColumns } from '../../hooks/useHiddenColumns';
 import { usePagination } from '../../hooks/usePagination';
+import { auditActionLabel, auditEntityLabel } from '../../lib/audit';
 import { api, errorMessage } from '../../lib/api';
 import { dateTime, initials, relativeTime, plural } from '../../lib/format';
+import { formatPlanLimit } from '@shared/plans/metrics';
 import { prepareLogo } from '../../lib/images';
-import { roleLabel, subscriptionStatus } from '../../lib/status';
+import { memberStatus, roleLabel, subscriptionStatus } from '../../lib/status';
 import { useAuth } from '../../hooks/useAuth';
 import { useTheme, type ThemeMode } from '../../hooks/useTheme';
 import { useToast } from '../../components/ui/Toasts';
@@ -35,11 +36,10 @@ import {
   ASSIGNABLE_ROLE_KEYS,
   MODULE_LABELS,
   PERMISSIONS,
-  PERMISSION_GROUP_LABELS,
-  PERMISSION_LABELS,
+  PERMISSION_GROUPS,
   ROLE_TEMPLATES,
-  permissionGroup,
   roleModuleKeys,
+  togglePermission,
   type Permission,
 } from '@shared/rbac';
 
@@ -88,10 +88,19 @@ interface MemberItem {
 interface MembersResponse {
   items: MemberItem[];
   invitations: Array<{ id: string; email: string; roleName: string; createdAt: string; expiresAt: string }>;
-  roles: Array<{ id: string; key: string; name: string; description: string | null; isSystem: number }>;
+  roles: RoleItem[];
   usage: { members: number; clients: number; activeLoans: number; collectors: number; storageBytes: number };
   modules: string[];
   plan: PlanInfo | null;
+}
+
+interface RoleItem {
+  id: string;
+  key: string;
+  name: string;
+  description: string | null;
+  isSystem: number;
+  permissions: string[];
 }
 
 interface CreatedAccount {
@@ -111,6 +120,26 @@ interface AuditResponse {
 
 type Tab = 'business' | 'team' | 'roles' | 'audit' | 'appearance';
 
+/** Columnas de la tabla de equipo (Configuración → Equipo); «Acciones» va fija. */
+const MEMBER_COLUMNS = [
+  { key: 'member', label: 'Miembro' },
+  { key: 'email', label: 'Correo' },
+  { key: 'role', label: 'Rol' },
+  { key: 'status', label: 'Estado' },
+  { key: 'lastLogin', label: 'Último acceso' },
+] as const;
+
+const MEMBER_HIDDEN_COLUMNS_KEY = 'credibas.settings.members.hiddenColumns';
+
+/** Roles que se pueden asignar desde el modal de edición (el propietario no cambia). */
+const EDITABLE_ROLES = ['admin', 'supervisor', 'collector', 'viewer'] as const;
+
+/** Filas por página del registro de auditoría (paginación del servidor). */
+const AUDIT_PAGE_SIZE = 15;
+
+/** Orden de presentación de los roles (el propietario primero). */
+const ROLE_ORDER: string[] = ROLE_TEMPLATES.map((role) => role.key);
+
 const PLAN_DISPLAY_NAMES: Record<string, string> = {
   trial: 'Prueba',
   starter: 'Simple (Starter)',
@@ -121,13 +150,6 @@ const PLAN_DISPLAY_NAMES: Record<string, string> = {
 function planDisplayName(plan: PlanInfo | null | undefined): string {
   if (!plan) return 'Sin plan';
   return PLAN_DISPLAY_NAMES[plan.key] ?? 'Personalizado';
-}
-
-function formatLimit(metric: string, value: number | undefined): string {
-  if (value === undefined) return '—';
-  if (value < 0) return 'Ilimitado';
-  if (metric === 'storage_mb') return value >= 1024 ? `${Math.round(value / 1024)} GB` : `${value} MB`;
-  return value.toLocaleString('es-NI');
 }
 
 const timezones = [
@@ -164,39 +186,74 @@ const allocationPresets = [
   { value: 'principal,interest,fee,late_fee', label: 'Capital → Interés → Comisión → Mora' },
 ];
 
-const themePreviews: Record<ThemeMode, { colors: string[]; palette: string; note: string }> = {
-  gold: {
-    colors: ['#D4AF37', '#17211F', '#F2F6EF'],
-    palette: '#D4AF37 · #17211F · fondo #F2F6EF',
-    note: 'El modo Claro usa la paleta dorada de la marca sobre un fondo claro verdoso. Se guarda solo en este navegador y no cambia datos del negocio.',
-  },
-  green: {
+interface ThemeOption {
+  mode: ThemeMode;
+  label: string;
+  colors: string[];
+  palette: string;
+  note: string;
+}
+
+/** Tema predeterminado (también respaldo si el modo guardado no existe). */
+const GOLD_THEME_OPTION: ThemeOption = {
+  mode: 'gold',
+  label: 'Claro (predeterminado)',
+  colors: ['#D4AF37', '#17211F', '#F2F6EF'],
+  palette: '#D4AF37 · #17211F · fondo #F2F6EF',
+  note: 'El modo Claro usa la paleta dorada de la marca sobre un fondo claro verdoso. Se guarda solo en este navegador y no cambia datos del negocio.',
+};
+
+/** Temas disponibles en Apariencia (el orden es el de los botones). */
+const THEME_OPTIONS: ThemeOption[] = [
+  GOLD_THEME_OPTION,
+  {
+    mode: 'green',
+    label: 'Verde',
     colors: ['#35D6A0', '#16211F', '#1B2725'],
     palette: '#35D6A0 · #16211F · superficie #1B2725',
     note: 'El modo Verde usa el tono verde de Credibas (#35D6A0) sobre fondo #16211F y superficies #1B2725. Se guarda solo en este navegador y no cambia datos del negocio.',
   },
-  gray: {
+  {
+    mode: 'gray',
+    label: 'Oscuro (gris)',
     colors: ['#D4AF37', '#18181B', '#27272A'],
     palette: '#D4AF37 · #18181B · superficie #27272A',
     note: 'El modo Oscuro (gris) usa superficies grises neutras (#18181B / #27272A) con el acento dorado base de Credibas (#D4AF37). Se guarda solo en este navegador y no cambia datos del negocio.',
   },
-};
+  {
+    mode: 'ocean',
+    label: 'Océano',
+    colors: ['#4EA8FF', '#0C1A2B', '#12233A'],
+    palette: '#4EA8FF · #0C1A2B · superficie #12233A',
+    note: 'El modo Océano usa un azul cielo (#4EA8FF) sobre superficies azul marino (#0C1A2B / #12233A). Se guarda solo en este navegador y no cambia datos del negocio.',
+  },
+  {
+    mode: 'sunset',
+    label: 'Atardecer',
+    colors: ['#E0763A', '#2E201A', '#FFFDFB'],
+    palette: '#E0763A · #2E201A · superficie #FFFDFB',
+    note: 'El modo Atardecer usa terracota (#E0763A) y marrón cálido (#2E201A) sobre un fondo crema. Se guarda solo en este navegador y no cambia datos del negocio.',
+  },
+];
 
 export function SettingsPage() {
-  const { hasPermission, refresh } = useAuth();
-  const { mode, setMode } = useTheme();
-  const themePreview = themePreviews[mode];
+  const { hasPermission, refresh, activeMembership } = useAuth();
+  const { mode, setMode, sidebarMode, setSidebarMode } = useTheme();
+  const themePreview = THEME_OPTIONS.find((option) => option.mode === mode) ?? GOLD_THEME_OPTION;
   const queryClient = useQueryClient();
   const toast = useToast();
 
   const [tab, setTab] = useState<Tab>('business');
+  const [auditPage, setAuditPage] = useState(1);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [createForm, setCreateForm] = useState({ fullName: '', email: '', roleKey: 'collector' });
   const [createdAccount, setCreatedAccount] = useState<CreatedAccount | null>(null);
   const [copied, setCopied] = useState<'email' | 'password' | 'all' | null>(null);
   const [saving, setSaving] = useState(false);
+  const [roleSaving, setRoleSaving] = useState<string | null>(null);
   const [logoUploading, setLogoUploading] = useState(false);
+  const [logoRemoveOpen, setLogoRemoveOpen] = useState(false);
   const logoInputRef = useRef<HTMLInputElement>(null);
 
   const [businessForm, setBusinessForm] = useState({
@@ -213,6 +270,14 @@ export function SettingsPage() {
 
   const [inviteForm, setInviteForm] = useState({ email: '', roleKey: 'collector' });
   const [memberToRemove, setMemberToRemove] = useState<MemberItem | null>(null);
+  const [editMember, setEditMember] = useState<MemberItem | null>(null);
+  const [memberForm, setMemberForm] = useState({
+    fullName: '',
+    email: '',
+    password: '',
+    roleKey: 'collector',
+    status: 'active',
+  });
 
   const orgQuery = useQuery({
     queryKey: ['org-current'],
@@ -226,12 +291,19 @@ export function SettingsPage() {
   });
 
   const auditQuery = useQuery({
-    queryKey: ['org-audit'],
-    queryFn: () => api.get<AuditResponse>('/api/organizations/audit?page=1&pageSize=40'),
+    queryKey: ['org-audit', auditPage],
+    queryFn: () =>
+      api.get<AuditResponse>(`/api/organizations/audit?page=${auditPage}&pageSize=${AUDIT_PAGE_SIZE}`),
     enabled: tab === 'audit' && hasPermission(PERMISSIONS.auditRead),
   });
 
   const membersPage = usePagination(membersQuery.data?.items ?? []);
+  const {
+    hidden: hiddenMemberColumns,
+    isVisible: showMemberColumn,
+    toggle: toggleMemberColumn,
+    reset: resetMemberColumns,
+  } = useHiddenColumns(MEMBER_HIDDEN_COLUMNS_KEY, MEMBER_COLUMNS);
 
   useEffect(() => {
     const data = orgQuery.data;
@@ -312,6 +384,7 @@ export function SettingsPage() {
     try {
       await api.delete('/api/organizations/current/logo');
       toast.success('Logo eliminado.');
+      setLogoRemoveOpen(false);
       await queryClient.invalidateQueries({ queryKey: ['org-current'] });
       await refresh();
     } catch (error) {
@@ -388,14 +461,49 @@ export function SettingsPage() {
     }
   };
 
-  const changeRole = async (member: MemberItem, roleKey: string) => {
+  const openEditMember = (member: MemberItem) => {
+    setEditMember(member);
+    setMemberForm({
+      fullName: member.fullName,
+      email: member.email,
+      password: '',
+      roleKey: member.role,
+      status: member.status === 'suspended' ? 'suspended' : 'active',
+    });
+  };
+
+  const saveMember = async () => {
+    if (!editMember) return;
+    if (memberForm.fullName.trim().length < 2) {
+      toast.error('Ingresa el nombre completo del usuario.');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(memberForm.email.trim())) {
+      toast.error('Ingresa un correo válido.');
+      return;
+    }
+    const payload: { fullName: string; email: string; password?: string; roleKey?: string; status?: string } = {
+      fullName: memberForm.fullName.trim(),
+      email: memberForm.email.trim(),
+    };
+    // El propietario conserva su rol y estado; solo se editan sus datos.
+    if (editMember.role !== 'owner') {
+      payload.roleKey = memberForm.roleKey;
+      payload.status = memberForm.status;
+    }
+    if (memberForm.password.trim()) payload.password = memberForm.password;
+
+    setSaving(true);
     try {
-      await api.patch(`/api/organizations/members/${member.memberId}`, { roleKey });
-      toast.success('Rol actualizado.');
+      await api.patch(`/api/organizations/members/${editMember.memberId}`, payload);
+      toast.success('Miembro actualizado.');
+      setEditMember(null);
       await queryClient.invalidateQueries({ queryKey: ['org-members'] });
       await refresh();
     } catch (error) {
       toast.error(errorMessage(error));
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -414,6 +522,46 @@ export function SettingsPage() {
     }
   };
 
+  /**
+   * Activa o desactiva un permiso en un rol (Configuración → Roles y permisos).
+   * La caché se actualiza al instante (optimista) para que la etiqueta cambie
+   * sin parpadeo; si la API falla se revierte y se muestra el error. Se envía
+   * la lista completa del rol para conservar los permisos de módulos fuera del plan.
+   */
+  const toggleRolePermission = async (role: RoleItem, permission: Permission) => {
+    if (roleSaving) return;
+    const current = role.permissions ?? [];
+    // Mantiene la coherencia vista → acciones (ver `togglePermission`).
+    const permissions = togglePermission(current, permission);
+
+    const applyPermissions = (list: string[]) =>
+      queryClient.setQueryData<MembersResponse>(['org-members'], (previous) =>
+        previous
+          ? {
+              ...previous,
+              roles: previous.roles.map((item) =>
+                item.key === role.key ? { ...item, permissions: list } : item,
+              ),
+            }
+          : previous,
+      );
+
+    applyPermissions(permissions);
+    setRoleSaving(role.key);
+    try {
+      const result = await api.patch<{ ok: boolean; permissions: string[] }>(
+        `/api/organizations/roles/${role.key}/permissions`,
+        { permissions },
+      );
+      applyPermissions(result.permissions ?? permissions);
+    } catch (error) {
+      applyPermissions(current);
+      toast.error(errorMessage(error));
+    } finally {
+      setRoleSaving(null);
+    }
+  };
+
   if (orgQuery.isLoading) return <LoadingBlock label="Cargando configuración…" />;
   if (orgQuery.isError || !orgQuery.data?.organization) {
     return (
@@ -426,6 +574,20 @@ export function SettingsPage() {
   const org = orgQuery.data.organization;
   const plan = orgQuery.data.plan;
   const activeModules = membersQuery.data?.modules ?? [];
+  const canEditRoles = hasPermission(PERMISSIONS.membersUpdate);
+  // Solo se muestran los permisos de módulos incluidos en el plan activo.
+  const planPermissionGroups = PERMISSION_GROUPS.filter((group) => activeModules.includes(group.moduleKey));
+  const planPermissionKeys: string[] = planPermissionGroups.flatMap((group) =>
+    group.permissions.map((permission) => permission.key),
+  );
+  const orderedRoles = [...(membersQuery.data?.roles ?? [])].sort(
+    (a, b) => ROLE_ORDER.indexOf(a.key) - ROLE_ORDER.indexOf(b.key),
+  );
+  // Cuántos miembros hay en cada rol (para mostrarlo en la cabecera de la tarjeta).
+  const roleUserCounts = new Map<string, number>();
+  for (const member of membersQuery.data?.items ?? []) {
+    roleUserCounts.set(member.role, (roleUserCounts.get(member.role) ?? 0) + 1);
+  }
   const selectedTemplate = ROLE_TEMPLATES.find((role) => role.key === createForm.roleKey) ?? ROLE_TEMPLATES[0];
 
   return (
@@ -442,7 +604,6 @@ export function SettingsPage() {
           )}
           {hasPermission(PERMISSIONS.membersRead) && (
             <button type="button" role="tab" className="tab" aria-selected={tab === 'roles'} onClick={() => setTab('roles')}>
-              <ShieldCheck size={13} />
               Roles y permisos
             </button>
           )}
@@ -452,14 +613,9 @@ export function SettingsPage() {
             </button>
           )}
           <button type="button" role="tab" className="tab" aria-selected={tab === 'appearance'} onClick={() => setTab('appearance')}>
-            <Palette size={13} />
             Apariencia
           </button>
         </div>
-        <Badge tone="accent">
-          <ShieldCheck size={13} />
-          Plan {orgQuery.data.plan ? planDisplayName(orgQuery.data.plan) : orgQuery.data.limits.planKey}
-        </Badge>
       </div>
 
       {tab === 'business' && (
@@ -467,14 +623,12 @@ export function SettingsPage() {
           <section className="card">
             <div className="card-header">
               <div>
-                <div className="card-title">
-                  <span className="icon-chip">
-                    <Settings2 size={13} />
-                  </span>
-                  Datos del negocio
-                </div>
+                <div className="card-title">Datos del negocio</div>
                 <div className="card-subtitle">Identificador: {org.slug}</div>
               </div>
+              <Badge tone="accent">
+                Plan {orgQuery.data.plan ? planDisplayName(orgQuery.data.plan) : orgQuery.data.limits.planKey}
+              </Badge>
             </div>
 
             <div className="stack">
@@ -483,50 +637,55 @@ export function SettingsPage() {
                   {org.logoUrl ? <img src={org.logoUrl} alt="Logo del negocio" /> : initials(org.name)}
                 </span>
                 <div className="org-logo-copy">
-                  <strong>Logo del negocio</strong>
-                  <p className="field-hint">JPG, PNG o WEBP. Se comprime automáticamente antes de guardar.</p>
-                  <div className="row" style={{ gap: '0.4rem', flexWrap: 'wrap' }}>
-                    <input
-                      ref={logoInputRef}
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      hidden
-                      onChange={uploadLogo}
+                  <span className="org-logo-title">
+                    <strong>Logo del negocio</strong>
+                    <FieldHint
+                      label="Logo del negocio"
+                      text="JPG, PNG o WEBP. Se comprime automáticamente antes de guardar."
                     />
+                  </span>
+                </div>
+                <div className="org-logo-actions">
+                  <input
+                    ref={logoInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    hidden
+                    onChange={uploadLogo}
+                  />
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    icon={<Upload size={14} />}
+                    loading={logoUploading}
+                    disabled={!hasPermission(PERMISSIONS.orgSettings)}
+                    onClick={() => logoInputRef.current?.click()}
+                  >
+                    {org.logoUrl ? 'Cambiar logo' : 'Subir logo'}
+                  </Button>
+                  {org.logoUrl && (
                     <Button
                       type="button"
-                      variant="secondary"
+                      variant="ghost"
                       size="sm"
-                      icon={<Upload size={14} />}
-                      loading={logoUploading}
-                      disabled={!hasPermission(PERMISSIONS.orgSettings)}
-                      onClick={() => logoInputRef.current?.click()}
+                      icon={<Trash2 size={14} />}
+                      disabled={logoUploading || !hasPermission(PERMISSIONS.orgSettings)}
+                      onClick={() => setLogoRemoveOpen(true)}
                     >
-                      {org.logoUrl ? 'Cambiar logo' : 'Subir logo'}
+                      Quitar
                     </Button>
-                    {org.logoUrl && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        icon={<Trash2 size={14} />}
-                        disabled={logoUploading || !hasPermission(PERMISSIONS.orgSettings)}
-                        onClick={removeLogo}
-                      >
-                        Quitar
-                      </Button>
-                    )}
-                  </div>
+                  )}
                 </div>
               </div>
 
-              <Input
-                label="Nombre del negocio"
-                value={businessForm.name}
-                onChange={(event) => setBusinessForm({ ...businessForm, name: event.target.value })}
-                required
-              />
-              <div className="field-grid">
+              <div className="field-grid-2">
+                <Input
+                  label="Nombre del negocio"
+                  value={businessForm.name}
+                  onChange={(event) => setBusinessForm({ ...businessForm, name: event.target.value })}
+                  required
+                />
                 <Select
                   label="Moneda principal"
                   value={businessForm.currency}
@@ -543,36 +702,31 @@ export function SettingsPage() {
                   onChange={(event) => setBusinessForm({ ...businessForm, timezone: event.target.value })}
                   options={timezones.map((zone) => ({ value: zone, label: timezoneLabels[zone] ?? zone }))}
                 />
+                <Select
+                  label="Formato de fecha"
+                  value={businessForm.dateFormat}
+                  onChange={(event) => setBusinessForm({ ...businessForm, dateFormat: event.target.value })}
+                  options={[
+                    { value: 'dd/MM/yyyy', label: 'Día/Mes/Año (31/12/2026)' },
+                    { value: 'MM/dd/yyyy', label: 'Mes/Día/Año (12/31/2026)' },
+                    { value: 'yyyy-MM-dd', label: 'Año-Mes-Día (2026-12-31)' },
+                  ]}
+                  hint="Se aplica a las fechas que se muestran en toda la aplicación."
+                />
               </div>
-              <Select
-                label="Formato de fecha"
-                value={businessForm.dateFormat}
-                onChange={(event) => setBusinessForm({ ...businessForm, dateFormat: event.target.value })}
-                options={[
-                  { value: 'dd/MM/yyyy', label: 'Día/Mes/Año (31/12/2026)' },
-                  { value: 'MM/dd/yyyy', label: 'Mes/Día/Año (12/31/2026)' },
-                  { value: 'yyyy-MM-dd', label: 'Año-Mes-Día (2026-12-31)' },
-                ]}
-                hint="Se aplica a las fechas que se muestran en toda la aplicación."
-              />
             </div>
           </section>
 
           <section className="card">
             <div className="card-header">
               <div>
-                <div className="card-title">
-                  <span className="icon-chip">
-                    <SlidersHorizontal size={13} />
-                  </span>
-                  Políticas de cobro
-                </div>
+                <div className="card-title">Políticas de cobro</div>
                 <div className="card-subtitle">Valores por defecto para nuevos préstamos.</div>
               </div>
             </div>
 
             <div className="stack">
-              <div className="field-grid">
+              <div className="field-grid-2">
                 <Input
                   label="Mora diaria por defecto"
                   inputMode="decimal"
@@ -593,39 +747,37 @@ export function SettingsPage() {
                   value={businessForm.defaultGraceDays}
                   onChange={(event) => setBusinessForm({ ...businessForm, defaultGraceDays: Number(event.target.value) || 0 })}
                 />
-              </div>
-
-              <Select
-                label="Orden de aplicación de pagos"
-                value={businessForm.allocationOrder}
-                onChange={(event) => setBusinessForm({ ...businessForm, allocationOrder: event.target.value })}
-                options={allocationPresets}
-                hint="Afecta cómo se distribuye cada pago entre los componentes de la cuota."
-              />
-
-              <div className="field">
-                <span className="field-label">Métodos de pago habilitados</span>
-                <div className="row" style={{ gap: '1rem', flexWrap: 'wrap' }}>
-                  {[
-                    { value: 'cash', label: 'Efectivo' },
-                    { value: 'transfer', label: 'Transferencia' },
-                    { value: 'card', label: 'Tarjeta' },
-                    { value: 'other', label: 'Otro' },
-                  ].map((method) => (
-                    <Checkbox
-                      key={method.value}
-                      label={method.label}
-                      checked={businessForm.paymentMethods.includes(method.value)}
-                      onChange={(event) =>
-                        setBusinessForm({
-                          ...businessForm,
-                          paymentMethods: event.target.checked
-                            ? [...businessForm.paymentMethods, method.value]
-                            : businessForm.paymentMethods.filter((item) => item !== method.value),
-                        })
-                      }
-                    />
-                  ))}
+                <Select
+                  label="Orden de aplicación de pagos"
+                  value={businessForm.allocationOrder}
+                  onChange={(event) => setBusinessForm({ ...businessForm, allocationOrder: event.target.value })}
+                  options={allocationPresets}
+                  hint="Afecta cómo se distribuye cada pago entre los componentes de la cuota."
+                />
+                <div className="field">
+                  <span className="field-label">Métodos de pago habilitados</span>
+                  <div className="row" style={{ gap: '0.85rem', flexWrap: 'wrap' }}>
+                    {[
+                      { value: 'cash', label: 'Efectivo' },
+                      { value: 'transfer', label: 'Transferencia' },
+                      { value: 'card', label: 'Tarjeta' },
+                      { value: 'other', label: 'Otro' },
+                    ].map((method) => (
+                      <Checkbox
+                        key={method.value}
+                        label={method.label}
+                        checked={businessForm.paymentMethods.includes(method.value)}
+                        onChange={(event) =>
+                          setBusinessForm({
+                            ...businessForm,
+                            paymentMethods: event.target.checked
+                              ? [...businessForm.paymentMethods, method.value]
+                              : businessForm.paymentMethods.filter((item) => item !== method.value),
+                          })
+                        }
+                      />
+                    ))}
+                  </div>
                 </div>
               </div>
 
@@ -638,96 +790,107 @@ export function SettingsPage() {
       )}
 
       {tab === 'appearance' && (
-        <section className="card">
-          <div className="card-header">
-            <div>
-              <div className="card-title">
-                <span className="icon-chip">
-                  <Palette size={13} />
-                </span>
-                Apariencia
-              </div>
-              <div className="card-subtitle">
-                El tema claro con dorado es el predeterminado; Verde y Oscuro (gris) son opcionales.
+        <div className="stack">
+          <section className="card">
+            <div className="card-header">
+              <div>
+                <div className="card-title">Tema visual</div>
+                <div className="card-subtitle">
+                  Elige el aspecto de Credibas; se guarda solo en este navegador.
+                </div>
               </div>
             </div>
-          </div>
 
-          <div className="stack">
-            <div className="row" style={{ gap: '0.5rem', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                className={`btn ${mode === 'gold' ? 'btn-primary' : 'btn-secondary'}`}
-                onClick={() => setMode('gold')}
-              >
-                <Sparkles size={15} />
-                Claro (predeterminado)
-              </button>
-              <button
-                type="button"
-                className={`btn ${mode === 'green' ? 'btn-primary' : 'btn-secondary'}`}
-                onClick={() => setMode('green')}
-              >
-                Verde
-              </button>
-              <button
-                type="button"
-                className={`btn ${mode === 'gray' ? 'btn-primary' : 'btn-secondary'}`}
-                onClick={() => setMode('gray')}
-              >
-                Oscuro (gris)
-              </button>
-            </div>
-
-            <div className="panel" style={{ display: 'grid', gap: '0.5rem' }}>
-              <div className="row" style={{ gap: '0.6rem', flexWrap: 'wrap' }}>
-                {themePreview.colors.map((color) => (
-                  <span
-                    key={color}
-                    style={{
-                      width: 28,
-                      height: 28,
-                      borderRadius: 8,
-                      background: color,
-                      border: '1px solid var(--border-strong)',
-                    }}
-                  />
+            <div className="stack">
+              <div className="badge-row appearance-options">
+                {THEME_OPTIONS.map((option) => (
+                  <Button
+                    key={option.mode}
+                    variant={mode === option.mode ? 'primary' : 'secondary'}
+                    icon={option.mode === 'gold' ? <Sparkles size={15} /> : undefined}
+                    onClick={() => setMode(option.mode)}
+                  >
+                    {option.label}
+                  </Button>
                 ))}
-                <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                  {themePreview.palette}
-                </span>
               </div>
-              <p className="field-hint">{themePreview.note}</p>
+
+              <div className="panel appearance-preview">
+                <div className="theme-swatches">
+                  {themePreview.colors.map((color) => (
+                    <span key={color} className="theme-swatch" style={{ background: color }} />
+                  ))}
+                  <span className="text-xs text-muted">{themePreview.palette}</span>
+                </div>
+                <p className="field-hint">{themePreview.note}</p>
+              </div>
             </div>
-          </div>
-        </section>
+          </section>
+
+          <section className="card">
+            <div className="card-header">
+              <div>
+                <div className="card-title">Barra lateral</div>
+                <div className="card-subtitle">
+                  En escritorio puedes mantenerla fija (como ahora) o usarla como menú hamburguesa para ganar ancho.
+                </div>
+              </div>
+            </div>
+
+            <div className="stack">
+              <div className="badge-row appearance-options">
+                <Button
+                  variant={sidebarMode === 'fixed' ? 'primary' : 'secondary'}
+                  onClick={() => setSidebarMode('fixed')}
+                >
+                  Fija en escritorio
+                </Button>
+                <Button
+                  variant={sidebarMode === 'hamburger' ? 'primary' : 'secondary'}
+                  onClick={() => setSidebarMode('hamburger')}
+                >
+                  Menú hamburguesa
+                </Button>
+              </div>
+              <p className="field-hint">
+                Con «Menú hamburguesa» la navegación se abre desde el botón ☰ de la barra superior. En pantallas
+                pequeñas siempre funciona así. La preferencia se guarda solo en este navegador.
+              </p>
+            </div>
+          </section>
+        </div>
       )}
 
       {tab === 'team' && (
-        <section className="card">
+        <section className="card card-table card-table--fill">
           <div className="card-header">
             <div>
-              <div className="card-title">
-                <span className="icon-chip">
-                  <Users size={13} />
-                </span>
-                Equipo
-              </div>
+              <div className="card-title">Equipo</div>
               <div className="card-subtitle">
                 {plural(membersQuery.data?.usage.members ?? 0, 'miembro')} · límite del plan{' '}
                 {orgQuery.data.limits.limits.users ?? '—'}
               </div>
             </div>
-            {hasPermission(PERMISSIONS.membersInvite) && (
-              <div className="row" style={{ gap: 8 }}>
-                <Button variant="primary" size="sm" icon={<UserPlus size={14} />} onClick={openCreate}>
-                  Crear usuario
-                </Button>
-                <Button variant="secondary" size="sm" icon={<Plus size={14} />} onClick={() => setInviteOpen(true)}>
-                  Invitar por correo
-                </Button>
-              </div>
-            )}
+            <div className="row" style={{ gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+              {hasPermission(PERMISSIONS.membersInvite) && (
+                <>
+                  <Button variant="primary" size="sm" icon={<UserPlus size={14} />} onClick={openCreate}>
+                    Crear usuario
+                  </Button>
+                  <Button variant="secondary" size="sm" icon={<Plus size={14} />} onClick={() => setInviteOpen(true)}>
+                    Invitar por correo
+                  </Button>
+                </>
+              )}
+              {/* Último en la fila: el menú se alinea a la derecha y no sale de la tarjeta. */}
+              <ColumnSelector
+                size="sm"
+                columns={MEMBER_COLUMNS}
+                hidden={hiddenMemberColumns}
+                onToggle={toggleMemberColumn}
+                onReset={resetMemberColumns}
+              />
+            </div>
           </div>
 
           {membersQuery.isLoading ? (
@@ -735,60 +898,61 @@ export function SettingsPage() {
           ) : (membersQuery.data?.items.length ?? 0) === 0 ? (
             <EmptyState icon={<Users size={20} />} title="Sin miembros" description="Invita a tu equipo para colaborar." />
           ) : (
-            <div className="table-wrap" style={{ border: 0 }}>
+            <div className="table-wrap">
               <table className="table">
                 <thead>
                   <tr>
-                    <th>Miembro</th>
-                    <th>Rol</th>
-                    <th>Último acceso</th>
-                    <th>Estado</th>
-                    <th>Acciones</th>
+                    {showMemberColumn('member') && <th>Miembro</th>}
+                    {showMemberColumn('email') && <th>Correo</th>}
+                    {showMemberColumn('role') && <th>Rol</th>}
+                    {showMemberColumn('status') && <th className="cell-center">Estado</th>}
+                    {showMemberColumn('lastLogin') && <th>Último acceso</th>}
+                    <th className="cell-center">Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
                   {membersPage.pageItems.map((member) => (
                     <tr key={member.memberId}>
-                      <td>
-                        <div style={{ display: 'grid' }}>
-                          <strong className="text-sm">{member.fullName}</strong>
-                          <span className="text-2xs" style={{ color: 'var(--text-faint)' }}>{member.email}</span>
-                        </div>
-                      </td>
-                      <td>
-                        {hasPermission(PERMISSIONS.membersUpdate) && member.role !== 'owner' ? (
-                          <select
-                            className="select"
-                            value={member.role}
-                            onChange={(event) => changeRole(member, event.target.value)}
-                            style={{ minHeight: 30, padding: '0.2rem 0.5rem', width: 150 }}
-                          >
-                            {['admin', 'supervisor', 'collector', 'viewer'].map((role) => (
-                              <option key={role} value={role}>
-                                {roleLabel[role]}
-                              </option>
-                            ))}
-                          </select>
-                        ) : (
+                      {showMemberColumn('member') && <td className="cell-strong">{member.fullName}</td>}
+                      {showMemberColumn('email') && <td>{member.email}</td>}
+                      {showMemberColumn('role') && (
+                        <td>
                           <Badge tone={member.role === 'owner' ? 'accent' : 'neutral'}>{member.roleName}</Badge>
-                        )}
-                      </td>
-                      <td className="text-xs">{member.lastLoginAt ? relativeTime(member.lastLoginAt) : 'Nunca'}</td>
-                      <td>
-                        <Badge tone={member.status === 'active' ? 'success' : 'neutral'}>{member.status}</Badge>
-                      </td>
+                        </td>
+                      )}
+                      {showMemberColumn('status') && (
+                        <td className="cell-center">
+                          <StatusBadge map={memberStatus} value={member.status} />
+                        </td>
+                      )}
+                      {showMemberColumn('lastLogin') && (
+                        <td className="text-xs">{member.lastLoginAt ? relativeTime(member.lastLoginAt) : 'Nunca'}</td>
+                      )}
                       <td className="cell-actions">
-                        {hasPermission(PERMISSIONS.membersRemove) && member.role !== 'owner' && (
-                          <button
-                            type="button"
-                            className="icon-button icon-button-danger"
-                            onClick={() => setMemberToRemove(member)}
-                            aria-label="Remover"
-                            title="Remover"
-                          >
-                            <Trash2 size={15} />
-                          </button>
-                        )}
+                        <div className="row" style={{ gap: '0.45rem', justifyContent: 'center' }}>
+                          {hasPermission(PERMISSIONS.membersUpdate) && (
+                            <button
+                              type="button"
+                              className="icon-button"
+                              onClick={() => openEditMember(member)}
+                              aria-label={`Editar ${member.fullName}`}
+                              title="Editar"
+                            >
+                              <Pencil size={15} />
+                            </button>
+                          )}
+                          {hasPermission(PERMISSIONS.membersRemove) && member.role !== 'owner' && (
+                            <button
+                              type="button"
+                              className="icon-button icon-button-danger"
+                              onClick={() => setMemberToRemove(member)}
+                              aria-label={`Remover ${member.fullName}`}
+                              title="Remover"
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -833,55 +997,52 @@ export function SettingsPage() {
         (membersQuery.isLoading ? (
           <LoadingBlock label="Cargando roles y permisos…" />
         ) : (
-          <div className="detail-grid">
+          <div className="stack">
             <section className="card">
               <div className="card-header">
-                <div>
-                  <div className="card-title">
-                    <span className="icon-chip">
-                      <CreditCard size={13} />
-                    </span>
-                    Plan del negocio
-                  </div>
-                  <div className="card-subtitle">
-                    El plan decide qué módulos se abren; el rol decide qué puede hacer cada usuario dentro de ellos.
-                  </div>
+                <div className="card-title">
+                  Plan del negocio
+                  <FieldHint
+                    label="Plan del negocio"
+                    text={`El plan decide qué módulos se abren; el rol decide qué puede hacer cada usuario dentro de ellos.${
+                      plan && planDisplayName(plan) === 'Personalizado'
+                        ? ` Plan personalizado del catálogo: ${plan.name}.`
+                        : ''
+                    }`}
+                  />
                 </div>
                 <Badge tone="accent">Plan {planDisplayName(plan)}</Badge>
               </div>
 
-              <div className="stack">
-                <div className="field-grid">
-                  <div className="panel" style={{ padding: '0.75rem' }}>
-                    <span className="field-label">Estado del plan</span>
-                    <Badge tone={subscriptionStatus[plan?.status ?? '']?.tone ?? 'neutral'} dot>
-                      {subscriptionStatus[plan?.status ?? '']?.label ?? 'Sin plan'}
-                    </Badge>
-                  </div>
-                  <div className="panel" style={{ padding: '0.75rem' }}>
-                    <span className="field-label">Usuarios</span>
-                    <strong className="text-sm">
-                      {membersQuery.data?.usage.members ?? 0} de {formatLimit('users', orgQuery.data.limits.limits.users)}
-                    </strong>
-                  </div>
-                  <div className="panel" style={{ padding: '0.75rem' }}>
-                    <span className="field-label">Cobradores</span>
-                    <strong className="text-sm">
-                      {membersQuery.data?.usage.collectors ?? 0} de{' '}
-                      {formatLimit('collectors', orgQuery.data.limits.limits.collectors)}
-                    </strong>
-                  </div>
-                  <div className="panel" style={{ padding: '0.75rem' }}>
-                    <span className="field-label">Clientes</span>
-                    <strong className="text-sm">
-                      {membersQuery.data?.usage.clients ?? 0} de {formatLimit('clients', orgQuery.data.limits.limits.clients)}
-                    </strong>
-                  </div>
+              <div className="summary-strip summary-strip--plain summary-strip--compact">
+                <div className="stat">
+                  <span className="stat-label">Estado del plan</span>
+                  <Badge tone={subscriptionStatus[plan?.status ?? '']?.tone ?? 'neutral'} dot>
+                    {subscriptionStatus[plan?.status ?? '']?.label ?? 'Sin plan'}
+                  </Badge>
                 </div>
-
-                <div className="field">
-                  <span className="field-label">Módulos incluidos en el plan</span>
-                  <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                <div className="stat">
+                  <span className="stat-label">Usuarios</span>
+                  <strong className="stat-value">
+                    {membersQuery.data?.usage.members ?? 0} de {formatPlanLimit('users', orgQuery.data.limits.limits.users)}
+                  </strong>
+                </div>
+                <div className="stat">
+                  <span className="stat-label">Cobradores</span>
+                  <strong className="stat-value">
+                    {membersQuery.data?.usage.collectors ?? 0} de{' '}
+                    {formatPlanLimit('collectors', orgQuery.data.limits.limits.collectors)}
+                  </strong>
+                </div>
+                <div className="stat">
+                  <span className="stat-label">Clientes</span>
+                  <strong className="stat-value">
+                    {membersQuery.data?.usage.clients ?? 0} de {formatPlanLimit('clients', orgQuery.data.limits.limits.clients)}
+                  </strong>
+                </div>
+                <div className="stat stat--wide">
+                  <span className="stat-label">Módulos</span>
+                  <div className="badge-row">
                     {activeModules.length === 0 ? (
                       <Badge tone="warning">Sin módulos activos</Badge>
                     ) : (
@@ -893,76 +1054,79 @@ export function SettingsPage() {
                     )}
                   </div>
                 </div>
-
-                {plan && planDisplayName(plan) === 'Personalizado' && (
-                  <p className="field-hint">Plan personalizado del catálogo: {plan.name}.</p>
-                )}
               </div>
             </section>
 
             <section className="card">
               <div className="card-header">
                 <div>
-                  <div className="card-title">
-                    <span className="icon-chip">
-                      <ShieldCheck size={13} />
-                    </span>
-                    Roles y permisos
-                  </div>
+                  <div className="card-title">Roles y permisos</div>
                   <div className="card-subtitle">
-                    Cada rol muestra solo los módulos y permisos que otorga; el plan puede dejar un módulo fuera.
+                    Haz clic en un permiso para activarlo o desactivarlo en el rol. El propietario siempre conserva
+                    todos.
+                    {!canEditRoles && ' Solo lectura: tu rol no puede editar permisos.'}
                   </div>
                 </div>
               </div>
 
-              <div className="stack">
-                {ROLE_TEMPLATES.map((role) => {
-                  const groups = new Map<string, Permission[]>();
-                  for (const permission of role.permissions) {
-                    const group = permissionGroup(permission);
-                    groups.set(group, [...(groups.get(group) ?? []), permission]);
-                  }
-
+              <div className="roles-grid">
+                {orderedRoles.map((role) => {
+                  const rolePermissions = role.permissions ?? [];
+                  const userCount = roleUserCounts.get(role.key) ?? 0;
+                  const locked = !canEditRoles || role.key === 'owner' || role.key === activeMembership?.role;
                   return (
-                    <div key={role.key} className="panel" style={{ display: 'grid', gap: '0.65rem' }}>
-                      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
-                        <div>
-                          <strong className="text-sm">{role.name}</strong>
-                          <div className="text-xs" style={{ color: 'var(--text-muted)' }}>{role.description}</div>
+                    <article key={role.key} className="card card-table role-card">
+                      <div className="role-card-head">
+                        <div className="role-card-title">
+                          <span className="role-card-name">{role.name}</span>
+                          {role.description && <span className="role-card-desc">{role.description}</span>}
                         </div>
-                        <div className="row" style={{ gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                          {role.key === 'owner' && <Badge tone="accent">Propietario</Badge>}
-                          <Badge tone="neutral">{role.permissions.length} permisos</Badge>
+                        <div className="badge-row">
+                          <Badge tone="neutral">{userCount === 1 ? '1 usuario' : `${userCount} usuarios`}</Badge>
+                          <Badge tone={role.key === 'owner' ? 'accent' : 'neutral'}>
+                            {rolePermissions.filter((key) => planPermissionKeys.includes(key)).length} de{' '}
+                            {planPermissionKeys.length}
+                          </Badge>
                         </div>
                       </div>
 
-                      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                        {roleModuleKeys(role.key).map((moduleKey) => {
-                          const included = activeModules.includes(moduleKey);
-                          return (
-                            <Badge key={moduleKey} tone={included ? 'success' : 'neutral'}>
-                              {MODULE_LABELS[moduleKey] ?? moduleKey}
-                              {included ? '' : ' · no incluido en el plan'}
-                            </Badge>
-                          );
-                        })}
-                      </div>
-
-                      <div style={{ display: 'grid', gap: 5 }}>
-                        {[...groups.entries()].map(([group, permissions]) => (
-                          <div key={group} className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-                            <span className="text-2xs" style={{ fontWeight: 700, color: 'var(--text-faint)', minWidth: 78 }}>
-                              {PERMISSION_GROUP_LABELS[group] ?? group}
-                            </span>
-                            {permissions.map((permission) => (
-                              <Badge className="text-2xs" key={permission} tone="neutral">
-                                {PERMISSION_LABELS[permission]}
-                              </Badge>
+                      <div className="table-wrap">
+                        <table className="table permission-table">
+                          <thead>
+                            <tr>
+                              <th scope="col">Módulo</th>
+                              <th scope="col">Permisos</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {planPermissionGroups.map((group) => (
+                              <tr key={group.key}>
+                                <th scope="row">{group.label}</th>
+                                <td>
+                                  <div className="permission-list">
+                                    {group.permissions.map((permission) => {
+                                      const checked = rolePermissions.includes(permission.key);
+                                      return (
+                                        <label key={permission.key} className="check-item">
+                                          <input
+                                            type="checkbox"
+                                            className="visually-hidden"
+                                            checked={checked}
+                                            disabled={locked}
+                                            onChange={() => toggleRolePermission(role, permission.key)}
+                                          />
+                                          <span>{permission.label}</span>
+                                        </label>
+                                      );
+                                    })}
+                                  </div>
+                                </td>
+                              </tr>
                             ))}
-                          </div>
-                        ))}
+                          </tbody>
+                        </table>
                       </div>
-                    </div>
+                    </article>
                   );
                 })}
               </div>
@@ -971,15 +1135,10 @@ export function SettingsPage() {
         ))}
 
       {tab === 'audit' && (
-        <section className="card">
+        <section className="card card-table card-table--fill">
           <div className="card-header">
             <div>
-              <div className="card-title">
-                <span className="icon-chip">
-                  <History size={13} />
-                </span>
-                Registro de auditoría
-              </div>
+              <div className="card-title">Registro de auditoría</div>
               <div className="card-subtitle">Quién hizo qué y cuándo.</div>
             </div>
           </div>
@@ -989,20 +1148,35 @@ export function SettingsPage() {
           ) : (auditQuery.data?.items.length ?? 0) === 0 ? (
             <EmptyState icon={<History size={20} />} title="Sin registros" description="Las acciones importantes aparecerán aquí." />
           ) : (
-            <div className="dash-list">
-              {auditQuery.data?.items.map((entry) => (
-                <div key={entry.id} className="dash-row">
-                  <div className="dash-row-main">
-                    <strong>{entry.action}</strong>
-                    <span>
-                      {entry.entityType}
-                      {entry.entityId ? ` · ${entry.entityId.slice(0, 12)}…` : ''}
-                      {entry.actorName ? ` · ${entry.actorName}` : ''}
-                    </span>
-                  </div>
-                  <span className="text-2xs" style={{ color: 'var(--text-faint)' }}>{dateTime(entry.createdAt)}</span>
-                </div>
-              ))}
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Acción</th>
+                    <th>Elemento</th>
+                    <th>Realizado por</th>
+                    <th>Fecha</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {auditQuery.data?.items.map((entry) => (
+                    <tr key={entry.id}>
+                      <td className="cell-strong">{auditActionLabel(entry.action)}</td>
+                      <td>{auditEntityLabel(entry.entityType)}</td>
+                      <td>{entry.actorName ?? 'Sistema'}</td>
+                      <td className="text-xs">{dateTime(entry.createdAt)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <Pagination
+                page={auditQuery.data?.page ?? 1}
+                totalPages={auditQuery.data?.totalPages ?? 1}
+                total={auditQuery.data?.total ?? 0}
+                pageSize={AUDIT_PAGE_SIZE}
+                onPageChange={setAuditPage}
+                itemLabel="registros"
+              />
             </div>
           )}
         </section>
@@ -1120,7 +1294,7 @@ export function SettingsPage() {
               }))}
               hint={selectedTemplate?.description}
             />
-            <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+            <div className="badge-row">
               {selectedTemplate &&
                 roleModuleKeys(selectedTemplate.key).map((moduleKey) => (
                   <Badge key={moduleKey} tone={activeModules.includes(moduleKey) ? 'success' : 'neutral'}>
@@ -1207,6 +1381,104 @@ export function SettingsPage() {
         <p className="text-muted text-sm">
           El miembro perderá acceso a este negocio. Sus registros históricos se conservan.
         </p>
+      </Modal>
+
+      <Modal
+        open={logoRemoveOpen}
+        onClose={() => setLogoRemoveOpen(false)}
+        title="Quitar logo"
+        subtitle={org.name}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setLogoRemoveOpen(false)}>
+              Cancelar
+            </Button>
+            <Button variant="danger" icon={<Trash2 size={14} />} onClick={removeLogo} loading={logoUploading}>
+              Quitar logo
+            </Button>
+          </>
+        }
+      >
+        <p className="text-muted text-sm">
+          El logo se quitará de este negocio y en su lugar se mostrarán las iniciales. Puedes subir otro cuando
+          quieras.
+        </p>
+      </Modal>
+
+      <Modal
+        open={Boolean(editMember)}
+        onClose={() => setEditMember(null)}
+        title="Editar miembro"
+        subtitle={editMember?.fullName}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setEditMember(null)}>
+              Cancelar
+            </Button>
+            <Button variant="primary" onClick={saveMember} loading={saving}>
+              Guardar cambios
+            </Button>
+          </>
+        }
+      >
+        {editMember && (
+          <div className="stack">
+            <div className="field-grid-2">
+              <Input
+                label="Nombre completo"
+                value={memberForm.fullName}
+                onChange={(event) => setMemberForm({ ...memberForm, fullName: event.target.value })}
+                required
+              />
+              <Input
+                label="Correo electrónico"
+                type="email"
+                value={memberForm.email}
+                onChange={(event) => setMemberForm({ ...memberForm, email: event.target.value })}
+                required
+                hint="Con este correo inicia sesión el miembro."
+              />
+              <Select
+                label="Rol"
+                value={memberForm.roleKey}
+                onChange={(event) => setMemberForm({ ...memberForm, roleKey: event.target.value })}
+                disabled={editMember.role === 'owner'}
+                options={[
+                  ...(editMember.role === 'owner' ? [{ value: 'owner', label: roleLabel.owner ?? 'owner' }] : []),
+                  ...EDITABLE_ROLES.map((role) => ({ value: role, label: roleLabel[role] ?? role })),
+                ]}
+                hint={
+                  editMember.role === 'owner'
+                    ? 'El propietario conserva su rol.'
+                    : 'El rol define los permisos dentro del negocio.'
+                }
+              />
+              <Select
+                label="Estado"
+                value={memberForm.status}
+                onChange={(event) => setMemberForm({ ...memberForm, status: event.target.value })}
+                disabled={editMember.role === 'owner'}
+                options={[
+                  { value: 'active', label: 'Activo' },
+                  { value: 'suspended', label: 'Suspendido' },
+                ]}
+                hint={
+                  editMember.role === 'owner'
+                    ? 'El propietario no se puede suspender.'
+                    : 'Un miembro suspendido no puede iniciar sesión.'
+                }
+              />
+            </div>
+            <PasswordInput
+              label="Nueva contraseña"
+              value={memberForm.password}
+              onChange={(event) => setMemberForm({ ...memberForm, password: event.target.value })}
+              placeholder="Dejar vacío para no cambiarla"
+              autoComplete="new-password"
+              hint="Opcional: mínimo 8 caracteres, con al menos una letra y un número."
+            />
+          </div>
+        )}
       </Modal>
     </>
   );

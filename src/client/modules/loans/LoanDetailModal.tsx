@@ -166,7 +166,6 @@ export function LoanDetailModal({ loanId, onClose }: LoanDetailModalProps) {
             <Button
               variant="secondary"
               size="sm"
-              className="btn-view"
               icon={<User size={14} />}
               aria-label="Ver cliente"
               onClick={() => {
@@ -313,7 +312,7 @@ export function LoanDetailModal({ loanId, onClose }: LoanDetailModalProps) {
                             <Button
                               variant="ghost"
                               size="sm"
-                              className="btn-info-text"
+                              className="btn-icon-view"
                               icon={<Eye size={14} />}
                               onClick={() => setDetailPayment(payment)}
                             >
@@ -323,7 +322,7 @@ export function LoanDetailModal({ loanId, onClose }: LoanDetailModalProps) {
                               <Button
                                 variant="ghost"
                                 size="sm"
-                                className="btn-danger-text"
+                                className="btn-icon-reverse"
                                 icon={<RefreshCcw size={14} />}
                                 onClick={() => setReversePaymentId(payment.id)}
                               >

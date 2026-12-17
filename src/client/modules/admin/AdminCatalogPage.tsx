@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+﻿import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Boxes, Plus } from 'lucide-react';
 import { PageHeader } from '../../components/ui/PageHeader';
@@ -11,6 +11,8 @@ import { Checkbox, Input, Select, Textarea } from '../../components/ui/Field';
 import { api, errorMessage } from '../../lib/api';
 import { money } from '../../lib/format';
 import { useToast } from '../../components/ui/Toasts';
+import { PLAN_METRICS, planMetricLabel } from '@shared/plans/metrics';
+import { centsToDecimalString, parseMoneyToCents } from '@shared/finance/money';
 import type { CatalogAddonSummary, CatalogModuleSummary } from '@shared/types';
 
 interface CatalogResponse {
@@ -19,16 +21,8 @@ interface CatalogResponse {
   plans: Array<{ key: string; name: string; isActive: boolean }>;
 }
 
-const METRICS = [
-  { value: 'clients', label: 'Clientes' },
-  { value: 'active_loans', label: 'Préstamos activos' },
-  { value: 'users', label: 'Usuarios' },
-  { value: 'storage_mb', label: 'Almacenamiento (MB)' },
-  { value: 'collectors', label: 'Cobradores' },
-  { value: 'branches', label: 'Sucursales' },
-  { value: 'exports_per_month', label: 'Exportaciones / mes' },
-  { value: 'history_days', label: 'Historial (días)' },
-];
+/** Opciones del selector de mÃ©tricas (vocabulario Ãºnico de @shared/plans/metrics). */
+const METRICS = PLAN_METRICS.map(({ metric, label }) => ({ value: metric, label }));
 
 interface ModuleFormState {
   id?: string;
@@ -92,9 +86,6 @@ function emptyAddon(plans: CatalogResponse['plans']): AddonFormState {
   };
 }
 
-const toCents = (value: string) => Math.round((Number(value) || 0) * 100);
-const toInput = (cents: number) => (cents / 100).toFixed(2);
-
 export function AdminCatalogPage() {
   const queryClient = useQueryClient();
   const toast = useToast();
@@ -122,8 +113,8 @@ export function AdminCatalogPage() {
       key: module.key,
       name: module.name,
       description: module.description ?? '',
-      priceMonthly: toInput(module.priceMonthlyCents),
-      priceYearly: toInput(module.priceYearlyCents),
+      priceMonthly: centsToDecimalString(module.priceMonthlyCents),
+      priceYearly: centsToDecimalString(module.priceYearlyCents),
       isCore: module.isCore,
       isActive: module.isActive,
       sortOrder: String(module.sortOrder),
@@ -142,8 +133,8 @@ export function AdminCatalogPage() {
       metric: addon.metric,
       unitAmount: String(addon.unitAmount),
       unitLabel: addon.unitLabel,
-      priceMonthly: toInput(addon.priceMonthlyCents),
-      priceYearly: toInput(addon.priceYearlyCents),
+      priceMonthly: centsToDecimalString(addon.priceMonthlyCents),
+      priceYearly: centsToDecimalString(addon.priceYearlyCents),
       isActive: addon.isActive,
       sortOrder: String(addon.sortOrder),
       plans: Object.fromEntries(
@@ -162,8 +153,8 @@ export function AdminCatalogPage() {
         key: moduleForm.key.trim(),
         name: moduleForm.name.trim(),
         description: moduleForm.description.trim() || null,
-        priceMonthlyCents: toCents(moduleForm.priceMonthly),
-        priceYearlyCents: toCents(moduleForm.priceYearly),
+        priceMonthlyCents: parseMoneyToCents(moduleForm.priceMonthly),
+        priceYearlyCents: parseMoneyToCents(moduleForm.priceYearly),
         isCore: moduleForm.isCore,
         isActive: moduleForm.isActive,
         sortOrder: Number(moduleForm.sortOrder) || 0,
@@ -173,10 +164,10 @@ export function AdminCatalogPage() {
       };
       if (moduleForm.id) {
         await api.patch(`/api/admin/modules/${moduleForm.id}`, payload);
-        toast.success('Módulo actualizado.');
+        toast.success('MÃ³dulo actualizado.');
       } else {
         await api.post('/api/admin/modules', payload);
-        toast.success('Módulo creado.');
+        toast.success('MÃ³dulo creado.');
       }
       setModuleForm(null);
       await refresh();
@@ -198,8 +189,8 @@ export function AdminCatalogPage() {
         metric: addonForm.metric,
         unitAmount: Number(addonForm.unitAmount) || 0,
         unitLabel: addonForm.unitLabel.trim(),
-        priceMonthlyCents: toCents(addonForm.priceMonthly),
-        priceYearlyCents: toCents(addonForm.priceYearly),
+        priceMonthlyCents: parseMoneyToCents(addonForm.priceMonthly),
+        priceYearlyCents: parseMoneyToCents(addonForm.priceYearly),
         isActive: addonForm.isActive,
         sortOrder: Number(addonForm.sortOrder) || 0,
         plans: Object.entries(addonForm.plans)
@@ -227,7 +218,7 @@ export function AdminCatalogPage() {
   const modulesPage = usePagination(modules);
   const addonsPage = usePagination(addons);
 
-  if (query.isLoading) return <LoadingBlock label="Cargando catálogo…" />;
+  if (query.isLoading) return <LoadingBlock label="Cargando catÃ¡logoâ€¦" />;
   if (query.isError) {
     return (
       <div className="alert alert-danger">
@@ -236,8 +227,6 @@ export function AdminCatalogPage() {
     );
   }
 
-  const metricLabel = (metric: string) => METRICS.find((item) => item.value === metric)?.label ?? metric;
-
   const toggleInArray = (values: string[], value: string) =>
     values.includes(value) ? values.filter((item) => item !== value) : [...values, value];
 
@@ -245,18 +234,18 @@ export function AdminCatalogPage() {
     <>
       <PageHeader
         icon={<Boxes size={16} />}
-        title="Catálogo comercial"
-        description="Módulos funcionales y complementos de capacidad. Los precios del plan se editan en Planes."
+        title="CatÃ¡logo comercial"
+        description="MÃ³dulos funcionales y complementos de capacidad. Los precios del plan se editan en Planes."
       />
 
       <section className="card" style={{ marginBottom: 'var(--space-4)' }}>
         <div className="card-header">
           <div>
-            <div className="card-title">Módulos funcionales</div>
-            <div className="card-subtitle">Lo que el negocio puede contratar además del plan base.</div>
+            <div className="card-title">MÃ³dulos funcionales</div>
+            <div className="card-subtitle">Lo que el negocio puede contratar ademÃ¡s del plan base.</div>
           </div>
           <Button size="sm" variant="secondary" onClick={openNewModule}>
-            <Plus size={14} /> Nuevo módulo
+            <Plus size={14} /> Nuevo mÃ³dulo
           </Button>
         </div>
 
@@ -264,7 +253,7 @@ export function AdminCatalogPage() {
           <table className="table">
             <thead>
               <tr>
-                <th>Módulo</th>
+                <th>MÃ³dulo</th>
                 <th>Clave</th>
                 <th>Mensual</th>
                 <th>Anual</th>
@@ -279,17 +268,17 @@ export function AdminCatalogPage() {
                 <tr key={module.id}>
                   <td className="cell-strong">
                     {module.name}
-                    {module.isCore && <span className="badge badge-accent" style={{ marginLeft: 6 }}>Núcleo</span>}
+                    {module.isCore && <span className="badge badge-accent" style={{ marginLeft: 6 }}>NÃºcleo</span>}
                   </td>
                   <td className="mono">{module.key}</td>
                   <td className="numeric">{money(module.priceMonthlyCents, 'USD')}</td>
                   <td className="numeric">{money(module.priceYearlyCents, 'USD')}</td>
                   <td>
                     {module.planKeys.length === 0
-                      ? '—'
+                      ? 'â€”'
                       : module.planKeys.map((key) => planName[key] ?? key).join(', ')}
                   </td>
-                  <td>{module.dependencyKeys.length === 0 ? '—' : module.dependencyKeys.join(', ')}</td>
+                  <td>{module.dependencyKeys.length === 0 ? 'â€”' : module.dependencyKeys.join(', ')}</td>
                   <td>
                     <span className={`badge ${module.isActive ? 'badge-success' : 'badge-neutral'}`}>
                       {module.isActive ? 'Activo' : 'Inactivo'}
@@ -311,7 +300,7 @@ export function AdminCatalogPage() {
             pageSize={modulesPage.pageSize}
             onPageChange={modulesPage.setPage}
             onPageSizeChange={modulesPage.setPageSize}
-            itemLabel="módulos"
+            itemLabel="mÃ³dulos"
           />
         </div>
       </section>
@@ -320,7 +309,7 @@ export function AdminCatalogPage() {
         <div className="card-header">
           <div>
             <div className="card-title">Complementos de capacidad</div>
-            <div className="card-subtitle">Amplían un límite sin cambiar de plan.</div>
+            <div className="card-subtitle">AmplÃ­an un lÃ­mite sin cambiar de plan.</div>
           </div>
           <Button size="sm" variant="secondary" onClick={openNewAddon}>
             <Plus size={14} /> Nuevo complemento
@@ -332,10 +321,10 @@ export function AdminCatalogPage() {
             <thead>
               <tr>
                 <th>Complemento</th>
-                <th>Límite</th>
+                <th>LÃ­mite</th>
                 <th>Mensual</th>
                 <th>Anual</th>
-                <th>Planes (máx.)</th>
+                <th>Planes (mÃ¡x.)</th>
                 <th>Estado</th>
                 <th>Acciones</th>
               </tr>
@@ -345,13 +334,13 @@ export function AdminCatalogPage() {
                 <tr key={addon.id}>
                   <td className="cell-strong">{addon.name}</td>
                   <td>
-                    {metricLabel(addon.metric)} · +{addon.unitAmount} {addon.unitLabel}
+                    {planMetricLabel(addon.metric)} Â· +{addon.unitAmount} {addon.unitLabel}
                   </td>
                   <td className="numeric">{money(addon.priceMonthlyCents, 'USD')}</td>
                   <td className="numeric">{money(addon.priceYearlyCents, 'USD')}</td>
                   <td>
                     {addon.plans.length === 0
-                      ? '—'
+                      ? 'â€”'
                       : addon.plans.map((item) => `${planName[item.planKey] ?? item.planKey} (${item.maxQuantity})`).join(', ')}
                   </td>
                   <td>
@@ -383,7 +372,7 @@ export function AdminCatalogPage() {
       <Modal
         open={Boolean(moduleForm)}
         onClose={() => setModuleForm(null)}
-        title={moduleForm?.id ? 'Editar módulo' : 'Nuevo módulo'}
+        title={moduleForm?.id ? 'Editar mÃ³dulo' : 'Nuevo mÃ³dulo'}
         subtitle="Precio y disponibilidad por plan"
         footer={
           <>
@@ -403,7 +392,7 @@ export function AdminCatalogPage() {
                 label="Clave"
                 value={moduleForm.key}
                 onChange={(event) => setModuleForm({ ...moduleForm, key: event.target.value })}
-                hint="minúsculas, números y guion bajo"
+                hint="minÃºsculas, nÃºmeros y guion bajo"
               />
               <Input
                 label="Nombre"
@@ -412,7 +401,7 @@ export function AdminCatalogPage() {
               />
             </div>
             <Textarea
-              label="Descripción"
+              label="DescripciÃ³n"
               value={moduleForm.description}
               maxLength={240}
               onChange={(event) => setModuleForm({ ...moduleForm, description: event.target.value })}
@@ -435,7 +424,7 @@ export function AdminCatalogPage() {
               />
             </div>
             <Textarea
-              label="Funcionalidades (una por línea)"
+              label="Funcionalidades (una por lÃ­nea)"
               value={moduleForm.features}
               onChange={(event) => setModuleForm({ ...moduleForm, features: event.target.value })}
             />
@@ -476,7 +465,7 @@ export function AdminCatalogPage() {
             </div>
             <div className="row" style={{ gap: '1.25rem', flexWrap: 'wrap' }}>
               <Checkbox
-                label="Módulo núcleo (obligatorio)"
+                label="MÃ³dulo nÃºcleo (obligatorio)"
                 checked={moduleForm.isCore}
                 onChange={() => setModuleForm({ ...moduleForm, isCore: !moduleForm.isCore })}
               />
@@ -521,14 +510,14 @@ export function AdminCatalogPage() {
               />
             </div>
             <Textarea
-              label="Descripción"
+              label="DescripciÃ³n"
               value={addonForm.description}
               maxLength={240}
               onChange={(event) => setAddonForm({ ...addonForm, description: event.target.value })}
             />
             <div className="field-grid">
               <Select
-                label="Límite que amplía"
+                label="LÃ­mite que amplÃ­a"
                 value={addonForm.metric}
                 options={METRICS}
                 onChange={(event) => setAddonForm({ ...addonForm, metric: event.target.value })}
@@ -562,7 +551,7 @@ export function AdminCatalogPage() {
               />
             </div>
             <div>
-              <div className="field-label">Máximo por plan (0 = no disponible)</div>
+              <div className="field-label">MÃ¡ximo por plan (0 = no disponible)</div>
               <div className="field-grid">
                 {plans.map((plan) => (
                   <Input

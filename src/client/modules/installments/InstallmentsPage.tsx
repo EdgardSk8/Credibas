@@ -91,8 +91,8 @@ export function InstallmentsPage() {
             aria-label="Buscar cuotas"
           />
         </div>
-        <Input type="date" fieldClassName="toolbar-date-field" value={from} onChange={(event) => { setFrom(event.target.value); setPage(1); }} aria-label="Desde" />
-        <Input type="date" fieldClassName="toolbar-date-field" value={to} onChange={(event) => { setTo(event.target.value); setPage(1); }} aria-label="Hasta" />
+        <Input type="date" value={from} onChange={(event) => { setFrom(event.target.value); setPage(1); }} aria-label="Desde" />
+        <Input type="date" value={to} onChange={(event) => { setTo(event.target.value); setPage(1); }} aria-label="Hasta" />
         <div className="segmented segmented-status" role="group" aria-label="Filtrar cuotas por estado">
           {filters.map((filter) => (
             <button

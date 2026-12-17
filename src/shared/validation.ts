@@ -1,4 +1,5 @@
 ﻿import { z } from 'zod';
+import { ALL_PERMISSIONS, type Permission } from './rbac';
 
 export const dateOnlySchema = z.iso.date();
 export const currencySchema = z.enum(['NIO', 'USD']);
@@ -83,9 +84,43 @@ export const createMemberSchema = z.object({
   roleKey: z.enum(['admin', 'supervisor', 'collector', 'viewer']),
 });
 
-export const updateMemberSchema = z.object({
-  roleKey: z.enum(['owner', 'admin', 'supervisor', 'collector', 'viewer']),
-  status: z.enum(['active', 'suspended']).optional(),
+/**
+ * Edición de un miembro desde Configuración → Equipo. Todos los campos son
+ * opcionales: nombre y correo del usuario, contraseña nueva, rol y estado.
+ */
+export const updateMemberSchema = z
+  .object({
+    fullName: z.string().trim().min(2, 'Ingresa el nombre completo').max(120).optional(),
+    email: z
+      .string()
+      .trim()
+      .max(254)
+      .refine((value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value), 'Ingresa un correo válido')
+      .transform((value) => value.toLowerCase())
+      .optional(),
+    password: passwordSchema.optional(),
+    roleKey: z.enum(['owner', 'admin', 'supervisor', 'collector', 'viewer']).optional(),
+    status: z.enum(['active', 'suspended']).optional(),
+  })
+  .refine(
+    (value) =>
+      value.fullName !== undefined ||
+      value.email !== undefined ||
+      value.password !== undefined ||
+      value.roleKey !== undefined ||
+      value.status !== undefined,
+    { message: 'Indica al menos un cambio' },
+  );
+
+/**
+ * Permisos efectivos de un rol (Configuración → Roles y permisos). Se envían
+ * siempre completos: el rol queda exactamente con esta lista.
+ */
+export const updateRolePermissionsSchema = z.object({
+  permissions: z
+    .array(z.enum(ALL_PERMISSIONS as [Permission, ...Permission[]]))
+    .max(ALL_PERMISSIONS.length, 'Demasiados permisos')
+    .transform((list) => [...new Set(list)]),
 });
 
 const optionalText = (max: number) =>

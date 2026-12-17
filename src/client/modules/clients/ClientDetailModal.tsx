@@ -185,9 +185,8 @@ export function ClientDetailModal({ clientId, onClose, onChanged }: ClientDetail
         headerActions={
           client && hasPermission(PERMISSIONS.clientsWrite) ? (
             <Button
-              variant="secondary"
+              variant="info"
               size="sm"
-              className="btn-edit"
               icon={<Pencil size={14} />}
               aria-label="Editar"
               onClick={() => setEditOpen(true)}
@@ -392,7 +391,7 @@ export function ClientDetailModal({ clientId, onClose, onChanged }: ClientDetail
                     <div key={document.id} className="document-item">
                       <button
                         type="button"
-                        className="document-thumb"
+                        className="icon-button"
                         onClick={() => setDocumentPreview(document)}
                         aria-label={`Vista previa de ${document.filename}`}
                       >

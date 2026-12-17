@@ -87,6 +87,21 @@ export async function updateUserPassword(
   );
 }
 
+/** Actualiza nombre y/o correo del usuario; la unicidad del correo se valida en la ruta. */
+export async function updateUserProfile(
+  db: Db,
+  userId: string,
+  input: { fullName?: string; email?: string },
+  now: number,
+): Promise<void> {
+  if (input.fullName !== undefined) {
+    await db.run(`UPDATE users SET full_name = ?, updated_at = ? WHERE id = ?`, [input.fullName, now, userId]);
+  }
+  if (input.email !== undefined) {
+    await db.run(`UPDATE users SET email = ?, updated_at = ? WHERE id = ?`, [input.email.toLowerCase(), now, userId]);
+  }
+}
+
 export async function touchLastLogin(db: Db, userId: string, now: number): Promise<void> {
   await db.run(`UPDATE users SET last_login_at = ?, updated_at = ? WHERE id = ?`, [now, now, userId]);
 }

@@ -2,18 +2,11 @@ import type { Db } from '../db';
 import { AppError } from '../lib/errors';
 import { applyAddonLimits } from '../../shared/billing/pricing';
 import { todayInTimezone } from '../../shared/finance/dates';
+import { PLAN_METRIC_LABELS } from '../../shared/plans/metrics';
 import { getOrgUsage, getSubscription, getPlanLimits } from '../repositories/subscriptions';
 
-export const LIMIT_LABELS: Record<string, string> = {
-  users: 'Usuarios',
-  clients: 'Clientes',
-  active_loans: 'Préstamos activos',
-  storage_mb: 'Almacenamiento (MB)',
-  collectors: 'Cobradores',
-  branches: 'Sucursales',
-  exports_per_month: 'Exportaciones por mes',
-  history_days: 'Días de historial',
-};
+/** Etiquetas visibles de los límites (vocabulario único en @shared/plans/metrics). */
+export const LIMIT_LABELS: Record<string, string> = PLAN_METRIC_LABELS;
 
 export type LimitMetric = 'users' | 'clients' | 'active_loans' | 'storage_mb' | 'collectors' | 'branches';
 

@@ -68,27 +68,5 @@ export function asPlanCurrency(value: string | null | undefined): PlanCurrency {
   return value === 'NIO' ? 'NIO' : 'USD';
 }
 
-export const PLAN_LIMIT_ROWS: Array<{ metric: string; label: string }> = [  { metric: 'users', label: 'Usuarios' },
-  { metric: 'clients', label: 'Clientes' },
-  { metric: 'active_loans', label: 'Préstamos activos' },
-  { metric: 'collectors', label: 'Cobradores' },
-  { metric: 'storage_mb', label: 'Almacenamiento' },
-  { metric: 'exports_per_month', label: 'Exportaciones / mes' },
-  { metric: 'history_days', label: 'Historial' },
-  { metric: 'branches', label: 'Sucursales' },
-];
-
-export function formatPlanLimit(metric: string, value: number | undefined): string {
-  if (value === undefined) return '—';
-  if (value < 0) return 'Ilimitado';
-  if (metric === 'storage_mb') {
-    return value >= 1024 ? `${Math.round(value / 1024)} GB` : `${value} MB`;
-  }
-  if (metric === 'history_days') {
-    return `${value.toLocaleString('es-NI')} días`;
-  }
-  if (metric === 'exports_per_month') {
-    return `${value} / mes`;
-  }
-  return value.toLocaleString('es-NI');
-}
+/* Filas y formato de límites viven en @shared/plans/metrics (compartidos con el worker). */
+export { PLAN_LIMIT_ROWS, formatPlanLimit } from '@shared/plans/metrics';

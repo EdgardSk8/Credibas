@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { Badge, type BadgeTone } from '../../components/ui/Badge';
+import { FieldHint } from '../../components/ui/Field';
 import { LoadingBlock } from '../../components/ui/EmptyState';
 import { Pagination } from '../../components/ui/Pagination';
 import { slicePage, TABLE_PAGE_SIZE } from '../../hooks/usePagination';
 import { api, errorMessage } from '../../lib/api';
-import { dateShort, money } from '../../lib/format';
+import { dateShort, formatNumber, money } from '../../lib/format';
+import { formatPlanLimitValue, PLAN_METRIC_KEYS, PLAN_METRIC_LABELS } from '@shared/plans/metrics';
 import type { SubscriptionSummary, UsageSummary } from '@shared/types';
 import type { Currency } from '@shared/finance/types';
 
@@ -49,28 +52,6 @@ interface CatalogResponse {
   addons: CatalogAddon[];
 }
 
-const LIMIT_LABELS: Record<string, string> = {
-  users: 'Usuarios',
-  clients: 'Clientes',
-  active_loans: 'Préstamos activos',
-  storage_mb: 'Almacenamiento (MB)',
-  collectors: 'Cobradores',
-  branches: 'Sucursales',
-  exports_per_month: 'Exportaciones por mes',
-  history_days: 'Días de historial',
-};
-
-const LIMIT_ORDER = [
-  'users',
-  'clients',
-  'active_loans',
-  'collectors',
-  'branches',
-  'storage_mb',
-  'exports_per_month',
-  'history_days',
-];
-
 const STATUS_LABELS: Record<SubscriptionSummary['status'], string> = {
   trialing: 'En prueba',
   active: 'Activo',
@@ -79,19 +60,12 @@ const STATUS_LABELS: Record<SubscriptionSummary['status'], string> = {
   expired: 'Vencido',
 };
 
-const STATUS_CLASSES: Record<SubscriptionSummary['status'], string> = {
-  trialing: 'badge-accent',
-  active: 'badge-success',
-  past_due: 'badge-warning',
-  canceled: 'badge-neutral',
-  expired: 'badge-danger',
-};
-
-const number = (value: number) => new Intl.NumberFormat('es-NI').format(value);
-
-const formatLimit = (value: number | undefined) => {
-  if (value === undefined) return '—';
-  return value < 0 ? '∞' : number(value);
+const STATUS_TONES: Record<SubscriptionSummary['status'], BadgeTone> = {
+  trialing: 'accent',
+  active: 'success',
+  past_due: 'warning',
+  canceled: 'neutral',
+  expired: 'danger',
 };
 
 export function PricingLimitsReport() {
@@ -119,7 +93,7 @@ export function PricingLimitsReport() {
 
   if (currentQuery.isLoading || configQuery.isLoading || catalogQuery.isLoading) {
     return (
-      <section className="card" style={{ marginTop: 'var(--space-3)' }}>
+      <section className="card">
         <LoadingBlock label="Cargando precios y límites…" />
       </section>
     );
@@ -132,7 +106,7 @@ export function PricingLimitsReport() {
 
   if (error || !subscription || !config || !catalog) {
     return (
-      <section className="card" style={{ marginTop: 'var(--space-3)' }}>
+      <section className="card">
         <div className="alert alert-danger">
           <span>{error ? errorMessage(error) : 'No se pudo cargar el reporte de precios y límites.'}</span>
         </div>
@@ -203,9 +177,9 @@ export function PricingLimitsReport() {
   const metrics = Array.from(
     new Set([...Object.keys(plan.limits), ...subscription.usage.map((usage) => usage.metric)]),
   ).sort((a, b) => {
-    const indexA = LIMIT_ORDER.indexOf(a);
-    const indexB = LIMIT_ORDER.indexOf(b);
-    return (indexA < 0 ? LIMIT_ORDER.length : indexA) - (indexB < 0 ? LIMIT_ORDER.length : indexB);
+    const indexA = PLAN_METRIC_KEYS.indexOf(a);
+    const indexB = PLAN_METRIC_KEYS.indexOf(b);
+    return (indexA < 0 ? PLAN_METRIC_KEYS.length : indexA) - (indexB < 0 ? PLAN_METRIC_KEYS.length : indexB);
   });
 
   const modulesView = slicePage(modules, modulesPage, modulesPageSize);
@@ -225,7 +199,7 @@ export function PricingLimitsReport() {
 
     return {
       metric,
-      label: usage?.label ?? LIMIT_LABELS[metric] ?? metric,
+      label: usage?.label ?? PLAN_METRIC_LABELS[metric] ?? metric,
       planLimit,
       addonAmount: planLimit !== undefined && planLimit < 0 ? null : addonAmount,
       effective,
@@ -236,237 +210,249 @@ export function PricingLimitsReport() {
   };
 
   return (
-    <section className="card" style={{ marginTop: 'var(--space-3)' }} aria-labelledby="pricing-limits-title">
-      <div className="card-header">
-        <div>
-          <div className="card-title" id="pricing-limits-title">Precios y límites</div>
-          <div className="card-subtitle">Tu plan, módulos, complementos y límites efectivos.</div>
+    <div className="stack">
+      <section className="card" aria-labelledby="pricing-limits-title">
+        <div className="card-header">
+          <div className="card-title" id="pricing-limits-title">
+            Precios y límites
+            <FieldHint
+              label="Precios y límites"
+              text="Tu plan, módulos, complementos y límites efectivos del período actual."
+            />
+          </div>
+          <Badge tone={STATUS_TONES[subscription.status]}>{STATUS_LABELS[subscription.status]}</Badge>
         </div>
-        <span className={`badge ${STATUS_CLASSES[subscription.status]}`}>
-          {STATUS_LABELS[subscription.status]}
-        </span>
-      </div>
 
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
-          gap: 'var(--space-4)',
-          marginBlock: 'var(--space-5)',
-        }}
-      >
-        <div>
-          <div className="field-label">Plan</div>
-          <div style={{ fontWeight: 700 }}>{plan.name}</div>
-          <span className="field-hint">Ciclo {cycleLabel}</span>
+        <div className="summary-strip summary-strip--plain summary-strip--compact">
+          <div className="stat">
+            <span className="stat-label">Plan</span>
+            <strong className="stat-value">{plan.name}</strong>
+            <span className="stat-meta">Ciclo {cycleLabel}</span>
+          </div>
+          <div className="stat">
+            <span className="stat-label">Precio del plan</span>
+            <strong className="stat-value">{money(planPrice, currency)}</strong>
+            <span className="stat-meta">Ciclo {cycleLabel}</span>
+          </div>
+          <div className="stat">
+            <span className="stat-label">Módulos opcionales</span>
+            <strong className="stat-value">{money(moduleTotal, currency)}</strong>
+            <span className="stat-meta">{moduleTotal > 0 ? 'Precio congelado' : 'Módulos incluidos'}</span>
+          </div>
+          <div className="stat">
+            <span className="stat-label">Complementos</span>
+            <strong className="stat-value">{money(addonTotal, currency)}</strong>
+            <span className="stat-meta">{addonTotal > 0 ? 'Capacidad adicional' : 'Sin complementos'}</span>
+          </div>
+          <div className="stat stat-accent">
+            <span className="stat-label">Total del período</span>
+            <strong className="stat-value">{money(total, currency)}</strong>
+            <span className="stat-meta">Plan + módulos + complementos</span>
+          </div>
+          <div className="stat">
+            <span className="stat-label">Fin del período</span>
+            <strong className="stat-value">{dateShort(subscription.currentPeriodEnd)}</strong>
+            <span className="stat-meta">Ciclo {cycleLabel}</span>
+          </div>
         </div>
-        <div>
-          <div className="field-label">Precio del plan</div>
-          <div className="numeric" style={{ fontWeight: 700 }}>{money(planPrice, currency)}</div>
-          <span className="field-hint">Ciclo {cycleLabel}</span>
-        </div>
-        <div>
-          <div className="field-label">Módulos opcionales</div>
-          <div className="numeric" style={{ fontWeight: 700 }}>{money(moduleTotal, currency)}</div>
-          <span className="field-hint">
-            {moduleTotal > 0 ? 'Precio congelado de módulos contratados.' : 'Todos los módulos están incluidos.'}
-          </span>
-        </div>
-        <div>
-          <div className="field-label">Complementos</div>
-          <div className="numeric" style={{ fontWeight: 700 }}>{money(addonTotal, currency)}</div>
-          <span className="field-hint">
-            {addonTotal > 0 ? 'Capacidad adicional activa.' : 'Sin complementos activos.'}
-          </span>
-        </div>
-        <div>
-          <div className="field-label">Total del período</div>
-          <div className="numeric" style={{ fontWeight: 700 }}>{money(total, currency)}</div>
-          <span className="field-hint">Plan + módulos + complementos.</span>
-        </div>
-        <div>
-          <div className="field-label">Fin del período</div>
-          <div style={{ fontWeight: 700 }}>{dateShort(subscription.currentPeriodEnd)}</div>
-          <span className="field-hint">Ciclo {cycleLabel}</span>
-        </div>
-      </div>
+      </section>
 
-      <h3 className="text-base" style={{ marginBottom: 'var(--space-2)' }}>Módulos</h3>
-      <div className="table-wrap" style={{ border: 0 }}>
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Módulo</th>
-              <th>Estado</th>
-              <th>Mensual</th>
-              <th>Anual</th>
-            </tr>
-          </thead>
-          <tbody>
-            {modulesView.items.map((module) => (
-              <tr key={module.key}>
-                <td className="cell-strong">
-                  {module.name}
-                  {module.isCore && (
-                    <span className="badge badge-neutral" style={{ marginLeft: 6 }}>
-                      Núcleo
-                    </span>
-                  )}
-                </td>
-                <td>
-                  <span
-                    className={`badge ${
-                      module.included ? 'badge-success' : module.contracted ? 'badge-accent' : 'badge-neutral'
-                    }`}
-                  >
-                    {module.included ? 'Incluido' : module.contracted ? 'Contratado' : 'Disponible'}
-                  </span>
-                </td>
-                <td className="numeric">{money(module.priceMonthlyCents, currency)}</td>
-                <td className="numeric">{money(module.priceYearlyCents, currency)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <Pagination
-          page={modulesView.page}
-          totalPages={modulesView.totalPages}
-          total={modulesView.total}
-          pageSize={modulesView.pageSize}
-          onPageChange={setModulesPage}
-          onPageSizeChange={(size) => {
-            setModulesPageSize(size);
-            setModulesPage(1);
-          }}
-          itemLabel="módulos"
-        />
-      </div>
-      <p className="field-hint" style={{ marginTop: 'var(--space-3)' }}>
-        Los precios de la tabla son de catálogo. Los módulos incluidos no se cobran aparte; los contratados usan
-        el precio congelado de tu suscripción. Los módulos no tienen un límite propio: los límites se definen por
-        plan y por complementos.
-      </p>
-
-      <h3 className="text-base" style={{ marginBlock: 'var(--space-5) var(--space-2)' }}>
-        Complementos de capacidad
-      </h3>
-      {addons.length === 0 ? (
-        <p className="field-hint">No hay complementos disponibles para este plan.</p>
-      ) : (
-        <div className="table-wrap" style={{ border: 0 }}>
+      <section className="card card-table">
+        <div className="card-header">
+          <div>
+            <div className="card-title">Módulos</div>
+            <div className="card-subtitle">Módulos del catálogo y su estado para tu plan.</div>
+          </div>
+        </div>
+        <div className="table-wrap">
           <table className="table">
             <thead>
               <tr>
-                <th>Complemento</th>
-                <th>Límite que agrega</th>
+                <th>Módulo</th>
                 <th>Estado</th>
-                <th>Cant.</th>
-                <th>Precio unitario</th>
-                <th>Total</th>
-                <th>Máx.</th>
+                <th>Mensual</th>
+                <th>Anual</th>
               </tr>
             </thead>
             <tbody>
-              {addonsView.items.map((addon) => (
-                <tr key={addon.key}>
-                  <td className="cell-strong">{addon.name}</td>
-                  <td>
-                    {LIMIT_LABELS[addon.metric] ?? addon.metric} · +{number(addon.unitAmount)} {addon.unitLabel}
-                  </td>
-                  <td>
-                    <span className={`badge ${addon.active ? 'badge-success' : 'badge-neutral'}`}>
-                      {addon.active ? 'Activo' : 'Disponible'}
+              {modulesView.items.map((module) => (
+                <tr key={module.key}>
+                  <td className="cell-strong">
+                    <span className="badge-row">
+                      <span>{module.name}</span>
+                      {module.isCore && <Badge tone="neutral">Núcleo</Badge>}
                     </span>
                   </td>
-                  <td className="numeric">{addon.active ? addon.quantity : '—'}</td>
-                  <td className="numeric">{money(addon.unitPrice, currency)}</td>
-                  <td className="numeric">{addon.active ? money(addon.total, currency) : '—'}</td>
-                  <td className="numeric">{addon.maxQuantity > 0 ? addon.maxQuantity : '—'}</td>
+                  <td>
+                    <Badge tone={module.included ? 'success' : module.contracted ? 'accent' : 'neutral'}>
+                      {module.included ? 'Incluido' : module.contracted ? 'Contratado' : 'Disponible'}
+                    </Badge>
+                  </td>
+                  <td className="numeric">{money(module.priceMonthlyCents, currency)}</td>
+                  <td className="numeric">{money(module.priceYearlyCents, currency)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
           <Pagination
-            page={addonsView.page}
-            totalPages={addonsView.totalPages}
-            total={addonsView.total}
-            pageSize={addonsView.pageSize}
-            onPageChange={setAddonsPage}
+            page={modulesView.page}
+            totalPages={modulesView.totalPages}
+            total={modulesView.total}
+            pageSize={modulesView.pageSize}
+            onPageChange={setModulesPage}
             onPageSizeChange={(size) => {
-              setAddonsPageSize(size);
-              setAddonsPage(1);
+              setModulesPageSize(size);
+              setModulesPage(1);
             }}
-            itemLabel="complementos"
+            itemLabel="módulos"
           />
         </div>
-      )}
-      <p className="field-hint" style={{ marginTop: 'var(--space-3)' }}>
-        Precios por ciclo {cycleLabel}. Los complementos activos ya están incluidos en el total del período.
-      </p>
+        <p className="field-hint">
+          Los precios de la tabla son de catálogo. Los módulos incluidos no se cobran aparte; los contratados usan
+          el precio congelado de tu suscripción. Los módulos no tienen un límite propio: los límites se definen por
+          plan y por complementos.
+        </p>
+      </section>
 
-      <h3 className="text-base" style={{ marginBlock: 'var(--space-5) var(--space-2)' }}>
-        Límites efectivos
-      </h3>
-      <div className="table-wrap" style={{ border: 0 }}>
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Límite</th>
-              <th>Plan</th>
-              <th>Complementos</th>
-              <th>Efectivo</th>
-              <th>Uso</th>
-            </tr>
-          </thead>
-          <tbody>
-            {metricsView.items.map((metric) => {
-              const row = limitRow(metric);
-              return (
-                <tr key={metric}>
-                  <td className="cell-strong">{row.label}</td>
-                  <td className="numeric">{formatLimit(row.planLimit)}</td>
-                  <td className="numeric">
-                    {row.addonAmount === null ? '—' : row.addonAmount > 0 ? `+${number(row.addonAmount)}` : '—'}
-                  </td>
-                  <td className="numeric">{formatLimit(row.effective)}</td>
-                  <td style={{ minWidth: 140 }}>
-                    <div className="row-between" style={{ gap: '0.5rem' }}>
-                      <span className="numeric">
-                        {number(row.used)} / {formatLimit(row.effective)}
-                      </span>
-                      <span className="field-hint">{row.percent}%</span>
-                    </div>
-                    {row.effective !== undefined && row.effective > 0 && (
-                      <div
-                        className={`progress ${
-                          row.exceeded ? 'progress-danger' : row.percent >= 85 ? 'progress-warning' : ''
-                        }`}
-                      >
-                        <span style={{ width: `${row.percent}%` }} />
+      <section className="card card-table">
+        <div className="card-header">
+          <div>
+            <div className="card-title">Complementos de capacidad</div>
+            <div className="card-subtitle">Capacidad adicional disponible para tu plan.</div>
+          </div>
+        </div>
+        {addons.length === 0 ? (
+          <p className="field-hint">No hay complementos disponibles para este plan.</p>
+        ) : (
+          <>
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Complemento</th>
+                    <th>Límite que agrega</th>
+                    <th>Estado</th>
+                    <th>Cant.</th>
+                    <th>Precio unitario</th>
+                    <th>Total</th>
+                    <th>Máx.</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {addonsView.items.map((addon) => (
+                    <tr key={addon.key}>
+                      <td className="cell-strong">{addon.name}</td>
+                      <td className="text-xs">
+                        {PLAN_METRIC_LABELS[addon.metric] ?? addon.metric} · +{formatNumber(addon.unitAmount)}{' '}
+                        {addon.unitLabel}
+                      </td>
+                      <td>
+                        <Badge tone={addon.active ? 'success' : 'neutral'}>
+                          {addon.active ? 'Activo' : 'Disponible'}
+                        </Badge>
+                      </td>
+                      <td className="numeric">{addon.active ? addon.quantity : '—'}</td>
+                      <td className="numeric">{money(addon.unitPrice, currency)}</td>
+                      <td className="numeric">{addon.active ? money(addon.total, currency) : '—'}</td>
+                      <td className="numeric">{addon.maxQuantity > 0 ? addon.maxQuantity : '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <Pagination
+                page={addonsView.page}
+                totalPages={addonsView.totalPages}
+                total={addonsView.total}
+                pageSize={addonsView.pageSize}
+                onPageChange={setAddonsPage}
+                onPageSizeChange={(size) => {
+                  setAddonsPageSize(size);
+                  setAddonsPage(1);
+                }}
+                itemLabel="complementos"
+              />
+            </div>
+            <p className="field-hint">
+              Precios por ciclo {cycleLabel}. Los complementos activos ya están incluidos en el total del período.
+            </p>
+          </>
+        )}
+      </section>
+
+      <section className="card card-table">
+        <div className="card-header">
+          <div>
+            <div className="card-title">Límites efectivos</div>
+            <div className="card-subtitle">Límite del plan más complementos activos, con tu uso actual.</div>
+          </div>
+        </div>
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Límite</th>
+                <th>Plan</th>
+                <th>Complementos</th>
+                <th>Efectivo</th>
+                <th>Uso</th>
+              </tr>
+            </thead>
+            <tbody>
+              {metricsView.items.map((metric) => {
+                const row = limitRow(metric);
+                return (
+                  <tr key={metric}>
+                    <td className="cell-strong">{row.label}</td>
+                    <td className="numeric">{formatPlanLimitValue(row.planLimit, '—')}</td>
+                    <td className="numeric">
+                      {row.addonAmount === null
+                        ? '—'
+                        : row.addonAmount > 0
+                          ? `+${formatNumber(row.addonAmount)}`
+                          : '—'}
+                    </td>
+                    <td className="numeric">{formatPlanLimitValue(row.effective, '—')}</td>
+                    <td>
+                      <div className="usage-row">
+                        <div className="usage-label">
+                          <span className="numeric">
+                            {formatNumber(row.used)} / {formatPlanLimitValue(row.effective, '—')}
+                          </span>
+                          <span>{row.percent}%</span>
+                        </div>
+                        {row.effective !== undefined && row.effective > 0 && (
+                          <div
+                            className={`progress ${
+                              row.exceeded ? 'progress-danger' : row.percent >= 85 ? 'progress-warning' : ''
+                            }`}
+                          >
+                            <span style={{ width: `${row.percent}%` }} />
+                          </div>
+                        )}
                       </div>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        <Pagination
-          page={metricsView.page}
-          totalPages={metricsView.totalPages}
-          total={metricsView.total}
-          pageSize={metricsView.pageSize}
-          onPageChange={setLimitsPage}
-          onPageSizeChange={(size) => {
-            setLimitsPageSize(size);
-            setLimitsPage(1);
-          }}
-          itemLabel="límites"
-        />
-      </div>
-      <p className="field-hint" style={{ marginTop: 'var(--space-3)' }}>
-        Efectivo = límite del plan + complementos activos. ∞ significa ilimitado.
-      </p>
-    </section>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          <Pagination
+            page={metricsView.page}
+            totalPages={metricsView.totalPages}
+            total={metricsView.total}
+            pageSize={metricsView.pageSize}
+            onPageChange={setLimitsPage}
+            onPageSizeChange={(size) => {
+              setLimitsPageSize(size);
+              setLimitsPage(1);
+            }}
+            itemLabel="límites"
+          />
+        </div>
+        <p className="field-hint">
+          Efectivo = límite del plan + complementos activos. ∞ significa ilimitado.
+        </p>
+      </section>
+    </div>
   );
 }

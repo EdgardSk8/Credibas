@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Download } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
-import { Input } from '../../components/ui/Field';
+import { Badge } from '../../components/ui/Badge';
+import { FieldHint, Input } from '../../components/ui/Field';
 import { LoadingBlock } from '../../components/ui/EmptyState';
 import { api, buildQuery, errorMessage } from '../../lib/api';
 import { dateShort, money, todayDateOnly, currencyLabel, plural } from '../../lib/format';
@@ -123,15 +124,22 @@ export function ReportsPage() {
 
   return (
     <>
-      <div className="toolbar">
-        <select className="select" value={currency} onChange={(event) => setCurrency(event.target.value as Currency)} aria-label="Moneda">
+      <div className="toolbar toolbar--records toolbar--reports">
+        <select
+          className="select"
+          value={currency}
+          onChange={(event) => setCurrency(event.target.value as Currency)}
+          aria-label="Moneda"
+        >
           <option value="NIO">Córdobas</option>
           <option value="USD">Dólares</option>
         </select>
+        <Input type="date" value={from} onChange={(event) => setFrom(event.target.value)} aria-label="Desde" />
+        <Input type="date" value={to} onChange={(event) => setTo(event.target.value)} aria-label="Hasta" />
         <div className="toolbar-end">
           {hasPermission(PERMISSIONS.reportsExport) && (
             <Button
-              variant="secondary"
+              variant="primary"
               icon={<Download size={16} />}
               loading={exporting}
               onClick={exportPortfolio}
@@ -142,186 +150,207 @@ export function ReportsPage() {
         </div>
       </div>
 
-      <div className="kpi-grid">
-        <div className="kpi is-accent">
-          <span className="kpi-label">Saldo pendiente</span>
-          <span className="kpi-value">{money(portfolio.outstandingCents, currency)}</span>
-          <span className="kpi-meta">{plural(portfolio.activeLoans, 'préstamo activo', 'préstamos activos')}</span>
-        </div>
-        <div className="kpi">
-          <span className="kpi-label">Saldo vencido</span>
-          <span className="kpi-value" style={{ color: portfolio.overdueCents > 0 ? 'var(--danger)' : undefined }}>
-            {money(portfolio.overdueCents, currency)}
-          </span>
-          <span className="kpi-meta">{plural(portfolio.overdueLoans, 'préstamo en mora', 'préstamos en mora')}</span>
-        </div>
-        <div className="kpi">
-          <span className="kpi-label">Morosidad</span>
-          <span className="kpi-value">{portfolio.morosityPercent}%</span>
-          <span className="kpi-meta">Sobre cartera pendiente</span>
-        </div>
-        <div className="kpi">
-          <span className="kpi-label">Capital recuperado</span>
-          <span className="kpi-value">{money(portfolio.totalRecoveredCents, currency)}</span>
-          <span className="kpi-meta">Acumulado histórico</span>
-        </div>
-      </div>
-
-      <div className="dashboard-grid">
+      <div className="stack">
         <section className="card">
           <div className="card-header">
-            <div>
-              <div className="card-title">Envejecimiento de cartera</div>
-              <div className="card-subtitle">Cuotas vencidas por rango de atraso</div>
+            <div className="card-title">
+              Resumen de cartera
+              <FieldHint
+                label="Resumen de cartera"
+                text="Saldos, morosidad e intereses calculados con los préstamos y pagos registrados."
+              />
             </div>
+            <Badge tone="accent">{currencyLabel(currency)}</Badge>
           </div>
 
-          {aging.length === 0 || aging.every((bucket) => bucket.count === 0) ? (
-            <p className="field-hint">Sin cuotas vencidas en {currencyLabel(currency)}. Excelente señal.</p>
-          ) : (
-            <div className="stack" style={{ gap: '0.8rem' }}>
-              {aging.map((bucket) => (
-                <div key={bucket.bucket} className="usage-row">
-                  <div className="usage-label">
-                    <strong>{bucket.bucket} días</strong>
-                    <span>
-                      {plural(bucket.count, 'cuota')} · {money(bucket.amountCents, currency)}
-                    </span>
+          <div className="summary-strip summary-strip--plain summary-strip--compact">
+            <div className="stat stat-accent">
+              <span className="stat-label">Saldo pendiente</span>
+              <strong className="stat-value">{money(portfolio.outstandingCents, currency)}</strong>
+              <span className="stat-meta">{plural(portfolio.activeLoans, 'préstamo activo', 'préstamos activos')}</span>
+            </div>
+            <div className="stat">
+              <span className="stat-label">Saldo vencido</span>
+              <strong className={`stat-value${portfolio.overdueCents > 0 ? ' text-danger' : ''}`}>
+                {money(portfolio.overdueCents, currency)}
+              </strong>
+              <span className="stat-meta">{plural(portfolio.overdueLoans, 'préstamo en mora', 'préstamos en mora')}</span>
+            </div>
+            <div className="stat">
+              <span className="stat-label">Morosidad</span>
+              <strong className="stat-value">{portfolio.morosityPercent}%</strong>
+              <span className="stat-meta">Sobre cartera pendiente</span>
+            </div>
+            <div className="stat">
+              <span className="stat-label">Capital recuperado</span>
+              <strong className="stat-value">{money(portfolio.totalRecoveredCents, currency)}</strong>
+              <span className="stat-meta">Acumulado histórico</span>
+            </div>
+          </div>
+        </section>
+
+        <div className="cards-grid">
+          <section className="card">
+            <div className="card-header">
+              <div>
+                <div className="card-title">Envejecimiento de cartera</div>
+                <div className="card-subtitle">Cuotas vencidas por rango de atraso</div>
+              </div>
+            </div>
+
+            {aging.length === 0 || aging.every((bucket) => bucket.count === 0) ? (
+              <p className="field-hint">Sin cuotas vencidas en {currencyLabel(currency)}. Excelente señal.</p>
+            ) : (
+              <div className="stack">
+                {aging.map((bucket) => (
+                  <div key={bucket.bucket} className="usage-row">
+                    <div className="usage-label">
+                      <strong>{bucket.bucket} días</strong>
+                      <span>
+                        {plural(bucket.count, 'cuota')} · {money(bucket.amountCents, currency)}
+                      </span>
+                    </div>
+                    <div
+                      className={`progress ${
+                        bucket.bucket === '90+'
+                          ? 'progress-danger'
+                          : bucket.bucket === '61-90'
+                            ? 'progress-warning'
+                            : ''
+                      }`}
+                    >
+                      <span style={{ width: `${Math.round((bucket.amountCents / maxAging) * 100)}%` }} />
+                    </div>
                   </div>
-                  <div className={`progress ${bucket.bucket === '90+' ? 'progress-danger' : bucket.bucket === '61-90' ? 'progress-warning' : ''}`}>
-                    <span style={{ width: `${Math.round((bucket.amountCents / maxAging) * 100)}%` }} />
-                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className="card">
+            <div className="card-header">
+              <div>
+                <div className="card-title">Intereses</div>
+                <div className="card-subtitle">Generados vs. cobrados</div>
+              </div>
+            </div>
+            <div className="stack">
+              <div className="usage-row">
+                <div className="usage-label">
+                  <strong>Generados</strong>
+                  <span>{money(portfolio.totalInterestCents, currency)}</span>
                 </div>
-              ))}
+                <div className="progress">
+                  <span style={{ width: '100%' }} />
+                </div>
+              </div>
+              <div className="usage-row">
+                <div className="usage-label">
+                  <strong>Cobrados</strong>
+                  <span>{money(portfolio.totalInterestCollectedCents, currency)}</span>
+                </div>
+                <div className="progress">
+                  <span
+                    style={{
+                      width: `${portfolio.totalInterestCents > 0 ? Math.min(100, Math.round((portfolio.totalInterestCollectedCents / portfolio.totalInterestCents) * 100)) : 0}%`,
+                    }}
+                  />
+                </div>
+              </div>
+              <div className="detail-meta">
+                <div className="meta-row">
+                  <span>Capital colocado</span>
+                  <strong>{money(portfolio.totalPrincipalCents, currency)}</strong>
+                </div>
+                <div className="meta-row">
+                  <span>Préstamos liquidados</span>
+                  <strong className="numeric">{portfolio.settledLoans}</strong>
+                </div>
+                <div className="meta-row">
+                  <span>Préstamos activos</span>
+                  <strong className="numeric">{portfolio.activeLoans}</strong>
+                </div>
+              </div>
             </div>
-          )}
-        </section>
+          </section>
 
-        <section className="card">
-          <div className="card-header">
-            <div>
-              <div className="card-title">Intereses</div>
-              <div className="card-subtitle">Generados vs. cobrados</div>
-            </div>
-          </div>
-          <div className="stack" style={{ gap: '1rem' }}>
-            <div className="usage-row">
-              <div className="usage-label">
-                <strong>Generados</strong>
-                <span>{money(portfolio.totalInterestCents, currency)}</span>
-              </div>
-              <div className="progress">
-                <span style={{ width: '100%' }} />
+          <section className="card">
+            <div className="card-header">
+              <div>
+                <div className="card-title">Pagos por día</div>
+                <div className="card-subtitle">
+                  {dateShort(from)} — {dateShort(to)}
+                </div>
               </div>
             </div>
-            <div className="usage-row">
-              <div className="usage-label">
-                <strong>Cobrados</strong>
-                <span>{money(portfolio.totalInterestCollectedCents, currency)}</span>
-              </div>
-              <div className="progress">
-                <span
-                  style={{
-                    width: `${portfolio.totalInterestCents > 0 ? Math.min(100, Math.round((portfolio.totalInterestCollectedCents / portfolio.totalInterestCents) * 100)) : 0}%`,
-                  }}
-                />
-              </div>
-            </div>
-            <div className="detail-meta">
-              <div className="meta-row">
-                <span>Capital colocado</span>
-                <strong>{money(portfolio.totalPrincipalCents, currency)}</strong>
-              </div>
-              <div className="meta-row">
-                <span>Préstamos liquidados</span>
-                <strong className="numeric">{portfolio.settledLoans}</strong>
-              </div>
-              <div className="meta-row">
-                <span>Préstamos activos</span>
-                <strong className="numeric">{portfolio.activeLoans}</strong>
-              </div>
-            </div>
-          </div>
-        </section>
 
-        <section className="card">
-          <div className="card-header">
-            <div>
-              <div className="card-title">Pagos por día</div>
-              <div className="card-subtitle">
-                {dateShort(from)} — {dateShort(to)}
+            {paymentsSeries.length === 0 ? (
+              <p className="field-hint">Sin pagos registrados en este período.</p>
+            ) : (
+              <>
+                <div className="bars">
+                  {paymentsSeries.map((item) => (
+                    <div className="bars-bar" key={item.period}>
+                      <span
+                        style={{ height: `${Math.max(3, ((item.totalCents ?? 0) / maxPayments) * 100)}%` }}
+                        title={`${item.period}: ${money(item.totalCents ?? 0, currency)}`}
+                      />
+                    </div>
+                  ))}
+                </div>
+                <div className="bars-labels">
+                  <span>{dateShort(paymentsSeries[0]?.period ?? from)}</span>
+                  <span>
+                    Total: {money(paymentsSeries.reduce((total, item) => total + (item.totalCents ?? 0), 0), currency)}
+                  </span>
+                  <span>{dateShort(paymentsSeries[paymentsSeries.length - 1]?.period ?? to)}</span>
+                </div>
+              </>
+            )}
+          </section>
+
+          <section className="card">
+            <div className="card-header">
+              <div>
+                <div className="card-title">Flujo de caja</div>
+                <div className="card-subtitle">Ingresos vs. egresos de caja</div>
               </div>
             </div>
-            <div className="row" style={{ gap: '0.4rem' }}>
-              <Input type="date" value={from} onChange={(event) => setFrom(event.target.value)} aria-label="Desde" />
-              <Input type="date" value={to} onChange={(event) => setTo(event.target.value)} aria-label="Hasta" />
-            </div>
-          </div>
 
-          {paymentsSeries.length === 0 ? (
-            <p className="field-hint">Sin pagos registrados en este período.</p>
-          ) : (
-            <>
-              <div className="bars" style={{ height: 150 }}>
-                {paymentsSeries.map((item) => (
-                  <div className="bars-bar" key={item.period}>
-                    <span
-                      style={{ height: `${Math.max(3, ((item.totalCents ?? 0) / maxPayments) * 100)}%` }}
-                      title={`${item.period}: ${money(item.totalCents ?? 0, currency)}`}
-                    />
-                  </div>
-                ))}
-              </div>
-              <div className="row-between text-xs" style={{ marginTop: '0.5rem', color: 'var(--text-faint)' }}>
-                <span>{dateShort(paymentsSeries[0]?.period ?? from)}</span>
-                <span>Total: {money(paymentsSeries.reduce((total, item) => total + (item.totalCents ?? 0), 0), currency)}</span>
-                <span>{dateShort(paymentsSeries[paymentsSeries.length - 1]?.period ?? to)}</span>
-              </div>
-            </>
-          )}
-        </section>
+            {cashflow.length === 0 ? (
+              <p className="field-hint">Sin movimientos de caja en este período.</p>
+            ) : (
+              <>
+                <div className="bars">
+                  {cashflow.map((item) => (
+                    <div className="bars-bar" key={item.period}>
+                      <span
+                        style={{ height: `${Math.max(3, ((item.incomeCents ?? 0) / maxCashflow) * 100)}%` }}
+                        title={`Ingresos: ${money(item.incomeCents ?? 0, currency)}`}
+                      />
+                      <span
+                        className="bar-muted"
+                        style={{ height: `${Math.max(3, ((item.expenseCents ?? 0) / maxCashflow) * 100)}%` }}
+                        title={`Egresos: ${money(item.expenseCents ?? 0, currency)}`}
+                      />
+                    </div>
+                  ))}
+                </div>
+                <div className="legend legend--row">
+                  <span className="legend-item">
+                    <i className="legend-swatch legend-swatch-accent" /> Ingresos
+                  </span>
+                  <span className="legend-item">
+                    <i className="legend-swatch legend-swatch-muted" /> Egresos
+                  </span>
+                </div>
+              </>
+            )}
+          </section>
+        </div>
 
-        <section className="card">
-          <div className="card-header">
-            <div>
-              <div className="card-title">Flujo de caja</div>
-              <div className="card-subtitle">Ingresos vs. egresos de caja</div>
-            </div>
-          </div>
-
-          {cashflow.length === 0 ? (
-            <p className="field-hint">Sin movimientos de caja en este período.</p>
-          ) : (
-            <>
-              <div className="bars" style={{ height: 150 }}>
-                {cashflow.map((item) => (
-                  <div className="bars-bar" key={item.period} style={{ gap: 4 }}>
-                    <span
-                      style={{ height: `${Math.max(3, ((item.incomeCents ?? 0) / maxCashflow) * 100)}%` }}
-                      title={`Ingresos: ${money(item.incomeCents ?? 0, currency)}`}
-                    />
-                    <span
-                      className="bar-muted"
-                      style={{ height: `${Math.max(3, ((item.expenseCents ?? 0) / maxCashflow) * 100)}%` }}
-                      title={`Egresos: ${money(item.expenseCents ?? 0, currency)}`}
-                    />
-                  </div>
-                ))}
-              </div>
-              <div className="legend" style={{ marginTop: '0.5rem' }}>
-                <span className="legend-item">
-                  <i className="legend-swatch" style={{ background: 'var(--accent)' }} /> Ingresos
-                </span>
-                <span className="legend-item">
-                  <i className="legend-swatch" style={{ background: 'rgba(var(--ink-rgb), 0.2)' }} /> Egresos
-                </span>
-              </div>
-            </>
-          )}
-        </section>
+        {hasPermission(PERMISSIONS.billingRead) && <PricingLimitsReport />}
       </div>
-
-      {hasPermission(PERMISSIONS.billingRead) && <PricingLimitsReport />}
     </>
   );
 }

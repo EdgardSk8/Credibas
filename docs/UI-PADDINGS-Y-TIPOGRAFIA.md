@@ -56,7 +56,8 @@ Cinco tokens en `tokens.css` (`--pad-2xs` 5px, `--pad-xs` 7px, `--pad-sm` 10px,
 | `.kpi-grid` | `var(--pad-xs)` | 7px |
 | `.table th`, `.table td` | `var(--pad-2xs) var(--pad-xs)` | 5px arriba/abajo · 7px a los lados |
 | `.menu-item`, `.notification`, `.plan-option`, `.plan-quote`, `.filters-panel` | `var(--pad-xs) var(--pad-sm)` | 7px / 10px |
-| `.plan-choice`, `.client-detail-card` | `var(--pad-sm) var(--pad-md)` | 10px / 12px |
+| `.plan-choice` (fila de la lista de planes) | `0.4rem 0.55rem` (en 1 fila `0.35rem 0.6rem`) | 6.4px / 8.8px |
+| `.client-detail-card` | `var(--pad-sm) var(--pad-md)` | 10px / 12px |
 | `.dashboard-stack`, `.dashboard-grid`, `.card-header`, `.chart-with-panel`, `.chart-main` | `0` | 0 |
 
 Las medidas grandes de layout (`.empty`, `.app-content`, secciones de la landing)
@@ -75,7 +76,7 @@ Las antiguas variantes (`table-compact`, `table-centered`, `table-first-left`,
 - Alineación de referencia (tabla de clientes): **todo centrado** excepto la primera
   columna y `.cell-contact`, que van a la izquierda; `.cell-actions` centrada.
 - Todas las tablas muestran paginación (componente `Pagination`) con un selector de
-  filas por página: **10, 20, 50 y 100** (por defecto 10). Al cambiar el tamaño se
+  filas por página: **10, 15, 20, 50 y 100** (por defecto 15). Al cambiar el tamaño se
   vuelve a la página 1. El contenedor `.table-wrap` es flex en columna y la barra
   `.pagination` se ancla al fondo (`margin-top: auto`); las vistas de listado ocupan
   toda la altura disponible para que la barra no suba cuando hay pocos datos.
@@ -85,11 +86,14 @@ Las antiguas variantes (`table-compact`, `table-centered`, `table-first-left`,
 - `.pagination` es siempre de **una sola línea** (`flex-wrap: nowrap`) y se adapta a su
   propio ancho con `container-type: inline-size` (no al del viewport): por debajo de
   `620px` los botones Anterior/Siguiente pasan a ser solo flechas (`.pagination-button-label`
-  oculto), por debajo de `420px` se oculta "Mostrar" y por debajo de `340px` también
-  "por página"; el resumen se recorta con elipsis si aún no cabe. En `.card-table` y en
-  móvil (`≤640px`) la barra usa `padding: 4px 6px` y `gap: 0.35rem` para ganar altura.
+  oculto), por debajo de `420px` se oculta "Mostrar" y el sustantivo del resumen, y por
+  debajo de `340px` también "por página"; el resumen incluye el total
+  (`1 - 15 de 22 préstamos`) y se recorta con elipsis si aún no cabe. En escritorio la
+  barra usa `padding: 0.3rem var(--space-4)` (~`37px` de alto: lo marca el botón
+  `.btn-sm` de `27px`, con `--table-pagination-height: 38px`), y en `.card-table` y en
+  móvil (`≤640px`) usa `padding: 4px 6px` y `gap: 0.35rem` para ganar altura.
 - El contenedor `.table-wrap` nunca se encoge: su `min-height` equivale siempre a
-  **10 filas + cabecera + paginación** (~`400px`), aunque haya menos datos o esté
+  **15 filas + cabecera + paginación** (~`550px`), aunque haya menos datos o esté
   vacío. Dentro de `.card` o modales conserva su alto natural (`min-height: 0`).
 - Datos y cabecera a **12px**; cabecera `font-weight: 600`, color `--text-faint`,
   fondo `--surface-1`, sin mayúsculas forzadas ni `letter-spacing`.
@@ -138,12 +142,42 @@ Las antiguas variantes (`table-compact`, `table-centered`, `table-first-left`,
   `.detail-grid--loan` usa `minmax(0, 1fr) minmax(240px, 280px)` para que la columna
   de tablas ocupe el resto y la tarjeta "Condiciones" quede estrecha (280px).
 - `.card-table` es el modificador para tarjetas cuyo contenido es una tabla: anula el
-  padding lateral e inferior de `.card` (la tabla y la paginación llegan a los bordes,
-  con `overflow: hidden` para respetar el radio) y deja el inset horizontal solo en la
-  cabecera y en el contenido intermedio (p. ej. `.progress`). Dentro de `.card-table`
-  la barra `.pagination` usa el padding compacto `4px 6px` y una sola línea. Se usa en
-  `.card-upcoming`, `.card-payments` y la tarjeta "Calendario de cuotas" del detalle
-  de préstamo.
+  padding lateral e inferior de `.card` (la tabla y la paginación llegan a los bordes) y
+  deja el inset horizontal solo en la cabecera y en el contenido intermedio (p. ej.
+  `.progress`). La tarjeta no recorta (`overflow: visible`) para que los menús de la
+  cabecera (p. ej. el selector de columnas) puedan sobresalir por debajo; las esquinas
+  inferiores las conserva el propio `.table-wrap` (`border-radius` inferior, salvo en
+  `.card-upcoming` y `.card-payments`, que llevan padding de tarjeta). El botón
+  informativo (`.field-hint-wrap`) no recibe ese inset: su posición la fija la tarjeta
+  (esquina superior derecha en `.subscription-card`). Dentro de `.card-table` la barra
+  `.pagination` usa el padding compacto `4px 6px` y una sola línea. Se usa en
+  `.card-upcoming`, `.card-payments`, la tarjeta «Historial de facturación» de
+  Suscripción, la tabla **Equipo** de Configuración y la tarjeta «Calendario de cuotas»
+  del detalle de préstamo.
+- `.card > .table-wrap` usa `overscroll-behavior: auto`: el `contain` general de
+  `.table-wrap` (pensado para listados que sí scrollean) bloqueaba la rueda del mouse
+  sobre tablas sin scroll propio dentro de tarjetas en páginas largas (p. ej. Roles).
+- `.card-table--fill` en `.app-content`: la tarjeta ocupa el alto disponible (`flex:
+  1 1 auto` en columna) y su `.table-wrap` scrollea internamente (`flex: 1; min-height:
+  0`) con cabecera fija y `.pagination` siempre visible. Se aplica en «Equipo» y
+  «Auditoría» de Configuración.
+- `.stack` fija `grid-template-columns: minmax(0, 1fr)` para que sus tarjetas nunca
+  se ensanchen por el `min-content` de una rejilla interna (p. ej. un `.summary-strip`
+  dentro de una tarjeta) y no aparezca scroll horizontal en móvil.
+- `.cards-grid`: rejilla general de tarjetas de contenido (2 columnas iguales de
+  `min. 340px` en escritorio, 1 en móvil, `align-items: stretch` para igualar alturas
+  por fila); se usa en Reportes.
+- `.legend--row`: variante horizontal de `.legend` para gráficos de barras;
+  `.legend-swatch-accent` / `.legend-swatch-muted` dan el color de las series sin
+  estilos inline.
+- **Caja** y **Reportes** siguen el mismo esquema que las vistas de listado y
+  Suscripción: barra superior `.toolbar.toolbar--records` con las acciones
+  (`.toolbar-end`), resumen en una `.card` con `.summary-strip--plain
+  --compact` (`.stat` / `.stat-label` / `.stat-value` / `.stat-meta`), y tablas
+  dentro de tarjetas `card card-table` con `.card-header` (título + `FieldHint` +
+  `ColumnSelector`), `.table-wrap`, `.table` y `Pagination`. Nada de `dashboard-grid`,
+  `kpi-grid` ni colores inline (se usan `.text-accent`, `.text-danger`,
+  `Badge` y `.progress`).
 
 ## Modales
 
@@ -182,18 +216,120 @@ Las antiguas variantes (`table-compact`, `table-centered`, `table-first-left`,
   (Columnas, Exportar, Filtros, Nuevo/Agregar) usan la escala de la tabla: `12px` de
   texto y `30px` de alto; las pestañas del segmented miden `24px` (caja de `30px`).
   Las barras usan `container-type: inline-size` y se reparten en **1, 2 o 3 filas** según
-  el ancho de la propia barra (≥955px / 561-954px / ≤560px), llenando siempre el ancho:
-  el buscador absorbe el espacio libre, el segmented reparte sus pestañas y las acciones
-  (Filtros, Columnas, Exportar, Nuevo) se estiran en columnas iguales cuando bajan de
-  línea. La barra de pagos hace lo mismo con su buscador, selects y fechas. En móvil se
-  mantienen los tamaños táctiles (`34px` / `38px`).
+  el ancho de la propia barra (≥1002px / 561-1001px / ≤560px; Pagos necesita ≥1102px
+  para caber en una fila): el buscador absorbe el espacio libre y el segmented reparte
+  sus pestañas. En **2 filas** (561-1001px) los filtros (segmented, selects, fechas)
+  llenan la primera fila estirados y en la segunda va el buscador (que crece) junto a
+  las acciones (Filtros, Columnas, Exportar, Nuevo) **a su ancho natural**, alineadas a
+  la derecha; así no quedan huecos al cambiar la resolución. El salto de fila lo fuerza
+  un pseudo-elemento de base 100% (`.toolbar--records:has(> .search)::before`). Con
+  pocos controles la barra puede quedar en una sola fila (p. ej. Cobros, sin buscador).
+  En **3 filas** (≤560px) y en móvil (≤640px de viewport) las acciones sí ocupan la fila
+  completa y se reparten en columnas iguales. **Pagos** (buscador, dos selects y dos
+  fechas) mantiene el reparto en 2 filas hasta 1100px de barra. En móvil se mantienen
+  los tamaños táctiles (`34px` / `38px`).
 - En **Cuotas** y **Pagos** las acciones (Columnas, Vencen hoy, Exportar, Registrar pago)
   viven dentro de la propia barra (`.toolbar-end`), no en un `PageHeader` aparte, para que
-  todas las piezas se repartan juntas y no quede una fila con hueco.
+  todas las piezas se repartan juntas.
+- **Cuotas – fechas de la barra**: las dos fechas (`.toolbar--installments > .field`)
+  se mantienen compactas en `108px` solo cuando la barra tiene `≥561px` (1 o 2 filas: así
+  caben en una fila en escritorio y dejan que el segmented llene la primera fila en 2
+  filas). En **3 filas** (`≤560px` de barra) se comportan como cualquier `.field`
+  (`flex: 1 1 140px`, input al `100%`) y se reparten la fila entre las dos, sin dejar
+  hueco. La regla se declara una sola vez (`@container (min-width: 561px)`), no duplicada
+  en `@media (max-width: 1120px)`.
+- **Clases de controles**: todo `input`, `select`, `textarea` y `button`/`Button` usa
+  solo clases generales del sistema (`components.css` / `base.css` / `layout.css`):
+  `.input`, `.select`, `.textarea`, `.btn` + `.btn-primary|secondary|ghost|danger|info|icon-view|icon-reverse|sm|lg|block`,
+  `.icon-button` (+ `.icon-button-danger`), `.tab`, `.menu-item`, `.link`, `.cell-button`.
+  No se permiten clases personalizadas por vista o por acción (regla 0.2); los ajustes por
+  contexto se hacen con selectores de contenedor (p. ej. `.plan-option > .input`,
+  `.document-item > .icon-button`, `.phone-field > .select`, `.toolbar--installments > .field`)
+  o atributos semánticos (`.input[autocomplete='one-time-code']`). Excepción: el panel
+  general (dashboard) conserva sus clases propias de gráficas y tarjetas.
+- **Planes – cabecera**: el título y la periodicidad comparten fila (`.plans-page .plan-header`:
+  `Elige tu plan` + etiqueta `Periodicidad` + segmented compacto de 200px con pestañas de
+  24px, caja de 30px). El segmented queda después del título (no a la derecha, donde vive
+  el botón informativo `.field-hint-wrap`) y la cabecera reserva `padding-right: 1.75rem`.
+  Si no cabe, el campo de periodicidad baja a la siguiente línea.
+- **Planes – opciones de plan**: `.plan-choice-list` es una lista única con borde y
+  separadores entre filas (cada `.plan-choice` mide ~39px). Nombre y precio van juntos
+  (precio `--text-base`), la descripción usa una línea con elipsis y el botón queda a la
+  derecha; con `@container subscription-card (min-width: 520px)` todo cabe en una fila
+  (`head desc action`) y en anchos menores la descripción pasa a la segunda línea (~58px).
+  El plan actual lleva fondo `--accent-softer` y barra interior de acento.
+- **Simulador**: los `input`/`select` de `.simulator-parameters` usan la misma escala
+  compacta de las barras (30px de alto, texto de 12px, `padding-block: 0`) desde 641px;
+  el `input-group` y el sufijo (`%`) acompañan la altura. En móvil (`≤640px`) conservan
+  la escala táctil (38px). El subtítulo de cada tarjeta va **al lado del título**
+  (misma fila, alineado por línea base) cuando el ancho lo permite y baja de línea si
+  no cabe (regla general de cabeceras descrita abajo).
+- **Configuración**: las tarjetas siguen el diseño del resto de módulos: sin
+  `.icon-chip` en los títulos, sin iconos en las pestañas ni en el distintivo del plan,
+  subtítulo alineado con el título (`margin-left: 0`) y la tabla de **Equipo** usa
+  `card card-table` (tabla a sangre con paginación dentro de la tarjeta).
+- **Configuración – Equipo**: columnas Miembro (solo el nombre), Correo, Rol
+  (etiqueta `Badge`), Estado (`StatusBadge` con `memberStatus`), Último acceso y
+  Acciones (botones `icon-button`: Editar y Remover, con `aria-label`/`title`). El rol ya
+  no se cambia con un `select` en la fila. La cabecera de la tarjeta lleva, alineados a
+  la derecha y con salto de línea, «Crear usuario», «Invitar por correo» y el
+  `ColumnSelector` (variante `size="sm"`) como último elemento para que su menú se
+  abra hacia la izquierda sin salir de la tarjeta ni de la pantalla. El modal
+  «Editar miembro» (subtítulo con el nombre) usa `.field-grid-2` con Nombre completo,
+  Correo electrónico, Rol y Estado, más un `PasswordInput` «Nueva contraseña»
+  (opcional) debajo; en el propietario, Rol y Estado quedan deshabilitados.
+- **Configuración – Roles y permisos**: el resumen del plan usa `.summary-strip`
+  (`.summary-strip--compact` + `--plain`) con Estado, Usuarios, Cobradores, Clientes y
+  un `.stat--wide` de «Módulos» con badges (`.badge-row`); la descripción de la tarjeta
+  va en un `FieldHint` junto al título y la tarjeta mide ~133px de alto en escritorio
+  (~187px en 390px). Solo se listan los permisos de módulos incluidos en el plan activo;
+  el resto se conserva al guardar pero no se muestra. Los roles se reparten en
+  `.roles-grid` y cada uno es una tarjeta `card card-table` (~265px de alto en
+  escritorio con el plan de ejemplo) con `.role-card-head` (nombre + descripción en la
+  misma línea y badges de usuarios/permisos) y un `.table-wrap` con la tabla en formato
+  general (`<table class="table permission-table">`, cabecera «Módulo | Permisos»); los
+  ajustes propios de `.card-table .permission-table` son `min-width: 0`, la columna de
+  módulo (`th` de 92px, mayúsculas pequeñas) y celdas alineadas a la izquierda con
+  salto de línea. Las
+  etiquetas son estilo `.badge` (`.check-item` dentro de `.permission-list`: 20px de
+  alto, `cursor: pointer`, sin casilla ni icono de check): sin marcar van neutras
+  (`--ink-rgb` al 4%) y al activarse usan `--accent-soft` + `--border-accent` +
+  `--accent-ink`. Una acción requiere la vista `.read` de su grupo: activar una acción
+  activa su vista y quitar la vista quita las acciones del módulo. El cambio se aplica
+  de forma optimista sobre la caché de `['org-members']` y se revierte si la API falla
+  (sin deshabilitar ni parpadear). Las etiquetas bloqueadas (propietario o rol propio)
+  usan `cursor: default`, no reaccionan al mouse y se muestran atenuadas.
+  `.check-item` / `.check-box` son la versión general de `.menu-check` /
+  `.menu-check-box` (misma casilla, también en menús).
+- **Configuración – tarjetas compactas**: los campos se agrupan en `.field-grid-2`
+  (2 columnas de `minmax(260px, 1fr)`, `row-gap` `--space-3`): en «Datos del negocio»
+  van Nombre · Moneda / Zona horaria · Formato de fecha y en «Políticas de cobro»
+  Mora · Días de gracia / Orden de aplicación · Métodos de pago. El bloque del logo
+  (`.org-logo-field`) es una fila de 58px: avatar de 44px, texto y botones de acción
+  (`.org-logo-actions`) a la derecha; en móvil los botones bajan de línea. Alturas en
+  escritorio: «Datos del negocio» ~417→299px y «Políticas de cobro» ~336→272px.
+- **Cabeceras de tarjeta**: el `.card-subtitle` dentro de `.card-header` arranca
+  alineado con el título (`.card-header .card-title + .card-subtitle { margin-left: 0 }`);
+  solo conserva la sangría de `1.75rem` cuando el título lleva `.icon-chip`
+  (`.card-header .card-title:has(.icon-chip) + .card-subtitle`). El contenedor
+  `div` que agrupa título + subtítulo es `flex` con `flex-wrap` (`.card-header >
+  div:has(> .card-title + .card-subtitle)`, alineado por línea base, `column-gap: 0.5rem`):
+  el subtítulo va **al lado del título si cabe** (caso normal en escritorio; cabecera de
+  24px) y **baja de línea** cuando la tarjeta es angosta (p. ej. «Políticas de cobro» a
+  375px, cabecera de 40px). Todos los módulos lo comparten (simulador, configuración,
+  suscripción, etc.).
+- **Configuración – quitar logo**: el botón «Quitar» del bloque del logo abre un modal
+  de confirmación (`Quitar logo`, subtítulo con el nombre del negocio, acciones
+  Cancelar / Quitar logo en `danger`); el logo solo se elimina al confirmar.
 - **Fechas**: todo `Input type="date"` muestra el placeholder `día/mes/año` (title
-  `Día/Mes/Año`) mientras está vacío, en lugar del formato nativo `dd/mm/aaaa`. El
-  `Input` lo aplica por defecto y en la barra el placeholder usa el mismo tamaño (12px)
-  que el texto del campo.
+  `Día/Mes/Año`) mientras está vacío, en lugar del formato nativo `dd/mm/aaaa` (es la
+  máscara del navegador, que ignora el atributo `placeholder`). El `Input` dibuja el
+  placeholder como overlay (`.date-input-wrap.is-empty .date-placeholder`) y oculta la
+  máscara nativa y el resaltado del segmento (`::-webkit-datetime-edit*`), también con el
+  campo enfocado. Al hacer clic en un campo vacío se abre el calendario nativo
+  (`showPicker()`); si se teclea con el teclado, la clase `is-editing` revela el editor
+  nativo para ver lo escrito. En la barra el placeholder usa el mismo tamaño (12px) que
+  el texto del campo.
 - **≤1120px**: `.kpi` pasa a `padding: 0.533rem 0.6rem` (8px / 9px) y el panel de la
   gráfica se coloca debajo de la gráfica.
 - **≤760px**: el `dashboard-grid` pasa a una sola columna.

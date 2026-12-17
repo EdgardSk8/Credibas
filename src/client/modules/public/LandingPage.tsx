@@ -22,6 +22,7 @@ import { PlanCard } from '../../components/marketing/PlanCard';
 import { usePublicPlans } from '../../hooks/usePlans';
 import { useToast } from '../../components/ui/Toasts';
 import { api, errorMessage } from '../../lib/api';
+import { money } from '../../lib/format';
 
 const collectionSeries = [
   { label: '28 sep', amount: 6850 },
@@ -36,10 +37,6 @@ const collectionSeries = [
 
 const collectionMax = Math.max(...collectionSeries.map((item) => item.amount));
 const collectionTotal = collectionSeries.reduce((sum, item) => sum + item.amount, 0);
-
-function formatCordobas(value: number): string {
-  return `C$ ${value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
 
 const faqs = [
   {
@@ -265,17 +262,17 @@ export function LandingPage() {
             <div className="bento-visual">
               <div className="chart-head">
                 <span>Cobranza · últimas 8 semanas</span>
-                <strong>{formatCordobas(collectionTotal)}</strong>
+                <strong>{money(collectionTotal * 100)}</strong>
               </div>
               <div
                 className="bars"
                 role="img"
                 aria-label={`Cobranza de las últimas 8 semanas: ${collectionSeries
-                  .map((item) => `${item.label}, ${formatCordobas(item.amount)}`)
-                  .join('; ')}. Total ${formatCordobas(collectionTotal)}.`}
+                  .map((item) => `${item.label}, ${money(item.amount * 100)}`)
+                  .join('; ')}. Total ${money(collectionTotal * 100)}.`}
               >
                 {collectionSeries.map((item) => (
-                  <div className="bars-bar" key={item.label} title={`${item.label}: ${formatCordobas(item.amount)}`}>
+                  <div className="bars-bar" key={item.label} title={`${item.label}: ${money(item.amount * 100)}`}>
                     <span style={{ height: `${Math.round((item.amount / collectionMax) * 92)}%` }} />
                   </div>
                 ))}

@@ -248,7 +248,16 @@ table {
 
 .stack {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
+}
+
+/* Rejilla de tarjetas de contenido: 2 columnas iguales en escritorio, 1 en móvil. */
+.cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+  gap: var(--space-3);
+  align-items: stretch;
 }
 
 .row {
@@ -421,6 +430,144 @@ html[data-theme='gray'] {
 
 html[data-theme='gray'] .btn-primary {
   box-shadow: 0 10px 26px -16px rgba(0, 0, 0, 0.65);
+}
+
+/* ==========================================================================
+   Modo océano (azul)
+   Paleta: #4EA8FF (azul cielo) + #0C1A2B (azul marino) en superficies oscuras.
+   Se activa con data-theme="ocean" en <html>.
+   ========================================================================== */
+html[data-theme='ocean'] {
+  color-scheme: dark;
+
+  --bg: #0c1a2b;
+  --bg-rgb: 12, 26, 43;
+  --surface-rgb: 22, 39, 60;
+  --ink-rgb: 226, 236, 248;
+  --overlay-rgb: 4, 10, 18;
+  --paper: #e6eef8;
+
+  --surface-1: #12233a;
+  --surface-2: #162b46;
+  --surface-3: #1d3759;
+  --surface-glass: rgba(var(--surface-rgb), 0.72);
+  --surface-invert: #e6eef8;
+
+  --sidebar-bg: rgba(var(--surface-rgb), 0.5);
+  --topbar-bg: rgba(var(--bg-rgb), 0.78);
+  --header-bg: rgba(var(--bg-rgb), 0.82);
+  --mobile-nav-bg: rgba(var(--bg-rgb), 0.97);
+  --overlay-bg: rgba(var(--overlay-rgb), 0.72);
+  --surface-hover: rgba(var(--ink-rgb), 0.05);
+  --surface-tint: rgba(var(--ink-rgb), 0.035);
+  --surface-subtle: rgba(var(--ink-rgb), 0.02);
+
+  --text: #e6eef8;
+  --text-muted: rgba(var(--ink-rgb), 0.74);
+  --text-faint: rgba(var(--ink-rgb), 0.62);
+  --text-invert: #0c1a2b;
+
+  --border: rgba(var(--ink-rgb), 0.1);
+  --border-strong: rgba(var(--ink-rgb), 0.2);
+
+  --accent: #4ea8ff;
+  --accent-rgb: 78, 168, 255;
+  --accent-ink: #7cc0ff;
+  --accent-contrast: #06152a;
+  --accent-hover: #6db8ff;
+  --border-accent: rgba(var(--accent-rgb), 0.45);
+  --accent-soft: rgba(var(--accent-rgb), 0.14);
+  --accent-softer: rgba(var(--accent-rgb), 0.07);
+
+  --danger: #ff8a80;
+  --danger-soft: rgba(255, 138, 128, 0.14);
+  --success: #58d6a8;
+  --success-soft: rgba(88, 214, 168, 0.14);
+  --success-border: rgba(88, 214, 168, 0.34);
+  --danger-text: #ffd9d5;
+  --warning: #f0c36b;
+  --warning-soft: rgba(240, 195, 107, 0.14);
+  --warning-text: #f6e4b8;
+  --info: #7cc0ff;
+  --info-soft: rgba(124, 192, 255, 0.14);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 14px 40px -18px rgba(0, 0, 0, 0.72);
+  --shadow-lg: 0 40px 90px -45px rgba(0, 0, 0, 0.88);
+  --ring: 0 0 0 3px rgba(var(--accent-rgb), 0.26);
+}
+
+html[data-theme='ocean'] .btn-primary {
+  box-shadow: 0 10px 26px -16px rgba(0, 0, 0, 0.65);
+}
+
+/* ==========================================================================
+   Modo atardecer (claro cálido)
+   Paleta: #E0763A (terracota) + #2E201A (marrón oscuro) sobre fondo crema.
+   Se activa con data-theme="sunset" en <html>.
+   ========================================================================== */
+html[data-theme='sunset'] {
+  color-scheme: light;
+
+  --bg: #fbf3ec;
+  --bg-rgb: 251, 243, 236;
+  --surface-rgb: 255, 253, 251;
+  --ink-rgb: 46, 32, 26;
+  --overlay-rgb: 46, 32, 26;
+  --paper: #fffdfb;
+
+  --surface-1: #fffdfb;
+  --surface-2: #fdf6f0;
+  --surface-3: #f7e9de;
+  --surface-glass: rgba(255, 253, 251, 0.78);
+  --surface-invert: #2e201a;
+
+  --sidebar-bg: rgba(255, 253, 251, 0.78);
+  --topbar-bg: rgba(var(--bg-rgb), 0.86);
+  --header-bg: rgba(var(--bg-rgb), 0.88);
+  --mobile-nav-bg: rgba(var(--bg-rgb), 0.98);
+  --overlay-bg: rgba(var(--overlay-rgb), 0.42);
+  --surface-hover: rgba(var(--ink-rgb), 0.05);
+  --surface-tint: rgba(var(--ink-rgb), 0.035);
+  --surface-subtle: rgba(var(--ink-rgb), 0.02);
+
+  --text: #2e201a;
+  --text-muted: rgba(var(--ink-rgb), 0.74);
+  --text-faint: rgba(var(--ink-rgb), 0.64);
+  --text-invert: #fdf6f0;
+
+  --border: rgba(var(--ink-rgb), 0.1);
+  --border-strong: rgba(var(--ink-rgb), 0.2);
+
+  --accent: #e0763a;
+  --accent-rgb: 224, 118, 58;
+  --accent-ink: #a84d1c;
+  --accent-contrast: #2e201a;
+  --accent-hover: #cf6a30;
+  --border-accent: rgba(var(--accent-rgb), 0.5);
+  --accent-soft: rgba(var(--accent-rgb), 0.16);
+  --accent-softer: rgba(var(--accent-rgb), 0.08);
+
+  --danger: #b4443a;
+  --danger-soft: rgba(180, 68, 58, 0.1);
+  --success: #17784e;
+  --success-soft: rgba(23, 120, 78, 0.12);
+  --success-border: rgba(23, 120, 78, 0.32);
+  --danger-text: #8e2f27;
+  --warning: #8a6516;
+  --warning-soft: rgba(224, 118, 58, 0.16);
+  --warning-text: #6e4f0f;
+  --info: #3f6f9e;
+  --info-soft: rgba(63, 111, 158, 0.1);
+
+  --shadow-sm: 0 1px 2px rgba(46, 32, 26, 0.06);
+  --shadow-md: 0 14px 40px -18px rgba(46, 32, 26, 0.18);
+  --shadow-lg: 0 40px 90px -45px rgba(46, 32, 26, 0.28);
+  --ring: 0 0 0 3px rgba(var(--accent-rgb), 0.3);
+}
+
+html[data-theme='sunset'] .btn-primary {
+  box-shadow: 0 10px 26px -16px rgba(46, 32, 26, 0.4);
 }
 
 @media print {

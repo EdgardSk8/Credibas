@@ -45,8 +45,17 @@ export function Pagination({
             <span>por página</span>
           </label>
         )}
-        <span className="pagination-summary">
-          {total === 0 ? `0 ${itemLabel}` : `${from} - ${to} ${itemLabel}`}
+        <span className="pagination-summary" title={`Total: ${total.toLocaleString('es-NI')} ${itemLabel}`}>
+          {total === 0 ? (
+            <>
+              0<span className="pagination-summary-label"> {itemLabel}</span>
+            </>
+          ) : (
+            <>
+              {from} - {to} de {total.toLocaleString('es-NI')}
+              <span className="pagination-summary-label"> {itemLabel}</span>
+            </>
+          )}
         </span>
       </div>
       <div className="pagination-controls">

@@ -5,8 +5,9 @@ import { FieldHint, Select } from '../../components/ui/Field';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { useToast } from '../../components/ui/Toasts';
 import { api, errorMessage } from '../../lib/api';
-import { money } from '../../lib/format';
-import { PLAN_LIMIT_ROWS, asPlanCurrency, type SubscriptionCatalog, type SubscriptionQuote } from './plan-catalog';
+import { money, formatNumber } from '../../lib/format';
+import { asPlanCurrency, type SubscriptionCatalog, type SubscriptionQuote } from './plan-catalog';
+import { planMetricLabel, planMetricNoun } from '@shared/plans/metrics';
 
 interface CustomPlanBuilderProps {
   catalog: SubscriptionCatalog;
@@ -20,17 +21,6 @@ interface CustomPlanBuilderProps {
 
 const CONFIGURABLE_METRICS = ['users', 'clients', 'active_loans', 'storage_mb'] as const;
 type ConfigurableMetric = (typeof CONFIGURABLE_METRICS)[number];
-
-const METRIC_NOUNS: Record<string, string> = {
-  users: 'usuarios',
-  clients: 'clientes',
-  active_loans: 'préstamos',
-  storage_mb: 'GB',
-};
-
-function metricLabel(metric: string): string {
-  return PLAN_LIMIT_ROWS.find((row) => row.metric === metric)?.label ?? metric;
-}
 
 function baseTargets(catalog: SubscriptionCatalog, planKey: string): Record<string, number> {
   const plan = catalog.plans.find((item) => item.key === planKey);
@@ -176,9 +166,9 @@ export function CustomPlanBuilder({
   const limitLineLabel = (key: string, quantity: number) => {
     const amount =
       key === 'storage_mb'
-        ? `${(quantity / 1024).toLocaleString('es-NI', { maximumFractionDigits: 1 })} GB`
-        : `${quantity.toLocaleString('es-NI')} ${METRIC_NOUNS[key] ?? ''}`.trim();
-    return `${metricLabel(key)} +${amount}`;
+        ? `${formatNumber(quantity / 1024, { maximumFractionDigits: 1 })} GB`
+        : `${formatNumber(quantity)} ${planMetricNoun(key)}`.trim();
+    return `${planMetricLabel(key)} +${amount}`;
   };
 
   return (
@@ -286,11 +276,11 @@ export function CustomPlanBuilder({
               return (
                 <div key={metric} className="plan-option plan-option-target">
                   <span className="plan-option-body">
-                    <strong>{metricLabel(metric)}</strong>
+                    <strong>{planMetricLabel(metric)}</strong>
                     <span className="field-hint">{capacityHint}</span>
                   </span>
                   <input
-                    className="input plan-option-qty text-xs"
+                    className="input text-xs"
                     type="number"
                     min={0}
                     max={maxDisplay}
@@ -298,7 +288,7 @@ export function CustomPlanBuilder({
                     value={displayValue}
                     disabled={!canManage || pending}
                     onChange={(event) => setTarget(metric, event.target.value)}
-                    aria-label={`Total de ${metricLabel(metric)}`}
+                    aria-label={`Total de ${planMetricLabel(metric)}`}
                   />
                 </div>
               );

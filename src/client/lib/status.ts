@@ -106,3 +106,10 @@ export const roleLabel: Record<string, string> = {
   collector: 'Cobrador',
   viewer: 'Consulta',
 };
+
+/** Estado de un miembro del equipo (Configuración → Equipo). */
+export const memberStatus: Record<string, { label: string; tone: BadgeTone }> = {
+  active: { label: 'Activo', tone: 'success' },
+  suspended: { label: 'Suspendido', tone: 'warning' },
+  invited: { label: 'Invitado', tone: 'neutral' },
+};

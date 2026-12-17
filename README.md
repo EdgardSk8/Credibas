@@ -90,6 +90,7 @@ En Windows, ejecuta `iniciar-servidor.bat` (doble clic). Levanta Vite en `0.0.0.
 ## Documentación
 
 - [Arquitectura](docs/ARCHITECTURE.md)
+- [Documentación en línea](docs/INLINE-DOCUMENTATION.md)
 - [Base de datos](docs/DATABASE.md)
 - [Cálculos financieros](docs/FINANCIAL-CALCULATIONS.md)
 - [Seguridad](docs/SECURITY.md)
@@ -112,6 +113,8 @@ En Windows, ejecuta `iniciar-servidor.bat` (doble clic). Levanta Vite en `0.0.0.
 - Ninguna consulta de negocio puede ejecutarse sin `org_id` resuelto desde la sesión autenticada.
 - Los movimientos financieros no se eliminan: se revierten con motivo, responsable y auditoría.
 - Los límites de plan viven en la base de datos, no en el código.
+- Los comentarios en código siguen [docs/INLINE-DOCUMENTATION.md](docs/INLINE-DOCUMENTATION.md): explican intención, unidad y regla de negocio.
+- Los cambios de interfaz reutilizan los contenedores y componentes globales (regla 0.2): `.card-table` para tarjetas con tabla y `FieldHint` para el botón informativo.
 - No se incluyen secretos en el repositorio ni datos ficticios en producción.
 
 ## Pendiente para producción
