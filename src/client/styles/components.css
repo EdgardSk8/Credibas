@@ -1255,10 +1255,23 @@ a.card .card-subtitle {
 .empty {
   display: grid;
   justify-items: center;
+  align-content: center;
   gap: var(--space-3);
   padding: var(--space-12) var(--space-6);
   text-align: center;
   color: var(--text-muted);
+}
+
+/* Sin datos, el estado vacío ocupa el alto disponible del listado o del gráfico
+   y centra su contenido en lugar de quedar pegado arriba. */
+.table-wrap > .empty,
+.chart-main > .empty {
+  flex: 1;
+  min-height: 0;
+}
+
+.chart-main > .empty {
+  min-height: 246px;
 }
 
 .empty-icon {
