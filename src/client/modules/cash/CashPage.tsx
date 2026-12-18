@@ -1,42 +1,24 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDownLeft, History, Landmark, Lock, Plus } from 'lucide-react';
+import { History, Landmark, Lock, Plus } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
-import { ColumnSelector } from '../../components/ui/ColumnSelector';
-import { FieldHint, Input, Select, Textarea } from '../../components/ui/Field';
+import { Input, Select, Textarea } from '../../components/ui/Field';
 import { Badge } from '../../components/ui/Badge';
 import { EmptyState, LoadingBlock } from '../../components/ui/EmptyState';
 import { Modal } from '../../components/ui/Modal';
-import { Pagination } from '../../components/ui/Pagination';
-import { usePagination } from '../../hooks/usePagination';
 import { api, errorMessage } from '../../lib/api';
 import { dateShort, dateTime, money, currencyLabel } from '../../lib/format';
-import { cashCategory } from '../../lib/status';
 import { useAuth } from '../../hooks/useAuth';
-import { useHiddenColumns } from '../../hooks/useHiddenColumns';
 import { useToast } from '../../components/ui/Toasts';
 import { PERMISSIONS } from '@shared/rbac';
-import type { CashMovementSummary, CashRegisterSummary } from '@shared/types';
-
-const MOVEMENT_COLUMNS = [
-  { key: 'time', label: 'Hora' },
-  { key: 'type', label: 'Tipo' },
-  { key: 'category', label: 'Categoría' },
-  { key: 'description', label: 'Descripción' },
-  { key: 'amount', label: 'Monto' },
-  { key: 'createdBy', label: 'Registró' },
-] as const;
-
-const HIDDEN_COLUMNS_KEY = 'credibas.cash.hiddenColumns';
+import type { CashRegisterSummary } from '@shared/types';
 
 export function CashPage() {
   const { activeMembership, hasPermission } = useAuth();
   const currency = activeMembership?.currency ?? 'NIO';
   const queryClient = useQueryClient();
   const toast = useToast();
-  const { hidden: hiddenColumns, isVisible: showColumn, toggle: toggleColumn, reset: resetColumns } =
-    useHiddenColumns(HIDDEN_COLUMNS_KEY, MOVEMENT_COLUMNS);
 
   const [openModal, setOpenModal] = useState(false);
   const [closeModal, setCloseModal] = useState(false);
@@ -63,17 +45,8 @@ export function CashPage() {
     openRegisters.find((item) => item.id === selectedRegisterId) ?? ownRegister ?? openRegisters[0] ?? null;
   const canOperateSelected = Boolean(register) && (!isCollector || register?.id === ownRegister?.id);
 
-  const movementsQuery = useQuery({
-    queryKey: ['cash-movements', register?.id],
-    queryFn: () => api.get<{ items: CashMovementSummary[] }>(`/api/cash/registers/${register?.id}/movements`),
-    enabled: Boolean(register?.id),
-  });
-
-  const movementsPage = usePagination(movementsQuery.data?.items ?? []);
-
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['cash-current'] });
-    void queryClient.invalidateQueries({ queryKey: ['cash-movements'] });
   };
 
   const openRegister = async () => {
@@ -183,7 +156,7 @@ export function CashPage() {
               <div>
                 <div className="card-title">Cajas abiertas</div>
                 <div className="card-subtitle">
-                  Una caja por cobrador. Selecciona una para ver sus movimientos y arquearla.
+                  Una caja por cobrador. Selecciona una para arquearla y confirmar su cierre.
                 </div>
               </div>
             </div>
@@ -209,7 +182,7 @@ export function CashPage() {
                       <td className="numeric text-danger">{money(item.expenseCents, currency)}</td>
                       <td>
                         {register?.id === item.id ? (
-                          <Badge tone="accent">Viendo</Badge>
+                          <Badge tone="accent">Seleccionada</Badge>
                         ) : (
                           <Button
                             size="sm"
@@ -268,93 +241,6 @@ export function CashPage() {
                   <strong className="stat-value">{dateShort(register.openedAt)}</strong>
                   <span className="stat-meta">{register.openedByName}</span>
                 </div>
-              </div>
-            </section>
-
-            <section className="card card-table">
-              <div className="card-header">
-                <div>
-                  <div className="card-title">
-                    Movimientos de la caja
-                    <FieldHint
-                      label="Movimientos de la caja"
-                      text="Cada cobro y desembolso queda vinculado a su operación."
-                    />
-                  </div>
-                  <div className="card-subtitle">Cobros, egresos y ajustes de la caja abierta.</div>
-                </div>
-                <ColumnSelector
-                  columns={MOVEMENT_COLUMNS}
-                  hidden={hiddenColumns}
-                  onToggle={toggleColumn}
-                  onReset={resetColumns}
-                />
-              </div>
-
-              <div className="table-wrap">
-                {movementsQuery.isLoading ? (
-                  <LoadingBlock />
-                ) : (movementsQuery.data?.items.length ?? 0) === 0 ? (
-                  <EmptyState
-                    icon={<ArrowDownLeft size={20} />}
-                    title="Sin movimientos todavía"
-                    description="Los cobros y egresos de esta caja aparecerán aquí."
-                  />
-                ) : (
-                  <>
-                    <table className="table">
-                      <thead>
-                        <tr>
-                          {showColumn('time') && <th>Hora</th>}
-                          {showColumn('type') && <th>Tipo</th>}
-                          {showColumn('category') && <th>Categoría</th>}
-                          {showColumn('description') && <th>Descripción</th>}
-                          {showColumn('amount') && <th>Monto</th>}
-                          {showColumn('createdBy') && <th>Registró</th>}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {movementsPage.pageItems.map((movement) => (
-                          <tr key={movement.id}>
-                            {showColumn('time') && <td>{dateTime(movement.createdAt)}</td>}
-                            {showColumn('type') && (
-                              <td>
-                                <Badge tone={movement.direction === 'in' ? 'success' : 'danger'}>
-                                  {movement.direction === 'in' ? 'Ingreso' : 'Egreso'}
-                                </Badge>
-                              </td>
-                            )}
-                            {showColumn('category') && <td>{cashCategory[movement.category] ?? movement.category}</td>}
-                            {showColumn('description') && (
-                              <td className="text-xs">{movement.description ?? '—'}</td>
-                            )}
-                            {showColumn('amount') && (
-                              <td
-                                className={`numeric cell-strong ${
-                                  movement.direction === 'in' ? 'text-accent' : 'text-danger'
-                                }`}
-                              >
-                                {movement.direction === 'in' ? '+' : '−'} {money(movement.amountCents, movement.currency)}
-                              </td>
-                            )}
-                            {showColumn('createdBy') && (
-                              <td className="text-xs">{movement.createdByName ?? '—'}</td>
-                            )}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                    <Pagination
-                      page={movementsPage.page}
-                      totalPages={movementsPage.totalPages}
-                      total={movementsPage.total}
-                      pageSize={movementsPage.pageSize}
-                      onPageChange={movementsPage.setPage}
-                      onPageSizeChange={movementsPage.setPageSize}
-                      itemLabel="movimientos"
-                    />
-                  </>
-                )}
               </div>
             </section>
           </>

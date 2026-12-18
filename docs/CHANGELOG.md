@@ -6,7 +6,7 @@ Todas las fechas en formato ISO (YYYY-MM-DD).
 
 ### Agregado
 
-- **Caja y arqueo por cobrador**: cada usuario puede tener su propia caja abierta (`cash_registers` ahora es única por organización y usuario, migración `0016_collector_cash_registers.sql`). Los cobros en efectivo y desembolsos de cada usuario se registran en su caja; el cobrador abre su caja y registra movimientos, mientras que el **arqueo/cierre lo confirma el propietario** (o un administrador/supervisor) al cerrar cualquier caja abierta. En **Caja** quedan las cajas abiertas y el arqueo; el historial de cajas y sus movimientos vive en una vista aparte, **Historial de cajas** (`/app/caja/historial`), con columnas Cobrador y Cerró. La migración `0017_owner_cash_arqueo.sql` quita `cash.close` al rol Cobrador.
+- **Caja y arqueo por cobrador**: cada usuario puede tener su propia caja abierta (`cash_registers` ahora es única por organización y usuario, migración `0016_collector_cash_registers.sql`). Los cobros en efectivo y desembolsos de cada usuario se registran en su caja; el cobrador abre su caja y registra movimientos, mientras que el **arqueo/cierre lo confirma el propietario** (o un administrador/supervisor) al cerrar cualquier caja abierta. En **Caja** quedan solo las cajas abiertas y el arqueo (sin tabla de movimientos); el historial de cajas y sus movimientos vive en una vista aparte, **Historial de cajas** (`/app/caja/historial`), con columnas Cobrador y Cerró. La migración `0017_owner_cash_arqueo.sql` quita `cash.close` al rol Cobrador.
 
 ### Cambiado
 
