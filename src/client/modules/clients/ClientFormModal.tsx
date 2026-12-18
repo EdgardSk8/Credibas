@@ -3,7 +3,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import { Modal } from '../../components/ui/Modal';
 import { Button } from '../../components/ui/Button';
 import { PhoneField } from '../../components/ui/PhoneField';
-import { Input, Textarea, Field } from '../../components/ui/Field';
+import { Input, Textarea, Field, Checkbox } from '../../components/ui/Field';
 import { api, errorMessage } from '../../lib/api';
 import { useToast } from '../../components/ui/Toasts';
 import type { ClientSummary, ClientReference } from '@shared/types';
@@ -35,9 +35,33 @@ const emptyForm: FormState = {
   references: [],
 };
 
+const CEDULA_NICA_REGEX = /^\d{3}-\d{6}-\d{4}[A-Z]$/;
+
+/** Formatea una cédula nicaragüense: 3-6-4 dígitos y una única letra final. */
+function formatCedulaNica(raw: string): string {
+  let digits = '';
+  let letter = '';
+  for (const char of raw.toUpperCase()) {
+    if (/\d/.test(char)) {
+      if (!letter && digits.length < 13) digits += char;
+    } else if (/[A-Z]/.test(char)) {
+      if (!letter && digits.length === 13) letter = char;
+    }
+  }
+  let formatted = digits.slice(0, 3);
+  if (digits.length > 3) formatted += `-${digits.slice(3, 9)}`;
+  if (digits.length > 9) formatted += `-${digits.slice(9, 13)}`;
+  return formatted + letter;
+}
+
+function isCedulaNica(value: string): boolean {
+  return CEDULA_NICA_REGEX.test(value.trim().toUpperCase());
+}
+
 export function ClientFormModal({ open, onClose, onSaved, client }: ClientFormModalProps) {
   const toast = useToast();
   const [form, setForm] = useState<FormState>(emptyForm);
+  const [cedulaNica, setCedulaNica] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
 
@@ -53,8 +77,10 @@ export function ClientFormModal({ open, onClose, onSaved, client }: ClientFormMo
         notes: client.notes ?? '',
         references: client.references ?? [],
       });
+      setCedulaNica(isCedulaNica(client.identification ?? ''));
     } else {
       setForm(emptyForm);
+      setCedulaNica(false);
     }
     setErrors({});
   }, [open, client]);
@@ -88,6 +114,9 @@ export function ClientFormModal({ open, onClose, onSaved, client }: ClientFormMo
 
     const nextErrors: Record<string, string> = {};
     if (form.fullName.trim().length < 2) nextErrors.fullName = 'El nombre es obligatorio';
+    if (cedulaNica && !isCedulaNica(form.identification)) {
+      nextErrors.identification = 'Ingresa una cédula válida (001-123456-0001A)';
+    }
     if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) nextErrors.email = 'Correo inválido';
     if (form.references.some((reference) => !reference.name.trim())) {
       nextErrors.references = 'Cada referencia necesita un nombre';
@@ -159,13 +188,42 @@ export function ClientFormModal({ open, onClose, onSaved, client }: ClientFormMo
             onChange={(event) => setForm({ ...form, fullName: event.target.value })}
             placeholder="María López"
           />
-          <Input
-            label="Identificación"
-            value={form.identification}
-            onChange={(event) => setForm({ ...form, identification: event.target.value })}
-            placeholder="001-123456-0001A"
-            hint="Cédula, RUC o pasaporte"
-          />
+          <Field label="Identificación" hint="Cédula, RUC o pasaporte" error={errors.identification}>
+            {(id) => (
+              <div className="id-field">
+                <input
+                  id={id}
+                  className="input"
+                  value={form.identification}
+                  onChange={(event) =>
+                    setForm({
+                      ...form,
+                      identification: cedulaNica ? formatCedulaNica(event.target.value) : event.target.value,
+                    })
+                  }
+                  placeholder={cedulaNica ? '001-123456-0001A' : 'Cédula, RUC o pasaporte'}
+                  inputMode={cedulaNica ? 'numeric' : undefined}
+                  maxLength={cedulaNica ? 16 : undefined}
+                  aria-invalid={errors.identification ? 'true' : undefined}
+                  aria-describedby={errors.identification ? `${id}-error` : undefined}
+                />
+                <Checkbox
+                  label="Cédula nica"
+                  checked={cedulaNica}
+                  onChange={(event) => {
+                    const checked = event.target.checked;
+                    setCedulaNica(checked);
+                    if (checked) {
+                      setForm((current) => ({
+                        ...current,
+                        identification: formatCedulaNica(current.identification),
+                      }));
+                    }
+                  }}
+                />
+              </div>
+            )}
+          </Field>
         </div>
 
         <div className="field-grid">

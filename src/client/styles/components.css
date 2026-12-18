@@ -507,6 +507,30 @@
   min-width: 0;
 }
 
+/* Identificación con la casilla de cédula nicaragüense al lado del campo. */
+.id-field {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.id-field > .input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.id-field > .checkbox {
+  flex: none;
+  align-items: center;
+  white-space: nowrap;
+  font-size: var(--text-xs);
+}
+
+.id-field > .checkbox input {
+  margin-top: 0;
+}
+
 .field-grid-3 {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
