@@ -25,7 +25,7 @@ sesión de demo nunca entra al panel de plataforma (`/admin`).
 | `demo@credibas.app` / `Demo2026x` | Cuenta de trabajo local. Es administradora de plataforma. |
 | `demo.invitado@credibas.app` | Identidad de la demo pública. Sin privilegios de plataforma y sin contraseña útil. |
 | `supervisor@credibas.app` | Miembro con rol Supervisor (cartera y cobros). |
-| `cobrador@credibas.app` | Miembro con rol Cobrador. |
+| `cobrador@credibas.app` / `Cobrador2026x` | Miembro con rol Cobrador (abre su caja y registra cobros; el propietario confirma el arqueo). |
 
 ## Datos que incluye
 

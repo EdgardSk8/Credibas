@@ -169,7 +169,7 @@ const users = [
   [USR_OWNER, 'demo@credibas.app', 'Demo Credibas', 1, 'Spiz7Ng83ZGEztoOaUUTHXVQCEOWv9X1du7FNSKbstk=', 'M+que3aO7QFDhOKO3EczJQ==', 600000],
   [USR_GUEST, 'demo.invitado@credibas.app', 'Visitante Demo', 0, 'bm8tdXNhci1lc3RhLWN1ZW50YQ==', 'c2FsdC1pbnZpdGFkbw==', 600000],
   [USR_SUPERVISOR, 'supervisor@credibas.app', 'Lucía Ramírez', 0, 'bm8tdXNhci1lc3RhLWN1ZW50YQ==', 'c2FsdC1zdXBlcnZpc29y', 600000],
-  [USR_COLLECTOR, 'cobrador@credibas.app', 'Ernesto Ruiz', 0, 'bm8tdXNhci1lc3RhLWN1ZW50YQ==', 'c2FsdC1jb2JyYWRvcg==', 600000],
+  [USR_COLLECTOR, 'cobrador@credibas.app', 'Ernesto Ruiz', 0, 'iuNuGjUMSjfnF71Xh7VfcN6MFj/3Br2CUS6F/DN7Trc=', 'iLXGkrAdjYBbXqpeCbqHzg==', 100000],
 ];
 push('-- Usuarios');
 for (const [uid, email, name, admin, hash, salt, iterations] of users) {
