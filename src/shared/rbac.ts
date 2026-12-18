@@ -75,7 +75,6 @@ const COLLECTOR_PERMISSIONS: Permission[] = [
   PERMISSIONS.collectionsWrite,
   PERMISSIONS.cashRead,
   PERMISSIONS.cashWrite,
-  PERMISSIONS.cashClose,
 ];
 
 const VIEWER_PERMISSIONS: Permission[] = [
@@ -155,8 +154,8 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   'collections.read': 'Ver agenda de cobros',
   'collections.write': 'Registrar gestiones de cobro',
   'cash.read': 'Ver caja',
-  'cash.write': 'Registrar movimientos de caja',
-  'cash.close': 'Abrir y cerrar caja',
+  'cash.write': 'Registrar movimientos y abrir caja',
+  'cash.close': 'Cerrar y arquear caja',
   'reports.read': 'Ver reportes',
   'reports.export': 'Exportar reportes',
   'billing.read': 'Ver suscripción',

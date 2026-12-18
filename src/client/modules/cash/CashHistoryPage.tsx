@@ -1,0 +1,286 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { ArrowDownLeft, Landmark } from 'lucide-react';
+import { Badge } from '../../components/ui/Badge';
+import { Button } from '../../components/ui/Button';
+import { ColumnSelector } from '../../components/ui/ColumnSelector';
+import { EmptyState, LoadingBlock } from '../../components/ui/EmptyState';
+import { Pagination } from '../../components/ui/Pagination';
+import { usePagination } from '../../hooks/usePagination';
+import { useHiddenColumns } from '../../hooks/useHiddenColumns';
+import { useAuth } from '../../hooks/useAuth';
+import { api } from '../../lib/api';
+import { cashCategory } from '../../lib/status';
+import { dateTime, money } from '../../lib/format';
+import type { CashMovementSummary, CashRegisterSummary } from '@shared/types';
+
+const HISTORY_COLUMNS = [
+  { key: 'openedBy', label: 'Cobrador' },
+  { key: 'openedAt', label: 'Fecha de apertura' },
+  { key: 'closedAt', label: 'Fecha de cierre' },
+  { key: 'closedBy', label: 'Cerró' },
+  { key: 'openingBalance', label: 'Saldo de apertura' },
+  { key: 'expectedBalance', label: 'Esperado' },
+  { key: 'countedBalance', label: 'Contado' },
+  { key: 'difference', label: 'Diferencia' },
+  { key: 'status', label: 'Estado' },
+] as const;
+
+const MOVEMENT_COLUMNS = [
+  { key: 'time', label: 'Hora' },
+  { key: 'type', label: 'Tipo' },
+  { key: 'category', label: 'Categoría' },
+  { key: 'description', label: 'Descripción' },
+  { key: 'amount', label: 'Monto' },
+  { key: 'createdBy', label: 'Registró' },
+] as const;
+
+const HISTORY_HIDDEN_COLUMNS_KEY = 'credibas.cash.historyHiddenColumns';
+const MOVEMENT_HIDDEN_COLUMNS_KEY = 'credibas.cash.historyMovementHiddenColumns';
+
+export function CashHistoryPage() {
+  const { activeMembership } = useAuth();
+  const currency = activeMembership?.currency ?? 'NIO';
+  const {
+    hidden: hiddenHistoryColumns,
+    isVisible: showHistoryColumn,
+    toggle: toggleHistoryColumn,
+    reset: resetHistoryColumns,
+  } = useHiddenColumns(HISTORY_HIDDEN_COLUMNS_KEY, HISTORY_COLUMNS);
+  const {
+    hidden: hiddenMovementColumns,
+    isVisible: showMovementColumn,
+    toggle: toggleMovementColumn,
+    reset: resetMovementColumns,
+  } = useHiddenColumns(MOVEMENT_HIDDEN_COLUMNS_KEY, MOVEMENT_COLUMNS);
+
+  const [selectedRegisterId, setSelectedRegisterId] = useState<string | null>(null);
+
+  const historyQuery = useQuery({
+    queryKey: ['cash-registers'],
+    queryFn: () => api.get<{ items: CashRegisterSummary[] }>('/api/cash/registers?limit=200'),
+  });
+
+  const registers = historyQuery.data?.items ?? [];
+  const selectedRegister =
+    registers.find((item) => item.id === selectedRegisterId) ?? registers[0] ?? null;
+  const historyPage = usePagination(registers);
+
+  const movementsQuery = useQuery({
+    queryKey: ['cash-movements', selectedRegister?.id],
+    queryFn: () =>
+      api.get<{ items: CashMovementSummary[] }>(`/api/cash/registers/${selectedRegister?.id}/movements`),
+    enabled: Boolean(selectedRegister?.id),
+  });
+  const movementsPage = usePagination(movementsQuery.data?.items ?? []);
+
+  if (historyQuery.isLoading) return <LoadingBlock label="Cargando historial de cajas…" />;
+
+  return (
+    <>
+      <div className="toolbar toolbar--records toolbar--cash">
+        <div className="toolbar-end">
+          <Link to="/app/caja" className="btn btn-secondary">
+            Ir a caja
+          </Link>
+        </div>
+      </div>
+
+      <div className="stack">
+        <section className="card card-table">
+          <div className="card-header">
+            <div>
+              <div className="card-title">Historial de cajas</div>
+              <div className="card-subtitle">Aperturas, cierres y diferencias de arqueo por cobrador.</div>
+            </div>
+            <ColumnSelector
+              columns={HISTORY_COLUMNS}
+              hidden={hiddenHistoryColumns}
+              onToggle={toggleHistoryColumn}
+              onReset={resetHistoryColumns}
+            />
+          </div>
+
+          <div className="table-wrap">
+            {registers.length === 0 ? (
+              <EmptyState
+                icon={<Landmark size={20} />}
+                title="Aún no hay cajas registradas"
+                description="El historial de aperturas y cierres aparecerá aquí."
+              />
+            ) : (
+              <>
+                <table className="table">
+                  <thead>
+                    <tr>
+                      {showHistoryColumn('openedBy') && <th>Cobrador</th>}
+                      {showHistoryColumn('openedAt') && <th>Apertura</th>}
+                      {showHistoryColumn('closedAt') && <th>Cierre</th>}
+                      {showHistoryColumn('closedBy') && <th>Cerró</th>}
+                      {showHistoryColumn('openingBalance') && <th>Saldo inicial</th>}
+                      {showHistoryColumn('expectedBalance') && <th>Esperado</th>}
+                      {showHistoryColumn('countedBalance') && <th>Contado</th>}
+                      {showHistoryColumn('difference') && <th>Diferencia</th>}
+                      {showHistoryColumn('status') && <th>Estado</th>}
+                      <th aria-label="Acción" />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {historyPage.pageItems.map((item) => (
+                      <tr key={item.id}>
+                        {showHistoryColumn('openedBy') && <td className="cell-strong">{item.openedByName}</td>}
+                        {showHistoryColumn('openedAt') && <td>{dateTime(item.openedAt)}</td>}
+                        {showHistoryColumn('closedAt') && <td>{item.closedAt ? dateTime(item.closedAt) : '—'}</td>}
+                        {showHistoryColumn('closedBy') && <td>{item.closedByName ?? '—'}</td>}
+                        {showHistoryColumn('openingBalance') && (
+                          <td className="numeric">{money(item.openingBalanceCents, currency)}</td>
+                        )}
+                        {showHistoryColumn('expectedBalance') && (
+                          <td className="numeric">
+                            {item.expectedBalanceCents !== null ? money(item.expectedBalanceCents, currency) : '—'}
+                          </td>
+                        )}
+                        {showHistoryColumn('countedBalance') && (
+                          <td className="numeric">
+                            {item.countedBalanceCents !== null ? money(item.countedBalanceCents, currency) : '—'}
+                          </td>
+                        )}
+                        {showHistoryColumn('difference') && (
+                          <td
+                            className={`numeric${
+                              item.differenceCents !== null && item.differenceCents !== 0 ? ' text-danger' : ''
+                            }`}
+                          >
+                            {item.differenceCents !== null ? money(item.differenceCents, currency) : '—'}
+                          </td>
+                        )}
+                        {showHistoryColumn('status') && (
+                          <td>
+                            <Badge tone={item.status === 'open' ? 'accent' : 'neutral'}>
+                              {item.status === 'open' ? 'Abierta' : 'Cerrada'}
+                            </Badge>
+                          </td>
+                        )}
+                        <td>
+                          {selectedRegister?.id === item.id ? (
+                            <Badge tone="accent">Viendo</Badge>
+                          ) : (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              aria-label={`Ver movimientos de la caja de ${item.openedByName}`}
+                              onClick={() => setSelectedRegisterId(item.id)}
+                            >
+                              Movimientos
+                            </Button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <Pagination
+                  page={historyPage.page}
+                  totalPages={historyPage.totalPages}
+                  total={historyPage.total}
+                  pageSize={historyPage.pageSize}
+                  onPageChange={historyPage.setPage}
+                  onPageSizeChange={historyPage.setPageSize}
+                  itemLabel="cajas"
+                />
+              </>
+            )}
+          </div>
+        </section>
+
+        {selectedRegister && (
+          <section className="card card-table">
+            <div className="card-header">
+              <div>
+                <div className="card-title">Movimientos de la caja</div>
+                <div className="card-subtitle">
+                  {selectedRegister.openedByName} · {dateTime(selectedRegister.openedAt)}
+                </div>
+              </div>
+              <ColumnSelector
+                columns={MOVEMENT_COLUMNS}
+                hidden={hiddenMovementColumns}
+                onToggle={toggleMovementColumn}
+                onReset={resetMovementColumns}
+              />
+            </div>
+
+            <div className="table-wrap">
+              {movementsQuery.isLoading ? (
+                <LoadingBlock />
+              ) : (movementsQuery.data?.items.length ?? 0) === 0 ? (
+                <EmptyState
+                  icon={<ArrowDownLeft size={20} />}
+                  title="Sin movimientos"
+                  description="Esta caja no tiene movimientos registrados."
+                />
+              ) : (
+                <>
+                  <table className="table">
+                    <thead>
+                      <tr>
+                        {showMovementColumn('time') && <th>Hora</th>}
+                        {showMovementColumn('type') && <th>Tipo</th>}
+                        {showMovementColumn('category') && <th>Categoría</th>}
+                        {showMovementColumn('description') && <th>Descripción</th>}
+                        {showMovementColumn('amount') && <th>Monto</th>}
+                        {showMovementColumn('createdBy') && <th>Registró</th>}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {movementsPage.pageItems.map((movement) => (
+                        <tr key={movement.id}>
+                          {showMovementColumn('time') && <td>{dateTime(movement.createdAt)}</td>}
+                          {showMovementColumn('type') && (
+                            <td>
+                              <Badge tone={movement.direction === 'in' ? 'success' : 'danger'}>
+                                {movement.direction === 'in' ? 'Ingreso' : 'Egreso'}
+                              </Badge>
+                            </td>
+                          )}
+                          {showMovementColumn('category') && (
+                            <td>{cashCategory[movement.category] ?? movement.category}</td>
+                          )}
+                          {showMovementColumn('description') && (
+                            <td className="text-xs">{movement.description ?? '—'}</td>
+                          )}
+                          {showMovementColumn('amount') && (
+                            <td
+                              className={`numeric cell-strong ${
+                                movement.direction === 'in' ? 'text-accent' : 'text-danger'
+                              }`}
+                            >
+                              {movement.direction === 'in' ? '+' : '−'} {money(movement.amountCents, movement.currency)}
+                            </td>
+                          )}
+                          {showMovementColumn('createdBy') && (
+                            <td className="text-xs">{movement.createdByName ?? '—'}</td>
+                          )}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  <Pagination
+                    page={movementsPage.page}
+                    totalPages={movementsPage.totalPages}
+                    total={movementsPage.total}
+                    pageSize={movementsPage.pageSize}
+                    onPageChange={movementsPage.setPage}
+                    onPageSizeChange={movementsPage.setPageSize}
+                    itemLabel="movimientos"
+                  />
+                </>
+              )}
+            </div>
+          </section>
+        )}
+      </div>
+    </>
+  );
+}

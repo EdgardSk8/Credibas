@@ -30,10 +30,12 @@ cashRoutes.get('/registers', requirePermission(PERMISSIONS.cashRead), async (c) 
   const orgId = c.get('orgId') as string;
   const userId = c.get('userId') as string;
   // El cobrador solo ve su propio historial de cajas; los mandos ven todas.
+  const requested = Number(c.req.query('limit') ?? 50);
+  const limit = Number.isFinite(requested) ? Math.min(Math.max(Math.floor(requested), 1), 200) : 50;
   const registers =
     c.get('roleKey') === 'collector'
-      ? await listRegisters(db, orgId, 20, userId)
-      : await listRegisters(db, orgId);
+      ? await listRegisters(db, orgId, limit, userId)
+      : await listRegisters(db, orgId, limit);
   return c.json({ items: registers.map(mapRegister) });
 });
 
@@ -53,7 +55,7 @@ cashRoutes.get('/registers/current', requirePermission(PERMISSIONS.cashRead), as
   });
 });
 
-cashRoutes.post('/registers/open', requirePermission(PERMISSIONS.cashClose), async (c) => {
+cashRoutes.post('/registers/open', requirePermission(PERMISSIONS.cashWrite), async (c) => {
   const db = dbFrom(c.env.DB);
   const orgId = c.get('orgId') as string;
   const userId = c.get('userId') as string;
@@ -102,9 +104,8 @@ cashRoutes.post('/registers/:id/close', requirePermission(PERMISSIONS.cashClose)
 
   const register = await getRegister(db, orgId, registerId);
   if (!register) throw AppError.notFound('Caja no encontrada');
-  // El cobrador solo puede cerrar su propia caja; admin/supervisor pueden cerrar cualquiera.
-  if (c.get('roleKey') === 'collector' && register.opened_by !== userId) {
-    throw AppError.notFound('Caja no encontrada');
+  if (c.get('roleKey') === 'collector') {
+    throw AppError.forbidden('El arqueo de la caja lo confirma el propietario o un administrador.');
   }
   if (register.status === 'closed') throw AppError.conflict('Esta caja ya está cerrada');
 

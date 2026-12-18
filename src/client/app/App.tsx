@@ -33,6 +33,9 @@ const CollectionsPage = lazy(() =>
   import('../modules/collections/CollectionsPage').then((m) => ({ default: m.CollectionsPage })),
 );
 const CashPage = lazy(() => import('../modules/cash/CashPage').then((m) => ({ default: m.CashPage })));
+const CashHistoryPage = lazy(() =>
+  import('../modules/cash/CashHistoryPage').then((m) => ({ default: m.CashHistoryPage })),
+);
 const ReportsPage = lazy(() => import('../modules/reports/ReportsPage').then((m) => ({ default: m.ReportsPage })));
 const SettingsPage = lazy(() => import('../modules/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 const SubscriptionPage = lazy(() =>
@@ -146,6 +149,7 @@ export function App() {
         <Route path="pagos" element={<PaymentsPage />} />
         <Route path="cobros" element={<CollectionsPage />} />
         <Route path="caja" element={<CashPage />} />
+        <Route path="caja/historial" element={<CashHistoryPage />} />
         <Route path="reportes" element={<ReportsPage />} />
         <Route path="configuracion" element={<SettingsPage />} />
         <Route path="suscripcion" element={<SubscriptionPage />} />

@@ -125,7 +125,15 @@ describe('caja independiente por cobrador', () => {
       ip: '10.4.0.11',
       body: { countedBalanceCents: 0, notes: null },
     });
-    expect(foreignClose.status).toBe(404);
+    expect(foreignClose.status).toBe(403);
+
+    // Tampoco puede arquear su propia caja: eso lo confirma el propietario o un mando.
+    const ownClose = await call('POST', `/api/cash/registers/${collectorRegisterId}/close`, {
+      cookie: collector,
+      ip: '10.4.0.11',
+      body: { countedBalanceCents: 0, notes: null },
+    });
+    expect(ownClose.status).toBe(403);
 
     const foreignMovement = await call('POST', `/api/cash/registers/${ownerRegisterId}/movements`, {
       cookie: collector,

@@ -1,6 +1,7 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDownLeft, Landmark, Lock, Plus } from 'lucide-react';
+import { ArrowDownLeft, History, Landmark, Lock, Plus } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { ColumnSelector } from '../../components/ui/ColumnSelector';
 import { FieldHint, Input, Select, Textarea } from '../../components/ui/Field';
@@ -27,20 +28,7 @@ const MOVEMENT_COLUMNS = [
   { key: 'createdBy', label: 'Registró' },
 ] as const;
 
-const HISTORY_COLUMNS = [
-  { key: 'openedBy', label: 'Cobrador' },
-  { key: 'openedAt', label: 'Fecha de apertura' },
-  { key: 'closedAt', label: 'Fecha de cierre' },
-  { key: 'closedBy', label: 'Cerró' },
-  { key: 'openingBalance', label: 'Saldo de apertura' },
-  { key: 'expectedBalance', label: 'Esperado' },
-  { key: 'countedBalance', label: 'Contado' },
-  { key: 'difference', label: 'Diferencia' },
-  { key: 'status', label: 'Estado' },
-] as const;
-
 const HIDDEN_COLUMNS_KEY = 'credibas.cash.hiddenColumns';
-const HISTORY_HIDDEN_COLUMNS_KEY = 'credibas.cash.historyHiddenColumns';
 
 export function CashPage() {
   const { activeMembership, hasPermission } = useAuth();
@@ -49,12 +37,6 @@ export function CashPage() {
   const toast = useToast();
   const { hidden: hiddenColumns, isVisible: showColumn, toggle: toggleColumn, reset: resetColumns } =
     useHiddenColumns(HIDDEN_COLUMNS_KEY, MOVEMENT_COLUMNS);
-  const {
-    hidden: hiddenHistoryColumns,
-    isVisible: showHistoryColumn,
-    toggle: toggleHistoryColumn,
-    reset: resetHistoryColumns,
-  } = useHiddenColumns(HISTORY_HIDDEN_COLUMNS_KEY, HISTORY_COLUMNS);
 
   const [openModal, setOpenModal] = useState(false);
   const [closeModal, setCloseModal] = useState(false);
@@ -74,11 +56,6 @@ export function CashPage() {
       ),
   });
 
-  const historyQuery = useQuery({
-    queryKey: ['cash-registers'],
-    queryFn: () => api.get<{ items: CashRegisterSummary[] }>('/api/cash/registers'),
-  });
-
   const ownRegister = currentQuery.data?.register ?? null;
   const openRegisters = currentQuery.data?.openRegisters ?? [];
   const isCollector = activeMembership?.role === 'collector';
@@ -93,11 +70,9 @@ export function CashPage() {
   });
 
   const movementsPage = usePagination(movementsQuery.data?.items ?? []);
-  const historyPage = usePagination(historyQuery.data?.items ?? []);
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['cash-current'] });
-    void queryClient.invalidateQueries({ queryKey: ['cash-registers'] });
     void queryClient.invalidateQueries({ queryKey: ['cash-movements'] });
   };
 
@@ -179,7 +154,11 @@ export function CashPage() {
     <>
       <div className="toolbar toolbar--records toolbar--cash">
         <div className="toolbar-end">
-          {!ownRegister && hasPermission(PERMISSIONS.cashClose) && (
+          <Link to="/app/caja/historial" className="btn btn-secondary">
+            <History size={16} />
+            <span>Historial</span>
+          </Link>
+          {!ownRegister && hasPermission(PERMISSIONS.cashWrite) && (
             <Button variant="primary" icon={<Landmark size={16} />} onClick={() => setOpenModal(true)}>
               Abrir caja
             </Button>
@@ -257,7 +236,7 @@ export function CashPage() {
               title="No hay caja abierta"
               description="Abre la caja al iniciar el día para registrar cobros en efectivo y egresos."
               action={
-                hasPermission(PERMISSIONS.cashClose) ? (
+                hasPermission(PERMISSIONS.cashWrite) ? (
                   <Button variant="primary" icon={<Landmark size={16} />} onClick={() => setOpenModal(true)}>
                     Abrir caja
                   </Button>
@@ -380,97 +359,6 @@ export function CashPage() {
             </section>
           </>
         )}
-
-        <section className="card card-table">
-          <div className="card-header">
-            <div>
-              <div className="card-title">Historial de cajas</div>
-              <div className="card-subtitle">Aperturas, cierres y diferencias de arqueo.</div>
-            </div>
-            <ColumnSelector
-              columns={HISTORY_COLUMNS}
-              hidden={hiddenHistoryColumns}
-              onToggle={toggleHistoryColumn}
-              onReset={resetHistoryColumns}
-            />
-          </div>
-
-          <div className="table-wrap">
-            {(historyQuery.data?.items.length ?? 0) === 0 ? (
-              <EmptyState
-                icon={<Landmark size={20} />}
-                title="Aún no hay cajas registradas"
-                description="El historial de aperturas y cierres aparecerá aquí."
-              />
-            ) : (
-              <>
-                <table className="table">
-                  <thead>
-                    <tr>
-                      {showHistoryColumn('openedBy') && <th>Cobrador</th>}
-                      {showHistoryColumn('openedAt') && <th>Apertura</th>}
-                      {showHistoryColumn('closedAt') && <th>Cierre</th>}
-                      {showHistoryColumn('closedBy') && <th>Cerró</th>}
-                      {showHistoryColumn('openingBalance') && <th>Saldo inicial</th>}
-                      {showHistoryColumn('expectedBalance') && <th>Esperado</th>}
-                      {showHistoryColumn('countedBalance') && <th>Contado</th>}
-                      {showHistoryColumn('difference') && <th>Diferencia</th>}
-                      {showHistoryColumn('status') && <th>Estado</th>}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {historyPage.pageItems.map((item) => (
-                      <tr key={item.id}>
-                        {showHistoryColumn('openedBy') && <td className="cell-strong">{item.openedByName}</td>}
-                        {showHistoryColumn('openedAt') && <td>{dateTime(item.openedAt)}</td>}
-                        {showHistoryColumn('closedAt') && <td>{item.closedAt ? dateTime(item.closedAt) : '—'}</td>}
-                        {showHistoryColumn('closedBy') && <td>{item.closedByName ?? '—'}</td>}
-                        {showHistoryColumn('openingBalance') && (
-                          <td className="numeric">{money(item.openingBalanceCents, currency)}</td>
-                        )}
-                        {showHistoryColumn('expectedBalance') && (
-                          <td className="numeric">
-                            {item.expectedBalanceCents !== null ? money(item.expectedBalanceCents, currency) : '—'}
-                          </td>
-                        )}
-                        {showHistoryColumn('countedBalance') && (
-                          <td className="numeric">
-                            {item.countedBalanceCents !== null ? money(item.countedBalanceCents, currency) : '—'}
-                          </td>
-                        )}
-                        {showHistoryColumn('difference') && (
-                          <td
-                            className={`numeric${
-                              item.differenceCents !== null && item.differenceCents !== 0 ? ' text-danger' : ''
-                            }`}
-                          >
-                            {item.differenceCents !== null ? money(item.differenceCents, currency) : '—'}
-                          </td>
-                        )}
-                        {showHistoryColumn('status') && (
-                          <td>
-                            <Badge tone={item.status === 'open' ? 'accent' : 'neutral'}>
-                              {item.status === 'open' ? 'Abierta' : 'Cerrada'}
-                            </Badge>
-                          </td>
-                        )}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                <Pagination
-                  page={historyPage.page}
-                  totalPages={historyPage.totalPages}
-                  total={historyPage.total}
-                  pageSize={historyPage.pageSize}
-                  onPageChange={historyPage.setPage}
-                  onPageSizeChange={historyPage.setPageSize}
-                  itemLabel="cajas"
-                />
-              </>
-            )}
-          </div>
-        </section>
       </div>
       <Modal
         open={openModal}

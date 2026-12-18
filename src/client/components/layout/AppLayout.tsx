@@ -25,6 +25,7 @@ import {
   Moon,
   Sparkles,
   Layers,
+  History,
 } from 'lucide-react';
 import { Logo, LogoMark } from '../brand/Logo';
 import { Button } from '../ui/Button';
@@ -96,6 +97,7 @@ const pageTitles: Array<{ match: RegExp; title: string }> = [
   { match: /^\/app\/cuotas$/, title: 'Cuotas' },
   { match: /^\/app\/pagos$/, title: 'Pagos' },
   { match: /^\/app\/cobros$/, title: 'Gestión de cobros' },
+  { match: /^\/app\/caja\/historial$/, title: 'Historial de cajas' },
   { match: /^\/app\/caja$/, title: 'Caja' },
   { match: /^\/app\/reportes$/, title: 'Reportes' },
   { match: /^\/app\/configuracion$/, title: 'Configuración' },
@@ -166,7 +168,14 @@ export function AppLayout() {
           { to: '/app/cuotas', label: 'Cuotas', icon: CalendarClock, permission: PERMISSIONS.loansRead, module: null },
           { to: '/app/pagos', label: 'Pagos', icon: BadgeDollarSign, permission: PERMISSIONS.paymentsRead, module: null },
           { to: '/app/cobros', label: 'Cobros', icon: ListChecks, permission: PERMISSIONS.collectionsRead, module: 'collections' },
-          { to: '/app/caja', label: 'Caja', icon: Landmark, permission: PERMISSIONS.cashRead, module: 'cash' },
+          { to: '/app/caja', label: 'Caja', icon: Landmark, permission: PERMISSIONS.cashRead, module: 'cash', end: true },
+          {
+            to: '/app/caja/historial',
+            label: 'Historial de cajas',
+            icon: History,
+            permission: PERMISSIONS.cashRead,
+            module: 'cash',
+          },
           { to: '/app/reportes', label: 'Reportes', icon: BarChart3, permission: PERMISSIONS.reportsRead, module: 'reports' },
           { to: '/app/simulador', label: 'Simulador', icon: Calculator, permission: PERMISSIONS.loansRead, module: null },
         ],
