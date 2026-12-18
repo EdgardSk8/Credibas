@@ -1,18 +1,21 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, History, Landmark, Lock, Plus } from 'lucide-react';
+import { CheckCircle2, HandCoins, History, Landmark, Lock, Plus } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { FieldHint, Input, Select, Textarea } from '../../components/ui/Field';
 import { Badge } from '../../components/ui/Badge';
 import { EmptyState, LoadingBlock } from '../../components/ui/EmptyState';
 import { Modal } from '../../components/ui/Modal';
+import { Pagination } from '../../components/ui/Pagination';
+import { usePagination } from '../../hooks/usePagination';
 import { api, errorMessage } from '../../lib/api';
 import { dateShort, dateTime, money, currencyLabel } from '../../lib/format';
+import { paymentMethod } from '../../lib/status';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../components/ui/Toasts';
 import { PERMISSIONS } from '@shared/rbac';
-import type { CashRegisterSummary } from '@shared/types';
+import type { CashMovementSummary, CashRegisterSummary } from '@shared/types';
 
 export function CashPage() {
   const { me, activeMembership, hasPermission } = useAuth();
@@ -50,6 +53,16 @@ export function CashPage() {
   const canMove = Boolean(register && register.status === 'open' && isOwnRegister && hasPermission(PERMISSIONS.cashWrite));
   const canClose = Boolean(register && register.status === 'open' && isOwnRegister && hasPermission(PERMISSIONS.cashWrite));
   const canArq = isClosedPending && hasPermission(PERMISSIONS.cashClose) && !isCollector;
+
+  const movementsQuery = useQuery({
+    queryKey: ['cash-movements', register?.id],
+    queryFn: () => api.get<{ items: CashMovementSummary[] }>(`/api/cash/registers/${register?.id}/movements`),
+    enabled: Boolean(register?.id),
+  });
+  const clientPayments = (movementsQuery.data?.items ?? []).filter(
+    (item) => item.direction === 'in' && item.sourceType === 'payment' && item.clientName,
+  );
+  const paymentsPage = usePagination(clientPayments);
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['cash-current'] });
@@ -154,6 +167,41 @@ export function CashPage() {
   return (
     <>
       <div className="stack">
+        {register && (
+          <section className="card">
+            <div className="summary-strip summary-strip--plain summary-strip--compact">
+              <div className="stat stat-accent">
+                <span className="stat-label">{register.status === 'open' ? 'Saldo en caja' : 'Saldo esperado'}</span>
+                <strong className="stat-value">{money(register.balanceCents, currency)}</strong>
+                <span className="stat-meta">Apertura: {money(register.openingBalanceCents, currency)}</span>
+              </div>
+              <div className="stat">
+                <span className="stat-label">Ingresos</span>
+                <strong className="stat-value text-accent">{money(register.incomeCents, currency)}</strong>
+                <span className="stat-meta">Cobros y abonos</span>
+              </div>
+              <div className="stat">
+                <span className="stat-label">Egresos</span>
+                <strong className="stat-value text-danger">{money(register.expenseCents, currency)}</strong>
+                <span className="stat-meta">Desembolsos y gastos</span>
+              </div>
+              <div className="stat">
+                <span className="stat-label">{register.status === 'open' ? 'Abierta desde' : 'Caja cerrada'}</span>
+                <strong className="stat-value">
+                  {register.status === 'open'
+                    ? dateShort(register.openedAt)
+                    : register.closedAt
+                      ? dateShort(register.closedAt)
+                      : '—'}
+                </strong>
+                <span className="stat-meta">
+                  {register.status === 'open' ? register.openedByName : register.closedByName ?? register.openedByName}
+                </span>
+              </div>
+            </div>
+          </section>
+        )}
+
         <section className="card card-table">
           <div className="card-header">
             <div>
@@ -249,36 +297,65 @@ export function CashPage() {
         </section>
 
         {register && (
-          <section className="card">
-            <div className="summary-strip summary-strip--plain summary-strip--compact">
-              <div className="stat stat-accent">
-                <span className="stat-label">{register.status === 'open' ? 'Saldo en caja' : 'Saldo esperado'}</span>
-                <strong className="stat-value">{money(register.balanceCents, currency)}</strong>
-                <span className="stat-meta">Apertura: {money(register.openingBalanceCents, currency)}</span>
+          <section className="card card-table">
+            <div className="card-header">
+              <div>
+                <div className="card-title">Clientes que le pagaron a {register.openedByName}</div>
+                <div className="card-subtitle">Cobros en efectivo de clientes registrados en esta caja.</div>
               </div>
-              <div className="stat">
-                <span className="stat-label">Ingresos</span>
-                <strong className="stat-value text-accent">{money(register.incomeCents, currency)}</strong>
-                <span className="stat-meta">Cobros y abonos</span>
-              </div>
-              <div className="stat">
-                <span className="stat-label">Egresos</span>
-                <strong className="stat-value text-danger">{money(register.expenseCents, currency)}</strong>
-                <span className="stat-meta">Desembolsos y gastos</span>
-              </div>
-              <div className="stat">
-                <span className="stat-label">{register.status === 'open' ? 'Abierta desde' : 'Caja cerrada'}</span>
-                <strong className="stat-value">
-                  {register.status === 'open'
-                    ? dateShort(register.openedAt)
-                    : register.closedAt
-                      ? dateShort(register.closedAt)
-                      : '—'}
-                </strong>
-                <span className="stat-meta">
-                  {register.status === 'open' ? register.openedByName : register.closedByName ?? register.openedByName}
-                </span>
-              </div>
+            </div>
+            <div className="table-wrap">
+              {movementsQuery.isLoading ? (
+                <LoadingBlock />
+              ) : clientPayments.length === 0 ? (
+                <EmptyState
+                  icon={<HandCoins size={20} />}
+                  title="Sin cobros de clientes"
+                  description="Los pagos en efectivo de clientes aparecerán aquí con su hora, préstamo y monto."
+                />
+              ) : (
+                <>
+                  <table className="table">
+                    <thead>
+                      <tr>
+                        <th>Cliente</th>
+                        <th>Préstamo</th>
+                        <th>Hora</th>
+                        <th>Método</th>
+                        <th>Referencia</th>
+                        <th>Monto</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {paymentsPage.pageItems.map((payment) => (
+                        <tr key={payment.id}>
+                          <td className="cell-strong">{payment.clientName ?? '—'}</td>
+                          <td>{payment.loanCode ?? '—'}</td>
+                          <td>{dateTime(payment.createdAt)}</td>
+                          <td>
+                            {payment.paymentMethod
+                              ? paymentMethod[payment.paymentMethod] ?? payment.paymentMethod
+                              : '—'}
+                          </td>
+                          <td className="text-xs">{payment.paymentReference ?? '—'}</td>
+                          <td className="numeric cell-strong text-accent">
+                            + {money(payment.amountCents, payment.currency)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  <Pagination
+                    page={paymentsPage.page}
+                    totalPages={paymentsPage.totalPages}
+                    total={paymentsPage.total}
+                    pageSize={paymentsPage.pageSize}
+                    onPageChange={paymentsPage.setPage}
+                    onPageSizeChange={paymentsPage.setPageSize}
+                    itemLabel="cobros"
+                  />
+                </>
+              )}
             </div>
           </section>
         )}
