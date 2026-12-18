@@ -165,7 +165,7 @@ export function ClientFormModal({ open, onClose, onSaved, client }: ClientFormMo
       open={open}
       onClose={onClose}
       title={client ? 'Editar cliente' : 'Nuevo cliente'}
-      subtitle={client ? client.code : 'Registra los datos básicos para iniciar su expediente.'}
+      subtitle={client ? client.code : undefined}
       size="lg"
       footer={
         <>
@@ -228,7 +228,6 @@ export function ClientFormModal({ open, onClose, onSaved, client }: ClientFormMo
 
         <div className="field-grid">
           <PhoneField
-            label="Teléfono"
             value={form.phone}
             onChange={(phone) => setForm({ ...form, phone })}
           />

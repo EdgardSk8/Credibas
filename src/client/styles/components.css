@@ -483,28 +483,39 @@
   gap: var(--space-3) var(--space-4);
 }
 
-/* Teléfono con prefijo: primero el país, luego el número formateado. */
+/* Teléfono con prefijo: país y número, cada uno con su etiqueta. */
 .phone-field {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   gap: 0.3rem;
   min-width: 0;
 }
 
-.phone-field > .select {
+.phone-field-col {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.phone-field-col-country {
   flex: 0 0 116px;
   width: 116px;
-  min-width: 0;
-  font-family: 'Twemoji Country Flags', var(--font-sans);
 }
 
-.phone-field > .select option {
-  font-family: 'Twemoji Country Flags', var(--font-sans);
-}
-
-.phone-field > .input {
+.phone-field-col-number {
   flex: 1 1 auto;
   min-width: 0;
+}
+
+.phone-field-col > .select,
+.phone-field-col > .input {
+  width: 100%;
+  min-width: 0;
+}
+
+.phone-field .select,
+.phone-field .select option {
+  font-family: 'Twemoji Country Flags', var(--font-sans);
 }
 
 /* Identificación con la casilla de cédula nicaragüense al lado del campo. */
@@ -2571,7 +2582,7 @@ a.card .card-subtitle {
     font-size: var(--text-xs);
   }
 
-  .phone-field > .select {
+  .phone-field-col-country {
     flex-basis: 110px;
     width: 110px;
   }
@@ -2594,7 +2605,7 @@ a.card .card-subtitle {
     align-items: stretch;
   }
 
-  .phone-field > .select {
+  .phone-field-col-country {
     flex-basis: auto;
     width: 100%;
   }
