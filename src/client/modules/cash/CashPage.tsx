@@ -322,7 +322,6 @@ export function CashPage() {
                         <th>Préstamo</th>
                         <th>Hora</th>
                         <th>Método</th>
-                        <th>Referencia</th>
                         <th>Monto</th>
                       </tr>
                     </thead>
@@ -337,7 +336,6 @@ export function CashPage() {
                               ? paymentMethod[payment.paymentMethod] ?? payment.paymentMethod
                               : '—'}
                           </td>
-                          <td className="text-xs">{payment.paymentReference ?? '—'}</td>
                           <td className="numeric cell-strong text-accent">
                             + {money(payment.amountCents, payment.currency)}
                           </td>
