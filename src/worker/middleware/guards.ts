@@ -94,8 +94,24 @@ export const requireWritableSubscription = createMiddleware<AppEnv>(async (c, ne
 });
 
 /**
- * La demo pública es de solo lectura: se permiten GET/HEAD y cerrar sesión.
- * Cualquier otra escritura se rechaza en el servidor, no solo en la interfaz.
+ * Rutas de acceso que una sesión de demo sí puede usar: permiten iniciar
+ * sesión con una cuenta real (lo que reemplaza la cookie de demo), crear una
+ * cuenta o recuperar la contraseña sin tocar datos de negocio.
+ */
+const DEMO_ALLOWED_AUTH_PATHS = new Set([
+  '/api/auth/login',
+  '/api/auth/logout',
+  '/api/auth/register',
+  '/api/auth/forgot-password',
+  '/api/auth/reset-password',
+  '/api/auth/verify-email-code',
+  '/api/auth/resend-verification',
+]);
+
+/**
+ * La demo pública es de solo lectura: se permiten GET/HEAD, cerrar sesión,
+ * volver a pedir la demo y las rutas de acceso. Cualquier otra escritura se
+ * rechaza en el servidor, no solo en la interfaz.
  */
 export const blockDemoWrites = createMiddleware<AppEnv>(async (c, next) => {
   const method = c.req.method.toUpperCase();
@@ -107,12 +123,13 @@ export const blockDemoWrites = createMiddleware<AppEnv>(async (c, next) => {
     await next();
     return;
   }
-  if (new URL(c.req.url).pathname === '/api/auth/logout') {
+  const path = new URL(c.req.url).pathname;
+  if (DEMO_ALLOWED_AUTH_PATHS.has(path)) {
     await next();
     return;
   }
   // Volver a pedir la demo solo renueva la sesión de solo lectura.
-  if (new URL(c.req.url).pathname === '/api/public/demo') {
+  if (path === '/api/public/demo') {
     await next();
     return;
   }

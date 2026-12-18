@@ -12,9 +12,11 @@ sin crear cuenta. Se abre desde el botón **Ver demo** de la portada.
 3. La sesión entra directamente al panel con todos los datos de la demo.
 
 **La demo es de solo lectura.** El middleware `blockDemoWrites` rechaza cualquier
-método distinto de `GET`/`HEAD` con el código `demo_read_only`, excepto cerrar sesión
-y volver a pedir la demo. La restricción se aplica en el servidor, no solo en la
-interfaz. Además, una sesión de demo nunca entra al panel de plataforma (`/admin`).
+método distinto de `GET`/`HEAD` con el código `demo_read_only`, excepto cerrar sesión,
+volver a pedir la demo y las rutas de acceso (`login`, `register`, recuperación de
+contraseña y verificación de correo), para que el visitante pueda entrar con su cuenta
+real. La restricción se aplica en el servidor, no solo en la interfaz. Además, una
+sesión de demo nunca entra al panel de plataforma (`/admin`).
 
 ## Cuentas
 

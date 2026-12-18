@@ -93,4 +93,48 @@ describe('demo pública', () => {
     const admin = await call('GET', '/api/admin/overview', cookie);
     expect(admin.status).toBe(404);
   });
+
+  it('permite iniciar sesión con una cuenta real desde la demo', async () => {
+    await seedDemoOrg();
+
+    const session = await call('POST', '/api/public/demo');
+    const cookie = (session.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
+
+    const login = await app.fetch(
+      new Request(`${BASE}/api/auth/login`, {
+        method: 'POST',
+        headers: {
+          accept: 'application/json',
+          'content-type': 'application/json',
+          cookie,
+          'cf-connecting-ip': '10.9.9.9',
+        },
+        body: JSON.stringify({ email: 'nadie@demo.test', password: 'Clave1234' }),
+      }),
+      env as unknown as Env,
+      { waitUntil: () => undefined, passThroughOnException: () => undefined } as never,
+    );
+
+    // La petición llega al login: credenciales inválidas (401), no demo_read_only (403).
+    expect(login.status).toBe(401);
+    const body = (await login.json()) as { error: { code: string } };
+    expect(body.error.code).not.toBe('demo_read_only');
+
+    // Las escrituras de la cuenta siguen bloqueadas en la sesión de demo.
+    const changePassword = await app.fetch(
+      new Request(`${BASE}/api/auth/change-password`, {
+        method: 'POST',
+        headers: {
+          accept: 'application/json',
+          'content-type': 'application/json',
+          cookie,
+          'cf-connecting-ip': '10.9.9.9',
+        },
+        body: JSON.stringify({ currentPassword: 'x', newPassword: 'Clave1234' }),
+      }),
+      env as unknown as Env,
+      { waitUntil: () => undefined, passThroughOnException: () => undefined } as never,
+    );
+    expect(changePassword.status).toBe(403);
+  });
 });
