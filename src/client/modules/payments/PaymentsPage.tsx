@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BadgeDollarSign, Download, Eye, RefreshCcw, Search } from 'lucide-react';
+import { BadgeDollarSign, Download, Eye, Layers, RefreshCcw, Search, StickyNote, User } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { ColumnSelector } from '../../components/ui/ColumnSelector';
 import { Input, Textarea } from '../../components/ui/Field';
@@ -11,6 +11,7 @@ import { Pagination } from '../../components/ui/Pagination';
 import { TABLE_PAGE_SIZE, usePagination } from '../../hooks/usePagination';
 import { Modal } from '../../components/ui/Modal';
 import { PaymentModal } from './PaymentModal';
+import { useClientDetailModal } from '../clients/ClientDetailModal';
 import { api, buildQuery, errorMessage } from '../../lib/api';
 import { dateShort, money } from '../../lib/format';
 import { paymentMethod, paymentStatus } from '../../lib/status';
@@ -37,10 +38,80 @@ const PAYMENT_COLUMNS = [
 
 const HIDDEN_COLUMNS_KEY = 'credibas.payments.hiddenColumns';
 
+/** Tarjeta reutilizable con la información del usuario y del pago. */
+function PaymentUserInfoCard({
+  payment,
+  onOpenUser,
+}: {
+  payment: PaymentSummary;
+  onOpenUser: () => void;
+}) {
+  return (
+    <section className="client-detail-card">
+      <div className="client-detail-card-head">
+        <h3 className="client-detail-title">
+          <User size={14} /> Información del usuario
+        </h3>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="btn-badge"
+          icon={<User size={14} />}
+          onClick={onOpenUser}
+        >
+          Ver usuario
+        </Button>
+      </div>
+      <dl className="client-detail-meta">
+        <div>
+          <dt>Préstamo</dt>
+          <dd>{payment.loanCode}</dd>
+        </div>
+        <div>
+          <dt>Usuario</dt>
+          <dd>{payment.clientName}</dd>
+        </div>
+        <div>
+          <dt>Dirección</dt>
+          <dd>{payment.clientAddress || '—'}</dd>
+        </div>
+        <div>
+          <dt>Cobrado por</dt>
+          <dd>{payment.createdByName || '—'}</dd>
+        </div>
+      </dl>
+    </section>
+  );
+}
+
+/** Filas de la distribución del pago (cuotas afectadas). */
+function PaymentAllocationRows({
+  payment,
+  allocations,
+}: {
+  payment: PaymentSummary;
+  allocations: PaymentSummary['allocations'];
+}) {
+  return (
+    <>
+      {allocations.map((allocation, index) => (
+        <tr key={`${allocation.installmentId}-${index}`}>
+          <td>#{allocation.installmentNumber || '—'}</td>
+          <td className="numeric">{money(allocation.lateFeeCents, payment.currency)}</td>
+          <td className="numeric">{money(allocation.interestCents, payment.currency)}</td>
+          <td className="numeric">{money(allocation.principalCents, payment.currency)}</td>
+          <td className="numeric">{money(allocation.feeCents, payment.currency)}</td>
+        </tr>
+      ))}
+    </>
+  );
+}
+
 export function PaymentsPage() {
   const { hasPermission } = useAuth();
   const queryClient = useQueryClient();
   const toast = useToast();
+  const { openClientDetail } = useClientDetailModal();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [search, setSearch] = useState('');
@@ -88,6 +159,14 @@ export function PaymentsPage() {
     queryFn: () => api.get<PaymentDetailResponse>(`/api/payments/${detailId}`),
     enabled: Boolean(detailId),
   });
+
+  const reverseQuery = useQuery({
+    queryKey: ['payment', reverseId],
+    queryFn: () => api.get<PaymentDetailResponse>(`/api/payments/${reverseId}`),
+    enabled: Boolean(reverseId),
+  });
+
+  const reversePayment = reverseQuery.data?.payment;
 
   const allocationsPage = usePagination(detailQuery.data?.payment?.allocations ?? []);
 
@@ -291,80 +370,130 @@ export function PaymentsPage() {
 
       <PaymentModal open={newOpen} onClose={() => setNewOpen(false)} onSaved={refresh} />
 
-      <Modal
-        open={Boolean(detailId)}
-        onClose={() => setDetailId(null)}
-        title="Detalle del pago"
-        subtitle={detailPayment ? `${detailPayment.loanCode} · ${detailPayment.clientName}` : undefined}
-        size="lg"
-      >
+      <Modal open={Boolean(detailId)} onClose={() => setDetailId(null)} title="Detalle del pago" size="xl">
         {detailQuery.isLoading || !detailPayment ? (
           <p className="field-hint">Cargando detalle…</p>
         ) : (
-          <div className="stack">
-            <div className="summary-strip" style={{ marginBottom: 0 }}>
-              <div className="stat">
-                <span className="stat-label">Monto</span>
-                <span className="stat-value text-lg">
-                  {money(detailPayment.amountCents, detailPayment.currency)}
-                </span>
-              </div>
-              <div className="stat">
-                <span className="stat-label">Método</span>
-                <span className="stat-value text-lg">
-                  {paymentMethod[detailPayment.method]}
-                </span>
-              </div>
-              <div className="stat">
-                <span className="stat-label">Fecha</span>
-                <span className="stat-value text-lg">
-                  {dateShort(detailPayment.paidAt)}
-                </span>
-              </div>
-              <div className="stat">
-                <span className="stat-label">Estado</span>
-                <span className="stat-value text-lg">
-                  <StatusBadge map={paymentStatus} value={detailPayment.status} />
-                </span>
-              </div>
-            </div>
+          <div className="client-detail">
+            <PaymentUserInfoCard
+              payment={detailPayment}
+              onOpenUser={() => {
+                setDetailId(null);
+                openClientDetail(detailPayment.clientId);
+              }}
+            />
 
-            <div className="table-wrap" style={{ border: 0 }}>
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>Cuota</th>
-                    <th>Mora</th>
-                    <th>Interés</th>
-                    <th>Capital</th>
-                    <th>Comisión</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {allocationsPage.pageItems.map((allocation, index) => (
-                    <tr key={`${allocation.installmentId}-${index}`}>
-                      <td>#{allocation.installmentNumber || '—'}</td>
-                      <td className="numeric">{money(allocation.lateFeeCents, detailPayment.currency)}</td>
-                      <td className="numeric">{money(allocation.interestCents, detailPayment.currency)}</td>
-                      <td className="numeric">{money(allocation.principalCents, detailPayment.currency)}</td>
-                      <td className="numeric">{money(allocation.feeCents, detailPayment.currency)}</td>
+            <section className="client-detail-card">
+              <h3 className="client-detail-title">
+                <BadgeDollarSign size={14} /> Resumen del pago
+              </h3>
+              <div className="totals-grid">
+                <div className="stat total-tile total-tile--accent">
+                  <span className="stat-label">Monto</span>
+                  <span className="stat-value text-lg">
+                    {money(detailPayment.amountCents, detailPayment.currency)}
+                  </span>
+                </div>
+                <div className="stat total-tile total-tile--info">
+                  <span className="stat-label">Método</span>
+                  <span className="stat-value text-lg">
+                    {paymentMethod[detailPayment.method]}
+                  </span>
+                </div>
+                <div className="stat total-tile total-tile--neutral">
+                  <span className="stat-label">Fecha</span>
+                  <span className="stat-value text-lg">
+                    {dateShort(detailPayment.paidAt)}
+                  </span>
+                </div>
+                <div
+                  className={`stat total-tile total-tile--${
+                    detailPayment.status === 'confirmed' ? 'success' : 'danger'
+                  }`}
+                >
+                  <span className="stat-label">Estado</span>
+                  <span className="stat-value text-lg">
+                    <StatusBadge map={paymentStatus} value={detailPayment.status} />
+                  </span>
+                </div>
+              </div>
+            </section>
+
+            <section className="client-detail-card">
+              <h3 className="client-detail-title">
+                <Layers size={14} /> Distribución del pago
+              </h3>
+              <div className="table-wrap table-wrap--plain">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Cuota</th>
+                      <th>Mora</th>
+                      <th>Interés</th>
+                      <th>Capital</th>
+                      <th>Comisión</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-              <Pagination
-                page={allocationsPage.page}
-                totalPages={allocationsPage.totalPages}
-                total={allocationsPage.total}
-                pageSize={allocationsPage.pageSize}
-                onPageChange={allocationsPage.setPage}
-                onPageSizeChange={allocationsPage.setPageSize}
-                itemLabel="cuotas"
-              />
-            </div>
+                  </thead>
+                  <tbody>
+                    <PaymentAllocationRows payment={detailPayment} allocations={allocationsPage.pageItems} />
+                  </tbody>
+                </table>
+                <Pagination
+                  page={allocationsPage.page}
+                  totalPages={allocationsPage.totalPages}
+                  total={allocationsPage.total}
+                  pageSize={allocationsPage.pageSize}
+                  onPageChange={allocationsPage.setPage}
+                  onPageSizeChange={allocationsPage.setPageSize}
+                  itemLabel="cuotas"
+                />
+              </div>
+            </section>
 
-            {detailPayment.notes && <p className="field-hint">Notas: {detailPayment.notes}</p>}
-            {detailPayment.reference && <p className="field-hint">Referencia: {detailPayment.reference}</p>}
+            <section className="client-detail-card">
+              <h3 className="client-detail-title">
+                <StickyNote size={14} /> Notas y referencia
+              </h3>
+              {detailPayment.notes || detailPayment.reference || detailPayment.referenceImageUrl ? (
+                <dl className="client-detail-meta">
+                  {detailPayment.notes && (
+                    <div>
+                      <dt>Notas</dt>
+                      <dd>{detailPayment.notes}</dd>
+                    </div>
+                  )}
+                  {detailPayment.reference && (
+                    <div>
+                      <dt>Referencia</dt>
+                      <dd>{detailPayment.reference}</dd>
+                    </div>
+                  )}
+                  {detailPayment.referenceImageUrl && (
+                    <div>
+                      <dt>Comprobante</dt>
+                      <dd>
+                        <a
+                          className="payment-receipt-link"
+                          href={detailPayment.referenceImageUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          title="Abrir imagen del comprobante"
+                        >
+                          <img
+                            className="payment-receipt-thumb"
+                            src={detailPayment.referenceImageUrl}
+                            alt="Comprobante del pago"
+                            loading="lazy"
+                          />
+                        </a>
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+              ) : (
+                <p className="field-hint">Sin notas ni referencia.</p>
+              )}
+            </section>
           </div>
         )}
       </Modal>
@@ -377,6 +506,7 @@ export function PaymentsPage() {
         }}
         title="Revertir pago"
         subtitle="Se restará de las cuotas y quedará registrado en auditoría."
+        size="xl"
         footer={
           <>
             <Button
@@ -388,19 +518,75 @@ export function PaymentsPage() {
             >
               Cerrar
             </Button>
-            <Button variant="danger" onClick={reverse} loading={saving}>
+            <Button variant="danger" onClick={reverse} loading={saving} disabled={!reversePayment}>
               Revertir
             </Button>
           </>
         }
       >
-        <Textarea
-          label="Motivo"
-          required
-          value={reason}
-          onChange={(event) => setReason(event.target.value)}
-          placeholder="Pago duplicado, cheque sin fondos…"
-        />
+        {reverseQuery.isLoading || !reversePayment ? (
+          <p className="field-hint">Cargando pago…</p>
+        ) : (
+          <div className="client-detail">
+            <PaymentUserInfoCard
+              payment={reversePayment}
+              onOpenUser={() => {
+                setReverseId(null);
+                setReason('');
+                openClientDetail(reversePayment.clientId);
+              }}
+            />
+
+            <section className="client-detail-card">
+              <div className="client-detail-card-head">
+                <h3 className="client-detail-title">
+                  <Layers size={14} /> Cuotas a revertir
+                </h3>
+                <span className="card-heading-meta">
+                  {reversePayment.allocations.length}{' '}
+                  {reversePayment.allocations.length === 1 ? 'cuota' : 'cuotas'} ·{' '}
+                  {money(reversePayment.amountCents, reversePayment.currency)}
+                </span>
+              </div>
+              {reversePayment.allocations.length === 0 ? (
+                <p className="field-hint">Este pago no tiene cuotas asignadas.</p>
+              ) : (
+                <div className="table-wrap table-wrap--plain">
+                  <table className="table">
+                    <thead>
+                      <tr>
+                        <th>Cuota</th>
+                        <th>Mora</th>
+                        <th>Interés</th>
+                        <th>Capital</th>
+                        <th>Comisión</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <PaymentAllocationRows
+                        payment={reversePayment}
+                        allocations={reversePayment.allocations}
+                      />
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+
+            <section className="client-detail-card">
+              <h3 className="client-detail-title">
+                <StickyNote size={14} /> Motivo de la reversión
+              </h3>
+              <Textarea
+                aria-label="Motivo"
+                required
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+                placeholder="Pago duplicado, cheque sin fondos…"
+              />
+            </section>
+          </div>
+        )}
       </Modal>
     </>
   );

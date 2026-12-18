@@ -169,7 +169,7 @@ export const loanInputSchema = z
     interestRateBps: z.number().int().min(0).max(10_000),
     amortizationMethod: z.enum(['flat_interest', 'fixed_installment', 'declining_principal']),
     installmentCount: z.number().int().min(1).max(520),
-    frequency: z.enum(['daily', 'weekly', 'biweekly', 'monthly', 'custom']),
+    frequency: z.enum(['daily', 'weekly', 'biweekly', 'monthly', 'bimonthly', 'quarterly', 'semiannual', 'yearly', 'custom']),
     customDays: z.number().int().positive().max(365).nullable().optional(),
     disbursementDate: dateOnlySchema,
     firstDueDate: dateOnlySchema,
@@ -201,6 +201,13 @@ export const loanAdjustmentSchema = z.object({
   installmentCount: z.number().int().min(1).max(520).optional(),
   interestRateBps: z.number().int().min(0).max(10_000).optional(),
   firstDueDate: dateOnlySchema.optional(),
+});
+
+export const loanWaiverSchema = z.object({
+  installmentId: idSchema,
+  component: z.enum(['late_fee', 'interest']),
+  amountCents: z.number().int().positive('El monto debe ser mayor a cero'),
+  reason: z.string().trim().min(5, 'Explica el motivo de la condonación').max(500),
 });
 
 export const paymentInputSchema = z.object({
@@ -237,6 +244,10 @@ export const collectionActivitySchema = z.object({
   promiseDate: dateOnlySchema.nullable().optional(),
 });
 
+export const collectionPromiseStatusSchema = z.object({
+  status: z.enum(['pending', 'kept', 'broken']),
+});
+
 export const openCashRegisterSchema = z.object({
   openingBalanceCents: z.number().int().min(0).default(0),
   notes: optionalText(500),
@@ -270,6 +281,7 @@ export const organizationSettingsSchema = z.object({
     .min(1)
     .optional(),
   paymentMethods: z.array(z.enum(['cash', 'transfer', 'card', 'other'])).min(1).optional(),
+  reminderDaysBeforeDue: z.number().int().min(0).max(30).optional(),
 });
 
 export const subscriptionRequestSchema = z.object({

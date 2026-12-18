@@ -5,6 +5,8 @@ interface LoanFormFieldsProps {
   values: LoanFormValues;
   onChange: (values: LoanFormValues) => void;
   errors?: Record<string, string>;
+  /** Devuelve los campos sueltos para que el contenedor los coloque en su propia rejilla. */
+  dense?: boolean;
 }
 
 const methods = [
@@ -18,16 +20,20 @@ const frequencies = [
   { value: 'weekly', label: 'Semanal' },
   { value: 'biweekly', label: 'Quincenal' },
   { value: 'monthly', label: 'Mensual' },
+  { value: 'bimonthly', label: 'Bimestral' },
+  { value: 'quarterly', label: 'Trimestral' },
+  { value: 'semiannual', label: 'Semestral' },
+  { value: 'yearly', label: 'Anual' },
   { value: 'custom', label: 'Personalizada' },
 ];
 
 const FEE_HINT = 'Cargo opcional que se reparte entre las cuotas del préstamo.';
 
-export function LoanFormFields({ values, onChange, errors = {} }: LoanFormFieldsProps) {
+export function LoanFormFields({ values, onChange, errors = {}, dense = false }: LoanFormFieldsProps) {
   const patch = (partial: Partial<LoanFormValues>) => onChange({ ...values, ...partial });
 
   return (
-    <div className="stack">
+    <div className={dense ? 'stack loan-fields-dense' : 'stack'}>
       <div className="field-grid simulator-compact-grid">
         <Input
           label="Capital a prestar"
@@ -64,7 +70,7 @@ export function LoanFormFields({ values, onChange, errors = {} }: LoanFormFields
           value={values.frequency}
           onChange={(event) => patch({ frequency: event.target.value as LoanFormValues['frequency'] })}
           options={frequencies}
-          hint="Cada cuánto paga el cliente: diario, semanal, quincenal, mensual o personalizado."
+          hint="Cada cuánto paga el cliente: diario, semanal, quincenal, mensual, bimestral, trimestral, semestral, anual o personalizado."
         />
       </div>
 

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -7,13 +7,13 @@ import {
   CalendarClock,
   CircleDollarSign,
   ListChecks,
+  Lock,
   TrendingDown,
   TrendingUp,
   Users,
   Wallet,
 } from 'lucide-react';
 import { EmptyState, LoadingBlock } from '../../components/ui/EmptyState';
-import { Pagination } from '../../components/ui/Pagination';
 import { usePagination } from '../../hooks/usePagination';
 import { api, errorMessage } from '../../lib/api';
 import { money, dateShort, dateLong, currencyLabel, plural } from '../../lib/format';
@@ -39,6 +39,40 @@ function recoveryLabel(collected: number, disbursed: number): string {
   return `${percent.toLocaleString('es-NI', { maximumFractionDigits: 1 })}%`;
 }
 
+/**
+ * Tarjeta de acceso rápido del panel. Si el módulo no está incluido en el
+ * plan, conserva el espacio en la columna pero redirige a Planes con estado
+ * bloqueado para no dejar un contenedor vacío ni una ruta inaccesible.
+ */
+function QuickCard({
+  to,
+  title,
+  subtitle,
+  icon,
+  locked = false,
+}: {
+  to: string;
+  title: string;
+  subtitle: string;
+  icon: ReactNode;
+  locked?: boolean;
+}) {
+  return (
+    <Link
+      to={locked ? '/app/planes' : to}
+      className={`card card-link${locked ? ' card--locked' : ''}`}
+    >
+      <div className="row-between">
+        <div>
+          <div className="card-title">{title}</div>
+          <div className="card-subtitle">{subtitle}</div>
+        </div>
+        {icon}
+      </div>
+    </Link>
+  );
+}
+
 function loanSummary(item: { dueLoans: number; paidLoans: number }) {
   const due = item.dueLoans;
   const paid = Math.min(item.paidLoans, due);
@@ -55,6 +89,9 @@ function loanSummary(item: { dueLoans: number; paidLoans: number }) {
 
 export function DashboardPage() {
   const { activeMembership } = useAuth();
+  const hasModule = (moduleKey: string) => (activeMembership?.modules ?? []).includes(moduleKey);
+  const reportsEnabled = hasModule('reports');
+  const collectionsEnabled = hasModule('collections');
   const { openLoanDetail } = useLoanDetailModal();
   const { openClientDetail } = useClientDetailModal();
   const currency = activeMembership?.currency ?? 'NIO';
@@ -280,17 +317,6 @@ export function DashboardPage() {
                 </table>
               </div>
             )}
-            {upcomingPage.total > 0 && (
-              <Pagination
-                page={upcomingPage.page}
-                totalPages={upcomingPage.totalPages}
-                total={upcomingPage.total}
-                pageSize={upcomingPage.pageSize}
-                onPageChange={upcomingPage.setPage}
-                onPageSizeChange={upcomingPage.setPageSize}
-                itemLabel="vencimientos"
-              />
-            )}
           </section>
 
           <section className="card card-table card-payments">
@@ -348,17 +374,6 @@ export function DashboardPage() {
                   </tbody>
                 </table>
               </div>
-            )}
-            {activityPage.total > 0 && (
-              <Pagination
-                page={activityPage.page}
-                totalPages={activityPage.totalPages}
-                total={activityPage.total}
-                pageSize={activityPage.pageSize}
-                onPageChange={activityPage.setPage}
-                onPageSizeChange={activityPage.setPageSize}
-                itemLabel="pagos"
-              />
             )}
           </section>
         </div>
@@ -451,55 +466,60 @@ export function DashboardPage() {
             </div>
           </section>
 
-          <Link to="/app/reportes" className="card" style={{ display: 'block' }}>
-            <div className="row-between">
-              <div>
-                <div className="card-title">Ver reportes completos</div>
-                <div className="card-subtitle">Morosidad, aging y flujo de caja</div>
-              </div>
-              <BarChart3 size={18} color="var(--accent)" />
-            </div>
-          </Link>
+          <QuickCard
+            to="/app/reportes"
+            locked={!reportsEnabled}
+            title={reportsEnabled ? 'Ver reportes completos' : 'Reportes completos'}
+            subtitle={
+              reportsEnabled ? 'Morosidad, aging y flujo de caja' : 'Disponible en un plan superior · Ver planes'
+            }
+            icon={
+              reportsEnabled ? (
+                <BarChart3 size={18} color="var(--accent)" />
+              ) : (
+                <Lock size={18} color="var(--text-faint)" />
+              )
+            }
+          />
 
-          <Link to="/app/cobros" className="card" style={{ display: 'block' }}>
-            <div className="row-between">
-              <div>
-                <div className="card-title">Agenda de cobros</div>
-                <div className="card-subtitle">Gestiona vencidos y promesas de pago</div>
-              </div>
-              <ListChecks size={18} color="var(--accent)" />
-            </div>
-          </Link>
+          <QuickCard
+            to="/app/cobros"
+            locked={!collectionsEnabled}
+            title="Agenda de cobros"
+            subtitle={
+              collectionsEnabled
+                ? 'Gestiona vencidos y promesas de pago'
+                : 'Disponible en un plan superior · Ver planes'
+            }
+            icon={
+              collectionsEnabled ? (
+                <ListChecks size={18} color="var(--accent)" />
+              ) : (
+                <Lock size={18} color="var(--text-faint)" />
+              )
+            }
+          />
 
-          <Link to="/app/clientes" className="card" style={{ display: 'block' }}>
-            <div className="row-between">
-              <div>
-                <div className="card-title">Clientes</div>
-                <div className="card-subtitle">Consulta y gestiona tu cartera de clientes</div>
-              </div>
-              <Users size={18} color="var(--accent)" />
-            </div>
-          </Link>
+          <QuickCard
+            to="/app/clientes"
+            title="Clientes"
+            subtitle="Consulta y gestiona tu cartera de clientes"
+            icon={<Users size={18} color="var(--accent)" />}
+          />
 
-          <Link to="/app/prestamos" className="card" style={{ display: 'block' }}>
-            <div className="row-between">
-              <div>
-                <div className="card-title">Préstamos</div>
-                <div className="card-subtitle">Crea y da seguimiento a tus préstamos</div>
-              </div>
-              <Wallet size={18} color="var(--accent)" />
-            </div>
-          </Link>
+          <QuickCard
+            to="/app/prestamos"
+            title="Préstamos"
+            subtitle="Crea y da seguimiento a tus préstamos"
+            icon={<Wallet size={18} color="var(--accent)" />}
+          />
 
-          <Link to="/app/pagos" className="card" style={{ display: 'block' }}>
-            <div className="row-between">
-              <div>
-                <div className="card-title">Pagos</div>
-                <div className="card-subtitle">Registra y consulta los pagos recibidos</div>
-              </div>
-              <BadgeDollarSign size={18} color="var(--accent)" />
-            </div>
-          </Link>
+          <QuickCard
+            to="/app/pagos"
+            title="Pagos"
+            subtitle="Registra y consulta los pagos recibidos"
+            icon={<BadgeDollarSign size={18} color="var(--accent)" />}
+          />
         </div>
       </div>
     </>

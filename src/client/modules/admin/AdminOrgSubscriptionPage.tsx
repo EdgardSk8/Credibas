@@ -306,7 +306,7 @@ export function AdminOrgSubscriptionPage() {
                     <div key={addon.key} className="meta-row">
                       <span>
                         {addon.name}
-                        <span className="field-hint" style={{ display: 'block' }}>
+                        <span className="field-hint d-block">
                           {max === 0
                             ? 'No disponible en este plan'
                             : `Máximo ${max} · ${money(addon.priceMonthlyCents, addon.currency as 'NIO' | 'USD')} c/u al mes`}

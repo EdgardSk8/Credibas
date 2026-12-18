@@ -176,7 +176,9 @@ export function PricingLimitsReport() {
 
   const metrics = Array.from(
     new Set([...Object.keys(plan.limits), ...subscription.usage.map((usage) => usage.metric)]),
-  ).sort((a, b) => {
+  )
+    .filter((metric) => PLAN_METRIC_KEYS.includes(metric))
+    .sort((a, b) => {
     const indexA = PLAN_METRIC_KEYS.indexOf(a);
     const indexB = PLAN_METRIC_KEYS.indexOf(b);
     return (indexA < 0 ? PLAN_METRIC_KEYS.length : indexA) - (indexB < 0 ? PLAN_METRIC_KEYS.length : indexB);

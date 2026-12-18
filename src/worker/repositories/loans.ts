@@ -1,7 +1,7 @@
 import type { Db } from '../db';
 import { newId } from '../lib/crypto';
 import { nextSequence } from './sequences';
-import type { ScheduledInstallment } from '../../shared/finance/types';
+import type { PaymentFrequency, ScheduledInstallment } from '../../shared/finance/types';
 
 export interface LoanRow {
   id: string;
@@ -15,7 +15,7 @@ export interface LoanRow {
   interest_type: 'flat' | 'declining';
   amortization_method: 'flat_interest' | 'fixed_installment' | 'declining_principal';
   installment_count: number;
-  frequency: 'daily' | 'weekly' | 'biweekly' | 'monthly' | 'custom';
+  frequency: PaymentFrequency;
   custom_days: number | null;
   disbursement_date: string;
   first_due_date: string;
@@ -90,7 +90,8 @@ const LOAN_METRICS_SQL = `
       AND i.status IN ('pending', 'partial', 'overdue')) AS next_due_date`;
 
 const LOAN_COLUMNS = `l.id, l.org_id, l.client_id, l.code, l.currency, l.exchange_rate_micros, l.principal_cents,
-  l.interest_rate_bps, l.interest_type, l.amortization_method, l.installment_count, l.frequency, l.custom_days,
+  l.interest_rate_bps, l.interest_type, l.amortization_method, l.installment_count,
+  COALESCE(l.frequency_ext, l.frequency) AS frequency, l.custom_days,
   l.disbursement_date, l.first_due_date, l.total_interest_cents, l.total_fee_cents, l.total_to_pay_cents,
   l.late_fee_daily_bps, l.grace_days, l.schedule_version, l.status, l.notes, l.created_by, l.created_at,
   l.updated_at, l.settled_at, l.deleted_at`;
@@ -203,15 +204,19 @@ export async function createLoan(db: Db, orgId: string, record: CreateLoanRecord
   const loanId = newId('lon');
   const code = await nextSequence(db, orgId, 'loan', 'PRE');
   const loan = record.loan;
+  const extendedFrequency =
+    loan.frequency === 'bimonthly' || loan.frequency === 'quarterly' || loan.frequency === 'semiannual' || loan.frequency === 'yearly';
+  // El CHECK original solo permite frecuencias base; las extendidas se guardan en frequency_ext.
+  const storedFrequency = extendedFrequency ? 'monthly' : loan.frequency;
 
   const statements: Array<{ sql: string; params: Array<string | number | null> }> = [
     {
       sql: `INSERT INTO loans (id, org_id, client_id, code, currency, exchange_rate_micros, principal_cents,
-              interest_rate_bps, interest_type, amortization_method, installment_count, frequency, custom_days,
+              interest_rate_bps, interest_type, amortization_method, installment_count, frequency, frequency_ext, custom_days,
               disbursement_date, first_due_date, total_interest_cents, total_fee_cents, total_to_pay_cents,
               late_fee_daily_bps, grace_days, schedule_version, status, notes, created_by, created_at, updated_at,
               settled_at, deleted_at, idempotency_key)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, NULL, NULL, ?)`,
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, NULL, NULL, ?)`,
       params: [
         loanId,
         orgId,
@@ -224,7 +229,8 @@ export async function createLoan(db: Db, orgId: string, record: CreateLoanRecord
         loan.interest_type,
         loan.amortization_method,
         loan.installment_count,
-        loan.frequency,
+        storedFrequency,
+        extendedFrequency ? loan.frequency : null,
         loan.custom_days,
         loan.disbursement_date,
         loan.first_due_date,
@@ -505,6 +511,134 @@ export async function createScheduleVersion(
   }
 
   await db.batch(statements);
+}
+
+export interface LoanWaiverRow {
+  id: string;
+  loan_id: string;
+  installment_id: string;
+  component: 'late_fee' | 'interest';
+  amount_cents: number;
+  reason: string;
+  created_by: string | null;
+  created_at: number;
+  created_by_name: string | null;
+}
+
+export async function listLoanWaivers(db: Db, orgId: string, loanId: string): Promise<LoanWaiverRow[]> {
+  return db.all<LoanWaiverRow>(
+    `SELECT w.id, w.loan_id, w.installment_id, w.component, w.amount_cents, w.reason, w.created_by, w.created_at,
+            u.full_name AS created_by_name
+       FROM loan_waivers w
+       LEFT JOIN users u ON u.id = w.created_by
+      WHERE w.org_id = ? AND w.loan_id = ?
+      ORDER BY w.created_at DESC`,
+    [orgId, loanId],
+  );
+}
+
+export async function createLoanWaiver(
+  db: Db,
+  input: {
+    orgId: string;
+    loanId: string;
+    installmentId: string;
+    component: 'late_fee' | 'interest';
+    amountCents: number;
+    reason: string;
+    userId: string;
+  },
+  now: number,
+): Promise<{ waiverId: string; applied: boolean }> {
+  const waiverId = newId('wvr');
+  const eligibleSql =
+    input.component === 'late_fee'
+      ? 'i.late_fee_accrued_cents - i.paid_late_fee_cents >= ?'
+      : 'i.interest_cents - i.paid_interest_cents >= ?';
+
+  const statements: Array<{ sql: string; params: Array<string | number | null> }> = [
+    {
+      sql: `INSERT INTO loan_waivers (id, org_id, loan_id, installment_id, component, amount_cents, reason, created_by, created_at)
+            SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?
+             WHERE EXISTS (
+               SELECT 1 FROM installments i
+                 JOIN loans l ON l.id = i.loan_id AND l.org_id = i.org_id
+                WHERE i.org_id = ? AND i.id = ? AND i.loan_id = ?
+                  AND i.version = l.schedule_version
+                  AND l.status = 'active'
+                  AND i.status IN ('pending', 'partial', 'overdue')
+                  AND ${eligibleSql}
+             )`,
+      params: [
+        waiverId,
+        input.orgId,
+        input.loanId,
+        input.installmentId,
+        input.component,
+        input.amountCents,
+        input.reason,
+        input.userId,
+        now,
+        input.orgId,
+        input.installmentId,
+        input.loanId,
+        input.amountCents,
+      ],
+    },
+  ];
+
+  if (input.component === 'late_fee') {
+    statements.push({
+      sql: `UPDATE installments
+               SET late_fee_accrued_cents = late_fee_accrued_cents - ?, updated_at = ?
+             WHERE org_id = ? AND id = ?
+               AND EXISTS (SELECT 1 FROM loan_waivers WHERE id = ? AND org_id = ?)`,
+      params: [input.amountCents, now, input.orgId, input.installmentId, waiverId, input.orgId],
+    });
+  } else {
+    statements.push({
+      sql: `UPDATE installments
+               SET interest_cents = interest_cents - ?,
+                   total_cents = total_cents - ?,
+                   status = CASE
+                     WHEN (paid_principal_cents + paid_interest_cents + paid_fee_cents) >= (total_cents - ?) THEN 'paid'
+                     ELSE status END,
+                   paid_at = CASE
+                     WHEN (paid_principal_cents + paid_interest_cents + paid_fee_cents) >= (total_cents - ?) THEN ?
+                     ELSE paid_at END,
+                   updated_at = ?
+             WHERE org_id = ? AND id = ?
+               AND EXISTS (SELECT 1 FROM loan_waivers WHERE id = ? AND org_id = ?)`,
+      params: [
+        input.amountCents,
+        input.amountCents,
+        input.amountCents,
+        input.amountCents,
+        now,
+        now,
+        input.orgId,
+        input.installmentId,
+        waiverId,
+        input.orgId,
+      ],
+    });
+    statements.push({
+      sql: `UPDATE loans
+               SET total_interest_cents = MAX(0, total_interest_cents - ?),
+                   total_to_pay_cents = MAX(0, total_to_pay_cents - ?),
+                   updated_at = ?
+             WHERE org_id = ? AND id = ?
+               AND EXISTS (SELECT 1 FROM loan_waivers WHERE id = ? AND org_id = ?)`,
+      params: [input.amountCents, input.amountCents, now, input.orgId, input.loanId, waiverId, input.orgId],
+    });
+  }
+
+  await db.batch(statements);
+  const row = await db.first<{ id: string }>(
+    'SELECT id FROM loan_waivers WHERE org_id = ? AND id = ?',
+    [input.orgId, waiverId],
+  );
+  return { waiverId, applied: Boolean(row) };
 }
 
 export async function refreshOverdueInstallments(db: Db, orgId: string, today: string, now: number): Promise<number> {

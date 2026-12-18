@@ -68,7 +68,7 @@ export function ContactPage() {
                   <Mail size={16} />
                 </span>
                 <div>
-                  <strong className="text-sm" style={{ display: 'block' }}>Correo</strong>
+                  <strong className="text-sm d-block">Correo</strong>
                   <a href="mailto:tellezsoftware@gmail.com" className="link">
                     tellezsoftware@gmail.com
                   </a>
@@ -79,7 +79,7 @@ export function ContactPage() {
                   <MessageSquare size={16} />
                 </span>
                 <div>
-                  <strong className="text-sm" style={{ display: 'block' }}>Soporte</strong>
+                  <strong className="text-sm d-block">Soporte</strong>
                   <span className="text-muted text-sm">
                     Lunes a viernes · 8:00 a 17:00 (Managua)
                   </span>
@@ -90,7 +90,7 @@ export function ContactPage() {
                   <Building2 size={16} />
                 </span>
                 <div>
-                  <strong className="text-sm" style={{ display: 'block' }}>Demos guiadas</strong>
+                  <strong className="text-sm d-block">Demos guiadas</strong>
                   <span className="text-muted text-sm">
                     Para equipos de 3 o más personas
                   </span>

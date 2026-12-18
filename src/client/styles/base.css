@@ -205,6 +205,10 @@ table {
   color: var(--danger);
 }
 
+.text-success {
+  color: var(--success);
+}
+
 .text-center {
   text-align: center;
 }

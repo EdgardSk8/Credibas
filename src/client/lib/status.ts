@@ -35,6 +35,10 @@ export const frequencyLabel: Record<string, string> = {
   weekly: 'Semanal',
   biweekly: 'Quincenal',
   monthly: 'Mensual',
+  bimonthly: 'Bimestral',
+  quarterly: 'Trimestral',
+  semiannual: 'Semestral',
+  yearly: 'Anual',
   custom: 'Personalizada',
 };
 
@@ -59,6 +63,7 @@ export function clientDisplayStatus(
   stats?: { activeLoans?: number; totalLoans?: number },
 ): { label: string; tone: BadgeTone } {
   if (status === 'blocked') return clientStatus.blocked;
+  if (status === 'inactive') return clientStatus.inactive;
   if ((stats?.activeLoans ?? 0) > 0) return clientStatus.active;
   if ((stats?.totalLoans ?? 0) > 0) return clientStatus.inactive;
   return { label: 'Sin préstamos', tone: 'neutral' };

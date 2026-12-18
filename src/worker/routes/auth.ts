@@ -45,7 +45,8 @@ import type { AppEnv } from '../types';
 export const authRoutes = new Hono<AppEnv>();
 
 function clearSessionCookie(c: Context<AppEnv>): void {
-  deleteCookie(c, SESSION_COOKIE, { path: '/' });
+  const secure = new URL(c.req.url).protocol === 'https:';
+  deleteCookie(c, SESSION_COOKIE, { path: '/', secure, sameSite: 'Lax' });
 }
 
 function requestMeta(c: Context<AppEnv>) {

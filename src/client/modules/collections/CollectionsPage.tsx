@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarClock, ClipboardList, Phone, UserCheck } from 'lucide-react';
+import { CalendarClock, ClipboardList, Info, UserCheck } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { Input, Select, Textarea } from '../../components/ui/Field';
+import { SearchSelect, type SearchSelectOption } from '../../components/ui/SearchSelect';
 import { Badge } from '../../components/ui/Badge';
 import { EmptyState, LoadingBlock } from '../../components/ui/EmptyState';
 import { Modal } from '../../components/ui/Modal';
@@ -54,8 +55,11 @@ export function CollectionsPage() {
   const [assignmentOpen, setAssignmentOpen] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const assignmentClientFieldId = useId();
+  const activityClientFieldId = useId();
 
   const [assignmentForm, setAssignmentForm] = useState({ clientId: '', loanId: '', collectorMemberId: '', nextContactAt: '', notes: '' });
+  const [assignmentErrors, setAssignmentErrors] = useState<{ clientId?: string; collectorMemberId?: string }>({});
   const [activityForm, setActivityForm] = useState({
     clientId: '',
     loanId: '',
@@ -65,6 +69,7 @@ export function CollectionsPage() {
     promiseAmount: '',
     promiseDate: '',
   });
+  const [activityErrors, setActivityErrors] = useState<{ clientId?: string }>({});
 
   const agendaQuery = useQuery({
     queryKey: ['collection-agenda', days],
@@ -108,11 +113,48 @@ export function CollectionsPage() {
     void queryClient.invalidateQueries({ queryKey: ['collection-activities'] });
   };
 
+  const assignmentClients = useMemo(() => clientsQuery.data?.items ?? [], [clientsQuery.data]);
+  const selectedAssignmentClient = assignmentClients.find((client) => client.id === assignmentForm.clientId) ?? null;
+  const assignmentLoans = useMemo(
+    () => (loansQuery.data?.items ?? []).filter((loan) => loan.clientId === assignmentForm.clientId),
+    [loansQuery.data, assignmentForm.clientId],
+  );
+  const clientSelectOptions = useMemo<SearchSelectOption[]>(
+    () =>
+      assignmentClients.map((client) => ({
+        value: client.id,
+        label: client.fullName,
+        description: `${client.code}${client.phone ? ` · ${client.phone}` : ''}`,
+        searchText: `${client.fullName} ${client.code} ${client.phone ?? ''}`,
+      })),
+    [assignmentClients],
+  );
+  const collectorOptions = useMemo(
+    () =>
+      (membersQuery.data?.items ?? [])
+        .filter((member) => member.status === 'active')
+        .map((member) => ({ value: member.memberId, label: `${member.fullName} · ${member.roleName}` })),
+    [membersQuery.data],
+  );
+
+  const openAssignment = () => {
+    setAssignmentForm({ clientId: '', loanId: '', collectorMemberId: '', nextContactAt: '', notes: '' });
+    setAssignmentErrors({});
+    setAssignmentOpen(true);
+  };
+
+  const handleAssignmentClientChange = (nextClientId: string) => {
+    setAssignmentForm((current) => ({ ...current, clientId: nextClientId, loanId: '' }));
+    setAssignmentErrors((current) => ({ ...current, clientId: undefined }));
+  };
+
   const createAssignment = async () => {
-    if (!assignmentForm.clientId || !assignmentForm.collectorMemberId) {
-      toast.error('Selecciona cliente y cobrador.');
-      return;
-    }
+    const nextErrors: { clientId?: string; collectorMemberId?: string } = {};
+    if (!assignmentForm.clientId) nextErrors.clientId = 'Selecciona el cliente.';
+    if (!assignmentForm.collectorMemberId) nextErrors.collectorMemberId = 'Selecciona el cobrador.';
+    setAssignmentErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) return;
+
     setSaving(true);
     try {
       await api.post('/api/collections/assignments', {
@@ -125,6 +167,7 @@ export function CollectionsPage() {
       toast.success('Asignación creada.');
       setAssignmentOpen(false);
       setAssignmentForm({ clientId: '', loanId: '', collectorMemberId: '', nextContactAt: '', notes: '' });
+      setAssignmentErrors({});
       refresh();
     } catch (error) {
       toast.error(errorMessage(error));
@@ -133,15 +176,39 @@ export function CollectionsPage() {
     }
   };
 
+  const updatePromiseStatus = async (activityId: string, status: 'pending' | 'kept' | 'broken') => {
+    try {
+      await api.patch(`/api/collections/activities/${activityId}/promise`, { status });
+      toast.success('Estado de la promesa actualizado.');
+      refresh();
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
+  };
+
   const agendaPage = slicePage(agendaQuery.data?.items ?? [], page, pageSize);
   const assignmentsPage = slicePage(assignmentsQuery.data?.items ?? [], page, pageSize);
   const activitiesPage = slicePage(activitiesQuery.data?.items ?? [], page, pageSize);
 
+  const selectedActivityClient = assignmentClients.find((client) => client.id === activityForm.clientId) ?? null;
+
+  const openActivity = () => {
+    setActivityForm({ clientId: '', loanId: '', type: 'call', outcome: '', notes: '', promiseAmount: '', promiseDate: '' });
+    setActivityErrors({});
+    setActivityOpen(true);
+  };
+
+  const handleActivityClientChange = (nextClientId: string) => {
+    setActivityForm((current) => ({ ...current, clientId: nextClientId }));
+    setActivityErrors((current) => ({ ...current, clientId: undefined }));
+  };
+
   const createActivity = async () => {
     if (!activityForm.clientId) {
-      toast.error('Selecciona el cliente.');
+      setActivityErrors({ clientId: 'Selecciona el cliente.' });
       return;
     }
+
     setSaving(true);
     try {
       await api.post('/api/collections/activities', {
@@ -158,6 +225,7 @@ export function CollectionsPage() {
       toast.success('Gestión registrada.');
       setActivityOpen(false);
       setActivityForm({ clientId: '', loanId: '', type: 'call', outcome: '', notes: '', promiseAmount: '', promiseDate: '' });
+      setActivityErrors({});
       refresh();
     } catch (error) {
       toast.error(errorMessage(error));
@@ -187,7 +255,7 @@ export function CollectionsPage() {
               }}
             >
               <item.icon size={13} />
-              {item.label}
+              <span className="tab-label">{item.label}</span>
             </button>
           ))}
         </div>
@@ -208,12 +276,12 @@ export function CollectionsPage() {
         )}
         <div className="toolbar-end">
           {hasPermission(PERMISSIONS.collectionsWrite) && (
-            <Button variant="secondary" icon={<ClipboardList size={16} />} onClick={() => setActivityOpen(true)}>
+            <Button variant="secondary" icon={<ClipboardList size={16} />} onClick={openActivity}>
               Registrar gestión
             </Button>
           )}
           {hasPermission(PERMISSIONS.collectionsWrite) && (
-            <Button variant="primary" icon={<UserCheck size={16} />} onClick={() => setAssignmentOpen(true)}>
+            <Button variant="primary" icon={<UserCheck size={16} />} onClick={openAssignment}>
               Asignar cobrador
             </Button>
           )}
@@ -288,7 +356,7 @@ export function CollectionsPage() {
               description="Asigna clientes a un cobrador para dar seguimiento a su cartera."
               action={
                 hasPermission(PERMISSIONS.collectionsWrite) ? (
-                  <Button variant="primary" onClick={() => setAssignmentOpen(true)}>
+                  <Button variant="primary" onClick={openAssignment}>
                     Asignar cobrador
                   </Button>
                 ) : undefined
@@ -352,7 +420,7 @@ export function CollectionsPage() {
               description="Registra llamadas, visitas y promesas de pago para tener trazabilidad del cobro."
               action={
                 hasPermission(PERMISSIONS.collectionsWrite) ? (
-                  <Button variant="primary" onClick={() => setActivityOpen(true)}>
+                  <Button variant="primary" onClick={openActivity}>
                     Registrar gestión
                   </Button>
                 ) : undefined
@@ -382,6 +450,42 @@ export function CollectionsPage() {
                       <td className="numeric">
                         {activity.promiseAmountCents !== null ? money(activity.promiseAmountCents) : '—'}
                         {activity.promiseDate ? ` · ${dateShort(activity.promiseDate)}` : ''}
+                        {activity.type === 'promise' ? (
+                          <div className="table-actions-row">
+                            <Badge
+                              tone={
+                                activity.promiseStatus === 'kept'
+                                  ? 'success'
+                                  : activity.promiseStatus === 'broken'
+                                    ? 'danger'
+                                    : 'warning'
+                              }
+                            >
+                              {activity.promiseStatus === 'kept'
+                                ? 'Cumplida'
+                                : activity.promiseStatus === 'broken'
+                                  ? 'Incumplida'
+                                  : 'Pendiente'}
+                            </Badge>
+                            {hasPermission(PERMISSIONS.collectionsWrite) ? (
+                              <select
+                                className="select"
+                                aria-label={`Estado de la promesa de ${activity.clientName}`}
+                                value={activity.promiseStatus ?? 'pending'}
+                                onChange={(event) =>
+                                  void updatePromiseStatus(
+                                    activity.id,
+                                    event.target.value as 'pending' | 'kept' | 'broken',
+                                  )
+                                }
+                              >
+                                <option value="pending">Pendiente</option>
+                                <option value="kept">Cumplida</option>
+                                <option value="broken">Incumplida</option>
+                              </select>
+                            ) : null}
+                          </div>
+                        ) : null}
                       </td>
                       <td>{activity.createdByName ?? '—'}</td>
                       <td className="text-xs">{activity.notes ?? '—'}</td>
@@ -411,64 +515,125 @@ export function CollectionsPage() {
         onClose={() => setAssignmentOpen(false)}
         title="Asignar cobrador"
         subtitle="El cobrador verá este cliente en su agenda."
+        size="xl"
         footer={
           <>
             <Button variant="ghost" onClick={() => setAssignmentOpen(false)}>
               Cancelar
             </Button>
-            <Button variant="primary" onClick={createAssignment} loading={saving}>
+            <Button variant="primary" onClick={() => void createAssignment()} loading={saving} icon={<UserCheck size={16} />}>
               Asignar
             </Button>
           </>
         }
       >
-        <div className="stack">
-          <Select
-            label="Cliente"
-            required
-            value={assignmentForm.clientId}
-            onChange={(event) => setAssignmentForm({ ...assignmentForm, clientId: event.target.value })}
-            options={[
-              { value: '', label: 'Selecciona…' },
-              ...(clientsQuery.data?.items ?? []).map((client) => ({ value: client.id, label: `${client.fullName} · ${client.code}` })),
-            ]}
-          />
-          <Select
-            label="Préstamo (opcional)"
-            value={assignmentForm.loanId}
-            onChange={(event) => setAssignmentForm({ ...assignmentForm, loanId: event.target.value })}
-            options={[
-              { value: '', label: 'Cartera completa del cliente' },
-              ...(loansQuery.data?.items ?? []).map((loan) => ({
-                value: loan.id,
-                label: `${loan.code} · ${loan.clientName}`,
-              })),
-            ]}
-          />
-          <Select
-            label="Cobrador"
-            required
-            value={assignmentForm.collectorMemberId}
-            onChange={(event) => setAssignmentForm({ ...assignmentForm, collectorMemberId: event.target.value })}
-            options={[
-              { value: '', label: 'Selecciona…' },
-              ...(membersQuery.data?.items ?? [])
-                .filter((member) => member.status === 'active')
-                .map((member) => ({ value: member.memberId, label: `${member.fullName} · ${member.roleName}` })),
-            ]}
-          />
-          <Input
-            label="Próximo contacto"
-            type="date"
-            value={assignmentForm.nextContactAt}
-            onChange={(event) => setAssignmentForm({ ...assignmentForm, nextContactAt: event.target.value })}
-          />
-          <Textarea
-            label="Notas"
-            value={assignmentForm.notes}
-            onChange={(event) => setAssignmentForm({ ...assignmentForm, notes: event.target.value })}
-          />
-        </div>
+        {clientsQuery.isLoading ? (
+          <LoadingBlock label="Cargando clientes…" />
+        ) : clientsQuery.isError ? (
+          <div className="alert alert-danger">{errorMessage(clientsQuery.error)}</div>
+        ) : (
+          <form
+            className="stack client-form client-form--dense"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void createAssignment();
+            }}
+            noValidate
+          >
+            <section className="client-detail-card">
+              <div className="client-detail-card-head">
+                <h3 className="client-detail-title">
+                  <UserCheck size={14} /> Datos de la asignación
+                </h3>
+                <span className="card-heading-meta">
+                  {selectedAssignmentClient ? selectedAssignmentClient.code : 'Sin cliente'}
+                </span>
+              </div>
+
+              <div className="payment-form-grid">
+                <div className="field field-half">
+                  <span className="field-label-row">
+                    <label className="field-label" htmlFor={assignmentClientFieldId}>
+                      Cliente <span className="req">*</span>
+                    </label>
+                  </span>
+                  <SearchSelect
+                    id={assignmentClientFieldId}
+                    className="search-select--lg"
+                    value={assignmentForm.clientId}
+                    onChange={handleAssignmentClientChange}
+                    options={clientSelectOptions}
+                    ariaLabel="Cliente"
+                    placeholder="Busca o selecciona un cliente…"
+                    searchPlaceholder="Buscar por nombre o código…"
+                  />
+                  {assignmentErrors.clientId && <span className="field-error">{assignmentErrors.clientId}</span>}
+                </div>
+
+                <Select
+                  label="Cobrador"
+                  required
+                  fieldClassName="field-half"
+                  value={assignmentForm.collectorMemberId}
+                  error={assignmentErrors.collectorMemberId}
+                  onChange={(event) => {
+                    setAssignmentForm({ ...assignmentForm, collectorMemberId: event.target.value });
+                    setAssignmentErrors((current) => ({ ...current, collectorMemberId: undefined }));
+                  }}
+                  options={[{ value: '', label: 'Selecciona un cobrador…' }, ...collectorOptions]}
+                />
+
+                <Select
+                  label="Préstamo (opcional)"
+                  fieldClassName="field-half"
+                  hint="Si lo dejas vacío, la asignación cubre toda la cartera del cliente."
+                  disabled={!assignmentForm.clientId}
+                  value={assignmentForm.loanId}
+                  onChange={(event) => setAssignmentForm({ ...assignmentForm, loanId: event.target.value })}
+                  options={[
+                    {
+                      value: '',
+                      label: !assignmentForm.clientId ? 'Selecciona primero un cliente…' : 'Cartera completa del cliente',
+                    },
+                    ...assignmentLoans.map((loan) => ({
+                      value: loan.id,
+                      label: `${loan.code} · pendiente ${money(loan.metrics.outstandingCents, loan.currency)}`,
+                    })),
+                  ]}
+                />
+
+                <Input
+                  label="Próximo contacto"
+                  type="date"
+                  fieldClassName="field-half"
+                  value={assignmentForm.nextContactAt}
+                  onChange={(event) => setAssignmentForm({ ...assignmentForm, nextContactAt: event.target.value })}
+                />
+
+                <Textarea
+                  label="Notas"
+                  fieldClassName="field-span-4"
+                  rows={2}
+                  value={assignmentForm.notes}
+                  onChange={(event) => setAssignmentForm({ ...assignmentForm, notes: event.target.value })}
+                  placeholder="Indicaciones para el cobrador (opcional)"
+                />
+              </div>
+            </section>
+
+            <section className="client-detail-card">
+              <h3 className="client-detail-title">
+                <Info size={14} /> Seguimiento
+              </h3>
+              <p className="field-hint">
+                El cobrador verá este cliente en su agenda y podrá registrar gestiones. Si dejas el préstamo vacío,
+                la asignación cubre toda la cartera del cliente.
+              </p>
+            </section>
+
+            <button type="submit" className="visually-hidden" tabIndex={-1} aria-hidden="true" />
+          </form>
+        )}
       </Modal>
 
       <Modal
@@ -476,74 +641,124 @@ export function CollectionsPage() {
         onClose={() => setActivityOpen(false)}
         title="Registrar gestión de cobro"
         subtitle="Llamada, visita, mensaje o promesa de pago."
+        size="xl"
         footer={
           <>
             <Button variant="ghost" onClick={() => setActivityOpen(false)}>
               Cancelar
             </Button>
-            <Button variant="primary" onClick={createActivity} loading={saving}>
+            <Button variant="primary" onClick={() => void createActivity()} loading={saving} icon={<ClipboardList size={16} />}>
               Guardar gestión
             </Button>
           </>
         }
       >
-        <div className="stack">
-          <Select
-            label="Cliente"
-            required
-            value={activityForm.clientId}
-            onChange={(event) => setActivityForm({ ...activityForm, clientId: event.target.value })}
-            options={[
-              { value: '', label: 'Selecciona…' },
-              ...(clientsQuery.data?.items ?? []).map((client) => ({ value: client.id, label: `${client.fullName} · ${client.code}` })),
-            ]}
-          />
-          <div className="field-grid">
-            <Select
-              label="Tipo"
-              value={activityForm.type}
-              onChange={(event) => setActivityForm({ ...activityForm, type: event.target.value })}
-              options={[
-                { value: 'call', label: 'Llamada' },
-                { value: 'visit', label: 'Visita' },
-                { value: 'message', label: 'Mensaje' },
-                { value: 'promise', label: 'Promesa de pago' },
-                { value: 'note', label: 'Nota' },
-              ]}
-            />
-            <Input
-              label="Resultado"
-              value={activityForm.outcome}
-              onChange={(event) => setActivityForm({ ...activityForm, outcome: event.target.value })}
-              placeholder="No contesta / prometió pagar…"
-            />
-          </div>
-          <Textarea
-            label="Notas"
-            value={activityForm.notes}
-            onChange={(event) => setActivityForm({ ...activityForm, notes: event.target.value })}
-          />
-          {activityForm.type === 'promise' && (
-            <div className="field-grid">
-              <Input
-                label="Monto prometido"
-                inputMode="decimal"
-                value={activityForm.promiseAmount}
-                onChange={(event) => setActivityForm({ ...activityForm, promiseAmount: event.target.value })}
-              />
-              <Input
-                label="Fecha prometida"
-                type="date"
-                value={activityForm.promiseDate}
-                onChange={(event) => setActivityForm({ ...activityForm, promiseDate: event.target.value })}
-              />
-            </div>
-          )}
-          <div className="alert">
-            <Phone size={15} />
-            <span>La gestión queda asociada al cliente y visible para tu equipo.</span>
-          </div>
-        </div>
+        {clientsQuery.isLoading ? (
+          <LoadingBlock label="Cargando clientes…" />
+        ) : clientsQuery.isError ? (
+          <div className="alert alert-danger">{errorMessage(clientsQuery.error)}</div>
+        ) : (
+          <form
+            className="stack client-form client-form--dense"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void createActivity();
+            }}
+            noValidate
+          >
+            <section className="client-detail-card">
+              <div className="client-detail-card-head">
+                <h3 className="client-detail-title">
+                  <ClipboardList size={14} /> Datos de la gestión
+                </h3>
+                <span className="card-heading-meta">
+                  {selectedActivityClient ? selectedActivityClient.code : 'Sin cliente'}
+                </span>
+              </div>
+
+              <div className="payment-form-grid">
+                <div className="field field-span-4">
+                  <span className="field-label-row">
+                    <label className="field-label" htmlFor={activityClientFieldId}>
+                      Cliente <span className="req">*</span>
+                    </label>
+                  </span>
+                  <SearchSelect
+                    id={activityClientFieldId}
+                    className="search-select--lg"
+                    value={activityForm.clientId}
+                    onChange={handleActivityClientChange}
+                    options={clientSelectOptions}
+                    ariaLabel="Cliente"
+                    placeholder="Busca o selecciona un cliente…"
+                    searchPlaceholder="Buscar por nombre o código…"
+                  />
+                  {activityErrors.clientId && <span className="field-error">{activityErrors.clientId}</span>}
+                </div>
+
+                <Select
+                  label="Tipo"
+                  fieldClassName="field-half"
+                  value={activityForm.type}
+                  onChange={(event) => setActivityForm({ ...activityForm, type: event.target.value })}
+                  options={[
+                    { value: 'call', label: 'Llamada' },
+                    { value: 'visit', label: 'Visita' },
+                    { value: 'message', label: 'Mensaje' },
+                    { value: 'promise', label: 'Promesa de pago' },
+                    { value: 'note', label: 'Nota' },
+                  ]}
+                />
+
+                <Input
+                  label="Resultado"
+                  fieldClassName="field-half"
+                  value={activityForm.outcome}
+                  onChange={(event) => setActivityForm({ ...activityForm, outcome: event.target.value })}
+                  placeholder="No contesta / prometió pagar…"
+                />
+
+                {activityForm.type === 'promise' && (
+                  <>
+                    <Input
+                      label="Monto prometido"
+                      inputMode="decimal"
+                      fieldClassName="field-half"
+                      value={activityForm.promiseAmount}
+                      onChange={(event) => setActivityForm({ ...activityForm, promiseAmount: event.target.value })}
+                      placeholder="0.00"
+                    />
+                    <Input
+                      label="Fecha prometida"
+                      type="date"
+                      fieldClassName="field-half"
+                      value={activityForm.promiseDate}
+                      onChange={(event) => setActivityForm({ ...activityForm, promiseDate: event.target.value })}
+                    />
+                  </>
+                )}
+
+                <Textarea
+                  label="Notas"
+                  fieldClassName="field-span-4"
+                  rows={2}
+                  value={activityForm.notes}
+                  onChange={(event) => setActivityForm({ ...activityForm, notes: event.target.value })}
+                  placeholder="Detalle de la llamada, visita o acuerdo (opcional)"
+                />
+              </div>
+            </section>
+
+            <section className="client-detail-card">
+              <h3 className="client-detail-title">
+                <Info size={14} /> Seguimiento
+              </h3>
+              <p className="field-hint">La gestión queda asociada al cliente y visible para tu equipo.</p>
+            </section>
+
+            <button type="submit" className="visually-hidden" tabIndex={-1} aria-hidden="true" />
+          </form>
+        )}
       </Modal>
 
     </>

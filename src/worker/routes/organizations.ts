@@ -150,6 +150,7 @@ organizationRoutes.patch('/current', requireAuth, requireOrg, requirePermission(
         ...(input.defaultGraceDays !== undefined ? { defaultGraceDays: input.defaultGraceDays } : {}),
         ...(input.allocationOrder !== undefined ? { allocationOrder: input.allocationOrder } : {}),
         ...(input.paymentMethods !== undefined ? { paymentMethods: input.paymentMethods } : {}),
+        ...(input.reminderDaysBeforeDue !== undefined ? { reminderDaysBeforeDue: input.reminderDaysBeforeDue } : {}),
       },
       c.get('userId'),
       now,

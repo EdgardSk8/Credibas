@@ -18,7 +18,7 @@ export function ScheduleTable({ installments, currency, showStatus = true }: Sch
   const pageData = usePagination(installments);
 
   return (
-    <div className="table-wrap" style={{ border: 0 }}>
+    <div className="table-wrap table-wrap--plain">
       <table className="table">
         <thead>
           <tr>

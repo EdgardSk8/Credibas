@@ -6,10 +6,13 @@ import { requireAuth, requireOrg, requirePermission } from '../middleware/guards
 import { PERMISSIONS } from '../../shared/rbac';
 import { paymentInputSchema, reversePaymentSchema } from '../../shared/validation';
 import { paginationSchema } from '../../shared/validation';
-import { getPayment, listPaymentAllocations, listPayments } from '../repositories/payments';
+import { getPayment, listPaymentAllocations, listPayments, setPaymentReferenceImage } from '../repositories/payments';
 import { getInstallment } from '../repositories/loans';
 import { registerPayment, reversePaymentService } from '../services/payment-service';
-import { consumeExportQuota } from '../services/limits';
+import { getOrgSetting } from '../repositories/organizations';
+import { consumeExportQuota, getLimitState } from '../services/limits';
+import { newId } from '../lib/crypto';
+import { sniffFileType } from '../lib/file-type';
 import { writeAudit } from '../repositories/audit';
 import { mapPayment } from './mappers';
 import { buildLoanContext } from './helpers';
@@ -20,6 +23,9 @@ import type { AppEnv } from '../types';
 export const paymentRoutes = new Hono<AppEnv>();
 
 paymentRoutes.use('*', requireAuth, requireOrg);
+
+const MAX_REFERENCE_IMAGE_BYTES = 512 * 1024;
+const REFERENCE_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 paymentRoutes.get('/', requirePermission(PERMISSIONS.paymentsRead), async (c) => {
   const db = dbFrom(c.env.DB);
@@ -48,6 +54,17 @@ paymentRoutes.post('/', requirePermission(PERMISSIONS.paymentsWrite), async (c) 
 
   if (input.paidAt > todayInTimezone(c.get('orgTimezone'))) {
     throw AppError.badRequest('La fecha del pago no puede ser futura');
+  }
+
+  // Respeta los métodos de pago habilitados por la organización.
+  const preferences = await getOrgSetting<{ paymentMethods?: string[] }>(
+    db,
+    c.get('orgId') as string,
+    'org.preferences',
+  );
+  const allowedMethods = preferences?.paymentMethods ?? [];
+  if (allowedMethods.length > 0 && !allowedMethods.includes(input.method)) {
+    throw AppError.badRequest('El método de pago no está habilitado para esta organización');
   }
 
   const result = await registerPayment(c.env, db, context, input, Date.now());
@@ -122,6 +139,97 @@ paymentRoutes.get('/export.xlsx', requirePermission(PERMISSIONS.reportsExport), 
       'content-length': String(workbook.byteLength),
     },
   });
+});
+
+paymentRoutes.get('/:id/reference-image', requirePermission(PERMISSIONS.paymentsRead), async (c) => {
+  const db = dbFrom(c.env.DB);
+  const payment = await getPayment(db, c.get('orgId') as string, c.req.param('id'));
+  if (!payment?.reference_image_key) throw AppError.notFound('Este pago no tiene imagen adjunta');
+
+  const object = await c.env.FILES.get(payment.reference_image_key);
+  if (!object) throw AppError.notFound('La imagen ya no está disponible');
+
+  return new Response(object.body, {
+    headers: {
+      'content-type': payment.reference_image_type ?? object.httpMetadata?.contentType ?? 'image/jpeg',
+      'content-disposition': 'inline',
+      'cache-control': 'private, max-age=0, must-revalidate',
+    },
+  });
+});
+
+paymentRoutes.post('/:id/reference-image', requirePermission(PERMISSIONS.paymentsWrite), async (c) => {
+  const db = dbFrom(c.env.DB);
+  const orgId = c.get('orgId') as string;
+  const payment = await getPayment(db, orgId, c.req.param('id'));
+  if (!payment) throw AppError.notFound('Pago no encontrado');
+  if (payment.status !== 'confirmed') {
+    throw AppError.conflict('No se puede adjuntar una imagen a un pago revertido');
+  }
+
+  const form = await c.req.formData();
+  const file = form.get('image');
+  if (!(file instanceof File)) throw AppError.badRequest('Adjunta una imagen válida');
+  if (file.size === 0) throw AppError.badRequest('La imagen está vacía');
+  if (file.size > MAX_REFERENCE_IMAGE_BYTES) {
+    throw AppError.badRequest('La imagen no puede superar 512 KB después de comprimirla');
+  }
+  if (!REFERENCE_IMAGE_TYPES.has(file.type)) {
+    throw AppError.badRequest('Formato no permitido. Usa JPG, PNG o WEBP.');
+  }
+
+  const header = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+  if (sniffFileType(header) !== file.type) {
+    throw AppError.badRequest('El contenido de la imagen no corresponde al formato declarado');
+  }
+
+  const limits = await getLimitState(db, orgId);
+  const storageLimit = limits.limits.storage_mb;
+  if (storageLimit !== undefined && storageLimit >= 0) {
+    const usedMb = limits.usage.storage_mb ?? 0;
+    const incomingMb = Math.ceil(file.size / (1024 * 1024));
+    if (usedMb + incomingMb > storageLimit) {
+      throw AppError.limitExceeded(`Tu plan permite ${storageLimit} MB de almacenamiento.`, {
+        metric: 'storage_mb',
+        limit: storageLimit,
+      });
+    }
+  }
+
+  const now = Date.now();
+  const extension = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
+  const key = `org/${orgId}/payments/${payment.id}/${newId('fil')}.${extension}`;
+  await c.env.FILES.put(key, await file.arrayBuffer(), {
+    httpMetadata: { contentType: file.type },
+    customMetadata: { orgId, paymentId: payment.id, originalName: file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80) },
+  });
+
+  await setPaymentReferenceImage(db, {
+    orgId,
+    paymentId: payment.id,
+    r2Key: key,
+    contentType: file.type,
+    sizeBytes: file.size,
+  });
+  if (payment.reference_image_key) await c.env.FILES.delete(payment.reference_image_key);
+
+  await writeAudit(
+    db,
+    {
+      orgId,
+      actorUserId: c.get('userId'),
+      action: 'payment.reference_image_attached',
+      entityType: 'payment',
+      entityId: payment.id,
+      before: { referenceImageKey: payment.reference_image_key },
+      after: { referenceImageKey: key, sizeBytes: file.size, contentType: file.type },
+      ip: c.get('clientIp'),
+      userAgent: c.req.header('user-agent') ?? null,
+    },
+    now,
+  );
+
+  return c.json({ ok: true, referenceImageUrl: `/api/payments/${payment.id}/reference-image` });
 });
 
 paymentRoutes.get('/:id', requirePermission(PERMISSIONS.paymentsRead), async (c) => {

@@ -5,6 +5,7 @@ import { SeoManager } from '../lib/seo';
 import { PublicLayout } from '../components/layout/PublicLayout';
 import { AppLayout } from '../components/layout/AppLayout';
 import { LoadingBlock } from '../components/ui/EmptyState';
+import { ModuleGate } from '../components/ModuleGate';
 import { LandingPage } from '../modules/public/LandingPage';
 import { FeaturesPage } from '../modules/public/FeaturesPage';
 import { PricingPage } from '../modules/public/PricingPage';
@@ -147,10 +148,10 @@ export function App() {
         <Route path="simulador" element={<SimulatorPage />} />
         <Route path="cuotas" element={<InstallmentsPage />} />
         <Route path="pagos" element={<PaymentsPage />} />
-        <Route path="cobros" element={<CollectionsPage />} />
-        <Route path="caja" element={<CashPage />} />
-        <Route path="caja/historial" element={<CashHistoryPage />} />
-        <Route path="reportes" element={<ReportsPage />} />
+        <Route path="cobros" element={<ModuleGate moduleKey="collections"><CollectionsPage /></ModuleGate>} />
+        <Route path="caja" element={<ModuleGate moduleKey="cash"><CashPage /></ModuleGate>} />
+        <Route path="caja/historial" element={<ModuleGate moduleKey="cash"><CashHistoryPage /></ModuleGate>} />
+        <Route path="reportes" element={<ModuleGate moduleKey="reports"><ReportsPage /></ModuleGate>} />
         <Route path="configuracion" element={<SettingsPage />} />
         <Route path="suscripcion" element={<SubscriptionPage />} />
         <Route path="planes" element={<PlansPage />} />

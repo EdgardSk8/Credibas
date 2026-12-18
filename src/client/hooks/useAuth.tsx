@@ -24,6 +24,12 @@ async function fetchMe(): Promise<MeResponse | null> {
   return me;
 }
 
+/**
+ * Sesión única de la aplicación: la cookie HttpOnly es la fuente de verdad y
+ * `/api/auth/me` devuelve el usuario, sus organizaciones y los módulos activos.
+ * `logout` y `switchOrganization` limpian la caché para no mezclar datos entre
+ * cuentas u organizaciones.
+ */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const { data, isLoading } = useQuery({
@@ -52,6 +58,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     await api.post('/api/auth/logout');
+    // Se descarta toda consulta cacheada: al volver a entrar (o a la demo) no
+    // debe quedar información de la cuenta anterior.
     queryClient.clear();
     await queryClient.invalidateQueries({ queryKey: ['me'] });
   }, [queryClient]);

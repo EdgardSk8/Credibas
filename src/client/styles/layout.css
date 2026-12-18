@@ -112,10 +112,25 @@
 
 /* ------------------------------------------------------------------ Footer */
 .site-footer {
-  border-top: 1px solid var(--border);
+  position: relative;
+  overflow: hidden;
+  border-top: 1px solid var(--border-accent);
   margin-top: var(--space-16);
   padding-block: var(--space-12) var(--space-8);
-  background: rgba(var(--ink-rgb), 0.012);
+  background:
+    radial-gradient(840px 360px at 8% 0%, rgba(var(--accent-rgb), 0.16), transparent 66%),
+    radial-gradient(620px 300px at 96% 100%, color-mix(in srgb, var(--info) 12%, transparent), transparent 70%),
+    linear-gradient(180deg, var(--accent-softer), transparent 58%),
+    var(--surface-2);
+}
+
+.site-footer::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, var(--accent), rgba(var(--accent-rgb), 0.25), transparent);
+  opacity: 0.85;
 }
 
 .footer-grid {
@@ -137,7 +152,7 @@
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--text-faint);
+  color: var(--accent-ink);
   margin-bottom: var(--space-4);
 }
 
@@ -149,7 +164,7 @@
 }
 
 .footer-col a:hover {
-  color: var(--text);
+  color: var(--accent-ink);
 }
 
 .footer-bottom {
@@ -159,7 +174,7 @@
   gap: var(--space-4);
   margin-top: var(--space-10);
   padding-top: var(--space-6);
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--border-accent);
   font-size: var(--text-xs);
   color: var(--text-faint);
   flex-wrap: wrap;

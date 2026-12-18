@@ -20,7 +20,7 @@ export const PLAN_METRICS: readonly PlanMetricMeta[] = [
   { metric: 'storage_mb', label: 'Almacenamiento (MB)', noun: 'GB' },
   { metric: 'exports_per_month', label: 'Exportaciones por mes', noun: 'exportaciones' },
   { metric: 'history_days', label: 'Días de historial', noun: 'días' },
-  { metric: 'branches', label: 'Sucursales', noun: 'sucursales' },
+  // `branches` (Sucursales) no se anuncia hasta que exista el módulo.
 ];
 
 /** Orden canónico de las métricas en tablas y reportes. */

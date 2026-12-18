@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Download, Eye, Plus, Search, Wallet } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
@@ -11,6 +10,7 @@ import { Pagination } from '../../components/ui/Pagination';
 import { api, buildQuery, errorMessage } from '../../lib/api';
 import { money, dateShort } from '../../lib/format';
 import { useLoanDetailModal } from './LoanDetailModal';
+import { useNewLoanModal } from './NewLoanModal';
 import { loanStatus } from '../../lib/status';
 import { useAuth } from '../../hooks/useAuth';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
@@ -44,6 +44,7 @@ function increasePercent(principalCents: number, totalCents: number): string {
 export function LoansPage() {
   const { hasPermission } = useAuth();
   const { openLoanDetail } = useLoanDetailModal();
+  const { openNewLoan } = useNewLoanModal();
 
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('all');
@@ -119,11 +120,9 @@ export function LoansPage() {
             </Button>
           )}
           {hasPermission(PERMISSIONS.loansWrite) && (
-            <Link to="/app/prestamos/nuevo">
-              <Button variant="primary" icon={<Plus size={16} />}>
-                Nuevo préstamo
-              </Button>
-            </Link>
+            <Button variant="primary" icon={<Plus size={16} />} onClick={() => openNewLoan()}>
+              Nuevo préstamo
+            </Button>
           )}
         </div>
       </div>
@@ -234,11 +233,9 @@ export function LoansPage() {
             description="Crea tu primer préstamo y Credibas generará el calendario de cuotas automáticamente."
             action={
               hasPermission(PERMISSIONS.loansWrite) ? (
-                <Link to="/app/prestamos/nuevo">
-                  <Button variant="primary" icon={<Plus size={16} />}>
-                    Nuevo préstamo
-                  </Button>
-                </Link>
+                <Button variant="primary" icon={<Plus size={16} />} onClick={() => openNewLoan()}>
+                  Nuevo préstamo
+                </Button>
               ) : undefined
             }
           />

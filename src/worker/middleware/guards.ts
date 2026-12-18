@@ -109,6 +109,13 @@ const DEMO_ALLOWED_AUTH_PATHS = new Set([
 ]);
 
 /**
+ * Endpoints POST que solo calculan y no persisten nada. La demo de solo
+ * lectura puede invocarlos (p. ej. cotizar un plan) sin permitir cambios:
+ * cualquier otra escritura sigue rechazada por defecto.
+ */
+const DEMO_SAFE_COMPUTE_PATHS = new Set(['/api/subscriptions/quote']);
+
+/**
  * La demo pública es de solo lectura: se permiten GET/HEAD, cerrar sesión,
  * volver a pedir la demo y las rutas de acceso. Cualquier otra escritura se
  * rechaza en el servidor, no solo en la interfaz.
@@ -130,6 +137,11 @@ export const blockDemoWrites = createMiddleware<AppEnv>(async (c, next) => {
   }
   // Volver a pedir la demo solo renueva la sesión de solo lectura.
   if (path === '/api/public/demo') {
+    await next();
+    return;
+  }
+  // Cálculos de solo lectura (no escriben en la base) permitidos en la demo.
+  if (DEMO_SAFE_COMPUTE_PATHS.has(path)) {
     await next();
     return;
   }

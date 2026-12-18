@@ -5,10 +5,10 @@ import { AppError } from '../lib/errors';
 import { paginated, parseBody, parseQuery } from '../middleware/core';
 import { requireAuth, requireOrg, requirePermission } from '../middleware/guards';
 import { PERMISSIONS } from '../../shared/rbac';
-import { loanAdjustmentSchema, loanCancelSchema, loanInputSchema, paginationSchema } from '../../shared/validation';
+import { loanAdjustmentSchema, loanCancelSchema, loanInputSchema, loanWaiverSchema, paginationSchema } from '../../shared/validation';
 import { generateSchedule } from '../../shared/finance/schedule';
 import { todayInTimezone } from '../../shared/finance/dates';
-import { getLoan, listInstallments, listLoans } from '../repositories/loans';
+import { createLoanWaiver, getLoan, listInstallments, listLoanWaivers, listLoans } from '../repositories/loans';
 import { listPayments } from '../repositories/payments';
 import { adjustLoan, cancelLoan, createLoanForOrganization } from '../services/loan-service';
 import { consumeExportQuota } from '../services/limits';
@@ -28,7 +28,7 @@ const previewSchema = z
     interestRateBps: z.number().int().min(0).max(10_000),
     amortizationMethod: z.enum(['flat_interest', 'fixed_installment', 'declining_principal']),
     installmentCount: z.number().int().min(1).max(520),
-    frequency: z.enum(['daily', 'weekly', 'biweekly', 'monthly', 'custom']),
+    frequency: z.enum(['daily', 'weekly', 'biweekly', 'monthly', 'bimonthly', 'quarterly', 'semiannual', 'yearly', 'custom']),
     customDays: z.number().int().positive().max(365).nullable().optional(),
     firstDueDate: z.iso.date(),
     feeCents: z.number().int().min(0).default(0),
@@ -111,6 +111,10 @@ const loanFrequencyLabel: Record<string, string> = {
   weekly: 'Semanal',
   biweekly: 'Quincenal',
   monthly: 'Mensual',
+  bimonthly: 'Bimestral',
+  quarterly: 'Trimestral',
+  semiannual: 'Semestral',
+  yearly: 'Anual',
   custom: 'Personalizada',
 };
 
@@ -211,6 +215,77 @@ loanRoutes.get('/:id/payments', requirePermission(PERMISSIONS.paymentsRead), asy
   const orgId = c.get('orgId') as string;
   const result = await listPayments(db, orgId, { loanId: c.req.param('id'), page: 1, pageSize: 100 });
   return c.json({ items: result.items.map((payment) => mapPayment(payment)) });
+});
+
+loanRoutes.get('/:id/waivers', requirePermission(PERMISSIONS.loansRead), async (c) => {
+  const db = dbFrom(c.env.DB);
+  const orgId = c.get('orgId') as string;
+  const loan = await getLoan(db, orgId, c.req.param('id'), todayInTimezone(c.get('orgTimezone')));
+  if (!loan) throw AppError.notFound('Préstamo no encontrado');
+
+  const items = await listLoanWaivers(db, orgId, loan.id);
+  return c.json({
+    items: items.map((item) => ({
+      id: item.id,
+      installmentId: item.installment_id,
+      component: item.component,
+      amountCents: item.amount_cents,
+      reason: item.reason,
+      createdAt: new Date(item.created_at).toISOString(),
+      createdByName: item.created_by_name,
+    })),
+  });
+});
+
+loanRoutes.post('/:id/waivers', requirePermission(PERMISSIONS.loansAdjust), async (c) => {
+  const db = dbFrom(c.env.DB);
+  const orgId = c.get('orgId') as string;
+  const input = await parseBody(c, loanWaiverSchema);
+  const loanId = c.req.param('id');
+  const loan = await getLoan(db, orgId, loanId, todayInTimezone(c.get('orgTimezone')));
+  if (!loan) throw AppError.notFound('Préstamo no encontrado');
+
+  const now = Date.now();
+  const result = await createLoanWaiver(
+    db,
+    {
+      orgId,
+      loanId,
+      installmentId: input.installmentId,
+      component: input.component,
+      amountCents: input.amountCents,
+      reason: input.reason,
+      userId: c.get('userId') as string,
+    },
+    now,
+  );
+
+  if (!result.applied) {
+    throw AppError.conflict(
+      'El monto excede la mora o el interés pendiente de la cuota, o el préstamo ya no admite condonaciones. Revisa el saldo actualizado.',
+    );
+  }
+
+  await writeAudit(
+    db,
+    {
+      orgId,
+      actorUserId: c.get('userId'),
+      action: 'loan.waiver_created',
+      entityType: 'loan_waiver',
+      entityId: result.waiverId,
+      after: {
+        loanId,
+        installmentId: input.installmentId,
+        component: input.component,
+        amountCents: input.amountCents,
+        reason: input.reason,
+      },
+    },
+    now,
+  );
+
+  return c.json({ ok: true, waiverId: result.waiverId }, 201);
 });
 
 loanRoutes.post('/:id/adjust', requirePermission(PERMISSIONS.loansAdjust), async (c) => {

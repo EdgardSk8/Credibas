@@ -92,6 +92,65 @@ async function encodeCanvas(canvas: HTMLCanvasElement, type: string): Promise<Bl
   return smallest;
 }
 
+const REFERENCE_MAX_SIDE = 1600;
+const REFERENCE_TARGET_BYTES = 400 * 1024;
+const REFERENCE_QUALITIES = [0.82, 0.72, 0.62, 0.52, 0.42];
+const REFERENCE_SCALES = [1, 0.75, 0.55];
+
+/**
+ * Comprime la imagen del comprobante de pago (JPEG, lado máximo 1600 px) y
+ * reduce calidad/tamaño de forma adaptativa hasta quedar por debajo de ~400 KB.
+ */
+export async function prepareReferenceImage(file: File): Promise<File> {
+  if (!IMAGE_TYPES.has(file.type)) return file;
+
+  try {
+    const image = await loadImage(file);
+    const width = 'width' in image ? image.width : 0;
+    const height = 'height' in image ? image.height : 0;
+    const largest = Math.max(width, height);
+    if (!largest) return file;
+
+    let best: Blob | null = null;
+
+    for (const scale of REFERENCE_SCALES) {
+      const dimensionScale = Math.min(1, REFERENCE_MAX_SIDE / largest) * scale;
+      const targetWidth = Math.max(1, Math.round(width * dimensionScale));
+      const targetHeight = Math.max(1, Math.round(height * dimensionScale));
+
+      const canvas = document.createElement('canvas');
+      canvas.width = targetWidth;
+      canvas.height = targetHeight;
+      const context = canvas.getContext('2d');
+      if (!context) break;
+
+      context.fillStyle = '#ffffff';
+      context.fillRect(0, 0, targetWidth, targetHeight);
+      context.drawImage(image as CanvasImageSource, 0, 0, targetWidth, targetHeight);
+
+      for (const quality of REFERENCE_QUALITIES) {
+        const blob = await new Promise<Blob | null>((resolve) => {
+          canvas.toBlob(resolve, 'image/jpeg', quality);
+        });
+        if (!blob) continue;
+        if (!best || blob.size < best.size) best = blob;
+        if (blob.size <= REFERENCE_TARGET_BYTES) {
+          if ('close' in image && typeof image.close === 'function') image.close();
+          const baseName = file.name.replace(/\.[^.]+$/, '') || 'comprobante';
+          return new File([blob], `${baseName}.jpg`, { type: 'image/jpeg', lastModified: Date.now() });
+        }
+      }
+    }
+
+    if ('close' in image && typeof image.close === 'function') image.close();
+    if (!best) return file;
+    const baseName = file.name.replace(/\.[^.]+$/, '') || 'comprobante';
+    return new File([best], `${baseName}.jpg`, { type: 'image/jpeg', lastModified: Date.now() });
+  } catch {
+    return file;
+  }
+}
+
 /**
  * Comprime el logo del negocio antes de subirlo: lado máximo 512 px, WebP
  * (con JPEG de respaldo) y calidad adaptativa hasta ~160 KB. Conserva la

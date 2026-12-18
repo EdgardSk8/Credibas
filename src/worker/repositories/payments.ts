@@ -1,4 +1,5 @@
 import { newId } from '../lib/crypto';
+import { AppError } from '../lib/errors';
 import type { Db } from '../db';
 
 export interface PaymentRow {
@@ -18,6 +19,9 @@ export interface PaymentRow {
   reversed_at: number | null;
   reversed_by: string | null;
   reversal_reason: string | null;
+  reference_image_key: string | null;
+  reference_image_type: string | null;
+  reference_image_size_bytes: number;
 }
 
 export interface PaymentAllocationRow {
@@ -35,6 +39,7 @@ export interface PaymentAllocationRow {
 export interface PaymentListRow extends PaymentRow {
   loan_code: string;
   client_name: string;
+  client_address: string | null;
   created_by_name: string | null;
   installment_numbers: string | null;
 }
@@ -101,7 +106,9 @@ export async function listPayments(
   const items = await db.all<PaymentListRow>(
     `SELECT p.id, p.org_id, p.client_id, p.loan_id, p.amount_cents, p.currency, p.method, p.reference, p.paid_at,
             p.status, p.notes, p.created_by, p.created_at, p.reversed_at, p.reversed_by, p.reversal_reason,
-            l.code AS loan_code, c.full_name AS client_name, u.full_name AS created_by_name,
+            p.reference_image_key, p.reference_image_type, p.reference_image_size_bytes,
+            l.code AS loan_code, c.full_name AS client_name, c.address AS client_address,
+            u.full_name AS created_by_name,
             (SELECT GROUP_CONCAT(i.number, ',') FROM payment_allocations a
                JOIN installments i ON i.id = a.installment_id WHERE a.payment_id = p.id) AS installment_numbers
        FROM payments p
@@ -133,7 +140,9 @@ export async function getPayment(db: Db, orgId: string, paymentId: string): Prom
   return db.first<PaymentListRow>(
     `SELECT p.id, p.org_id, p.client_id, p.loan_id, p.amount_cents, p.currency, p.method, p.reference, p.paid_at,
             p.status, p.notes, p.created_by, p.created_at, p.reversed_at, p.reversed_by, p.reversal_reason,
-            l.code AS loan_code, c.full_name AS client_name, u.full_name AS created_by_name,
+            p.reference_image_key, p.reference_image_type, p.reference_image_size_bytes,
+            l.code AS loan_code, c.full_name AS client_name, c.address AS client_address,
+            u.full_name AS created_by_name,
             NULL AS installment_numbers
        FROM payments p
        JOIN loans l ON l.id = p.loan_id
@@ -141,6 +150,18 @@ export async function getPayment(db: Db, orgId: string, paymentId: string): Prom
        LEFT JOIN users u ON u.id = p.created_by
       WHERE p.org_id = ? AND p.id = ?`,
     [orgId, paymentId],
+  );
+}
+
+export async function setPaymentReferenceImage(
+  db: Db,
+  input: { orgId: string; paymentId: string; r2Key: string; contentType: string; sizeBytes: number },
+): Promise<void> {
+  await db.run(
+    `UPDATE payments
+        SET reference_image_key = ?, reference_image_type = ?, reference_image_size_bytes = ?
+      WHERE org_id = ? AND id = ?`,
+    [input.r2Key, input.contentType, input.sizeBytes, input.orgId, input.paymentId],
   );
 }
 
@@ -179,6 +200,8 @@ export async function createPaymentWithAllocations(
     notes: string | null;
     userId: string;
     allocations: AllocationWrite[];
+    /** Base de la condición de saldo: total pendiente o solo capital (abono a capital). */
+    guardOutstanding?: 'total' | 'principal';
     idempotencyKey?: string | null;
     cashMovement?: {
       registerId: string;
@@ -198,12 +221,31 @@ export async function createPaymentWithAllocations(
   }
 
   const paymentId = newId('pay');
+  const guard = input.guardOutstanding ?? 'total';
   const statements: Array<{ sql: string; params: Array<string | number | null> }> = [];
 
+  // La inserción del pago es condicional: si entre la lectura y la escritura
+  // otro pago consumió el saldo, no se inserta nada y el resto del batch queda
+  // condicionado a que el pago exista (evita sobre-aplicar en concurrencia).
   statements.push({
     sql: `INSERT INTO payments (id, org_id, client_id, loan_id, amount_cents, currency, method, reference, paid_at,
             status, notes, created_by, created_at, reversed_at, reversed_by, reversal_reason, idempotency_key)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'confirmed', ?, ?, ?, NULL, NULL, NULL, ?)`,
+          SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, 'confirmed', ?, ?, ?, NULL, NULL, NULL, ?
+           WHERE ? <= (
+             SELECT COALESCE(SUM(
+               CASE WHEN ? = 'principal' THEN (i.principal_cents - i.paid_principal_cents)
+                    ELSE (i.principal_cents - i.paid_principal_cents)
+                       + (i.interest_cents - i.paid_interest_cents)
+                       + (i.fee_cents - i.paid_fee_cents)
+                       + MAX(0, i.late_fee_accrued_cents - i.paid_late_fee_cents)
+               END
+             ), 0)
+               FROM installments i
+               JOIN loans l ON l.id = i.loan_id AND l.org_id = i.org_id
+              WHERE i.org_id = ? AND i.loan_id = ?
+                AND i.version = l.schedule_version
+                AND i.status IN ('pending', 'partial', 'overdue')
+           )`,
     params: [
       paymentId,
       input.orgId,
@@ -218,6 +260,10 @@ export async function createPaymentWithAllocations(
       input.userId,
       now,
       input.idempotencyKey ?? null,
+      input.amountCents,
+      guard,
+      input.orgId,
+      input.loanId,
     ],
   });
 
@@ -229,7 +275,8 @@ export async function createPaymentWithAllocations(
              WHERE EXISTS (
                SELECT 1 FROM cash_registers
                 WHERE id = ? AND org_id = ? AND status = 'open'
-             )`,
+             )
+               AND EXISTS (SELECT 1 FROM payments WHERE id = ? AND org_id = ?)`,
       params: [
         newId('mov'),
         input.orgId,
@@ -245,6 +292,8 @@ export async function createPaymentWithAllocations(
         now,
         input.cashMovement.registerId,
         input.orgId,
+        paymentId,
+        input.orgId,
       ],
     });
   }
@@ -253,7 +302,8 @@ export async function createPaymentWithAllocations(
     statements.push({
       sql: `INSERT INTO payment_allocations (id, org_id, payment_id, installment_id, principal_cents, interest_cents,
               fee_cents, late_fee_cents, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?
+             WHERE EXISTS (SELECT 1 FROM payments WHERE id = ? AND org_id = ?)`,
       params: [
         newId('alc'),
         input.orgId,
@@ -264,10 +314,12 @@ export async function createPaymentWithAllocations(
         allocation.feeCents,
         allocation.lateFeeCents,
         now,
+        paymentId,
+        input.orgId,
       ],
     });
 
-    statements.push(installmentApplyStatement(input.orgId, allocation, now));
+    statements.push(installmentApplyStatement(input.orgId, paymentId, allocation, now));
   }
 
   statements.push({
@@ -277,16 +329,28 @@ export async function createPaymentWithAllocations(
                SELECT 1 FROM installments i
                 WHERE i.loan_id = ? AND i.version = loans.schedule_version
                   AND i.status IN ('pending', 'partial', 'overdue')
-             )`,
-    params: [now, now, input.orgId, input.loanId, input.loanId],
+             )
+             AND EXISTS (SELECT 1 FROM payments WHERE id = ? AND org_id = ?)`,
+    params: [now, now, input.orgId, input.loanId, input.loanId, paymentId, input.orgId],
   });
 
   await db.batch(statements);
+
+  const persisted = await db.first<{ id: string }>(
+    'SELECT id FROM payments WHERE org_id = ? AND id = ?',
+    [input.orgId, paymentId],
+  );
+  if (!persisted) {
+    throw AppError.conflict(
+      'El saldo pendiente cambió mientras se registraba el pago. Revisa el saldo actualizado e inténtalo de nuevo.',
+    );
+  }
   return paymentId;
 }
 
 function installmentApplyStatement(
   orgId: string,
+  paymentId: string,
   allocation: AllocationWrite,
   now: number,
 ): { sql: string; params: Array<string | number | null> } {
@@ -310,7 +374,8 @@ function installmentApplyStatement(
               WHEN (paid_principal_cents + ?) + (paid_interest_cents + ?) + (paid_fee_cents + ?) >= total_cents THEN ?
               ELSE paid_at END,
             updated_at = ?
-          WHERE org_id = ? AND id = ?`,
+          WHERE org_id = ? AND id = ?
+            AND EXISTS (SELECT 1 FROM payments WHERE id = ? AND org_id = ?)`,
     params: [
       principal,
       interest,
@@ -330,6 +395,8 @@ function installmentApplyStatement(
       now,
       orgId,
       allocation.installmentId,
+      paymentId,
+      orgId,
     ],
   };
 }

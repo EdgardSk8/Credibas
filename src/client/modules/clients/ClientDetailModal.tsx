@@ -1,5 +1,4 @@
 import { createContext, useContext, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Eye,
@@ -24,6 +23,7 @@ import { Pagination } from '../../components/ui/Pagination';
 import { usePagination } from '../../hooks/usePagination';
 import { useToast } from '../../components/ui/Toasts';
 import { useLoanDetailModal } from '../loans/LoanDetailModal';
+import { useNewLoanModal } from '../loans/NewLoanModal';
 import { ClientFormModal } from './ClientFormModal';
 import { api, errorMessage } from '../../lib/api';
 import { prepareUpload } from '../../lib/images';
@@ -74,11 +74,13 @@ export function useClientDetailModal(): { openClientDetail: (clientId: string) =
 export function ClientDetailModal({ clientId, onClose, onChanged }: ClientDetailModalProps) {
   const { activeMembership, hasPermission } = useAuth();
   const { openLoanDetail } = useLoanDetailModal();
+  const { openNewLoan } = useNewLoanModal();
   const currency = activeMembership?.currency ?? 'NIO';
   const queryClient = useQueryClient();
   const toast = useToast();
   const [editOpen, setEditOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [statusSaving, setStatusSaving] = useState(false);
   const [documentToDelete, setDocumentToDelete] = useState<DocumentItem | null>(null);
   const [documentPreview, setDocumentPreview] = useState<DocumentItem | null>(null);
   const [documentToRename, setDocumentToRename] = useState<DocumentItem | null>(null);
@@ -113,6 +115,21 @@ export function ClientDetailModal({ clientId, onClose, onChanged }: ClientDetail
   };
 
   const refreshDocuments = () => queryClient.invalidateQueries({ queryKey: ['client-documents', clientId] });
+
+  const changeStatus = async (nextStatus: string) => {
+    if (!client || nextStatus === client.status) return;
+    if (!['active', 'inactive', 'blocked'].includes(nextStatus)) return;
+    setStatusSaving(true);
+    try {
+      await api.patch(`/api/clients/${client.id}`, { status: nextStatus });
+      toast.success('Estado del cliente actualizado.');
+      refresh();
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setStatusSaving(false);
+    }
+  };
 
   const onUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -184,15 +201,28 @@ export function ClientDetailModal({ clientId, onClose, onChanged }: ClientDetail
         size="lg"
         headerActions={
           client && hasPermission(PERMISSIONS.clientsWrite) ? (
-            <Button
-              variant="info"
-              size="sm"
-              icon={<Pencil size={14} />}
-              aria-label="Editar"
-              onClick={() => setEditOpen(true)}
-            >
-              Editar
-            </Button>
+            <>
+              <select
+                className="select status-select"
+                aria-label="Estado del cliente"
+                value={client.status}
+                disabled={statusSaving || query.isFetching}
+                onChange={(event) => void changeStatus(event.target.value)}
+              >
+                <option value="active">Activo</option>
+                <option value="inactive">Inactivo</option>
+                <option value="blocked">Bloqueado</option>
+              </select>
+              <Button
+                variant="info"
+                size="sm"
+                icon={<Pencil size={14} />}
+                aria-label="Editar"
+                onClick={() => setEditOpen(true)}
+              >
+                Editar
+              </Button>
+            </>
           ) : undefined
         }
         footer={
@@ -201,11 +231,16 @@ export function ClientDetailModal({ clientId, onClose, onChanged }: ClientDetail
               Cerrar
             </Button>
             {client && hasPermission(PERMISSIONS.loansWrite) && (
-              <Link to={`/app/prestamos/nuevo?clientId=${client.id}`} onClick={onClose}>
-                <Button variant="primary" icon={<Plus size={16} />}>
-                  Nuevo préstamo
-                </Button>
-              </Link>
+              <Button
+                variant="primary"
+                icon={<Plus size={16} />}
+                onClick={() => {
+                  onClose();
+                  openNewLoan(client.id);
+                }}
+              >
+                Nuevo préstamo
+              </Button>
             )}
           </>
         }

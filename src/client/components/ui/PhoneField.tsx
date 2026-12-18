@@ -7,6 +7,7 @@ import {
   type CountryCode,
 } from 'libphonenumber-js/min';
 import { Field } from './Field';
+import { SearchSelect, type SearchSelectOption } from './SearchSelect';
 
 const DEFAULT_COUNTRY: CountryCode = 'NI';
 
@@ -19,13 +20,27 @@ const regionNames =
 const flagFor = (code: string) =>
   code.replace(/./g, (letter) => String.fromCodePoint(127397 + letter.charCodeAt(0)));
 
+/**
+ * Temporalmente solo Centroamérica. Para volver a mostrar todos los países,
+ * vaciar esta lista (se usa para filtrar `getCountries()`).
+ */
+const CENTRAL_AMERICA: readonly CountryCode[] = ['GT', 'BZ', 'HN', 'SV', 'NI', 'CR', 'PA'];
+
 const COUNTRIES = getCountries()
+  .filter((code) => CENTRAL_AMERICA.includes(code))
   .map((code) => ({
     code,
     callingCode: getCountryCallingCode(code),
     name: regionNames?.of(code) ?? code,
   }))
   .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+
+const COUNTRY_OPTIONS: SearchSelectOption[] = COUNTRIES.map((item) => ({
+  value: item.code,
+  label: `${flagFor(item.code)} +${item.callingCode}`,
+  description: item.name,
+  searchText: `${item.name} ${item.code} +${item.callingCode} ${item.callingCode}`,
+}));
 
 /** País de un número guardado en formato internacional. */
 function countryFromValue(value: string): CountryCode | null {
@@ -106,19 +121,14 @@ export function PhoneField({
             <label className="field-label" htmlFor={`${id}-country`}>
               País
             </label>
-            <select
+            <SearchSelect
               id={`${id}-country`}
-              className="select"
-              aria-label="País del teléfono"
               value={country}
-              onChange={(event) => handleCountry(event.target.value as CountryCode)}
-            >
-              {COUNTRIES.map((item) => (
-                <option key={item.code} value={item.code} title={item.name}>
-                  {`${flagFor(item.code)} +${item.callingCode}`}
-                </option>
-              ))}
-            </select>
+              options={COUNTRY_OPTIONS}
+              ariaLabel="País del teléfono"
+              searchPlaceholder="Buscar país…"
+              onChange={(next) => handleCountry(next as CountryCode)}
+            />
           </div>
           <div className="phone-field-col phone-field-col-number">
             <label className="field-label" htmlFor={id}>

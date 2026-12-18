@@ -57,7 +57,8 @@ publicRoutes.post('/demo', async (c) => {
        JOIN organization_members m ON m.org_id = o.id AND m.status = 'active'
        JOIN users u ON u.id = m.user_id
       WHERE o.slug = ? AND o.status = 'active' AND u.status = 'active' AND u.is_platform_admin = 0
-      ORDER BY (SELECT COUNT(*) FROM role_permissions rp WHERE rp.role_id = m.role_id) DESC, m.created_at ASC
+        AND (u.is_demo_guest = 1 OR u.email = 'demo.invitado@credibas.app')
+      ORDER BY m.created_at ASC
       LIMIT 1`,
     [DEMO_ORG_SLUG],
   );

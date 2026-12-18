@@ -54,7 +54,7 @@ export function PlanCard({ plan, cta = 'Comenzar prueba' }: { plan: PlanSummary;
       </ul>
 
       {limitLabel(plan) && (
-        <p className="text-xs" style={{ color: 'var(--text-faint)' }}>{limitLabel(plan)}</p>
+        <p className="text-xs text-faint">{limitLabel(plan)}</p>
       )}
 
       <Link to="/registro" style={{ marginTop: 'auto' }}>

@@ -197,7 +197,7 @@ export interface LoanSummary {
   interestType: 'flat' | 'declining';
   amortizationMethod: 'flat_interest' | 'fixed_installment' | 'declining_principal';
   installmentCount: number;
-  frequency: 'daily' | 'weekly' | 'biweekly' | 'monthly' | 'custom';
+  frequency: 'daily' | 'weekly' | 'biweekly' | 'monthly' | 'bimonthly' | 'quarterly' | 'semiannual' | 'yearly' | 'custom';
   customDays: number | null;
   disbursementDate: string;
   firstDueDate: string;
@@ -229,10 +229,12 @@ export interface PaymentSummary {
   loanCode: string;
   clientId: string;
   clientName: string;
+  clientAddress: string | null;
   amountCents: number;
   currency: Currency;
   method: 'cash' | 'transfer' | 'card' | 'other';
   reference: string | null;
+  referenceImageUrl: string | null;
   paidAt: string;
   status: 'confirmed' | 'reversed';
   notes: string | null;
@@ -363,6 +365,7 @@ export interface CollectionActivitySummary {
   notes: string | null;
   promiseAmountCents: number | null;
   promiseDate: string | null;
+  promiseStatus: 'pending' | 'kept' | 'broken' | null;
   createdAt: string;
   createdByName: string | null;
 }

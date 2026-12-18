@@ -82,9 +82,11 @@ export function LandingPage() {
     setDemoLoading(true);
     try {
       await api.post('/api/public/demo');
-      // La cookie cambia: hay que releer la sesión antes de entrar al panel.
+      // La cookie cambia: se relee la sesión antes de entrar al panel y se
+      // descarta cualquier dato en caché de la cuenta anterior.
       await queryClient.invalidateQueries({ queryKey: ['me'] });
-      navigate('/app');
+      queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'me' });
+      navigate('/app', { replace: true });
     } catch (error) {
       toast.error(errorMessage(error));
     } finally {
@@ -137,48 +139,59 @@ export function LandingPage() {
           </div>
 
           <div className="hero-visual">
-            <div className="app-mockup" aria-hidden="true">
-              <div className="mockup-bar">
-                <i />
-                <i />
-                <i />
+            <div className="card card-table landing-hero-preview">
+              <div className="card-header">
+                <div>
+                  <div className="card-title">Operación de hoy</div>
+                  <div className="card-subtitle">Cartera y cobros · Córdobas</div>
+                </div>
+                <span className="badge badge-accent">En vivo</span>
               </div>
-              <div className="mockup-body">
-                <div className="mockup-side">
-                  <span className="active" />
-                  <span />
-                  <span />
-                  <span />
-                  <span />
-                  <span />
+              <div className="kpi-grid landing-hero-kpis">
+                <div className="kpi is-accent">
+                  <span className="kpi-label">Cartera pendiente</span>
+                  <span className="kpi-value">C$ 110,374.06</span>
+                  <span className="kpi-meta">5 préstamos activos</span>
                 </div>
-                <div className="mockup-main">
-                  <div className="mockup-kpis">
-                    <div className="mockup-kpi">
-                      <b />
-                      <i />
-                    </div>
-                    <div className="mockup-kpi">
-                      <b />
-                      <i />
-                    </div>
-                    <div className="mockup-kpi">
-                      <b />
-                      <i />
-                    </div>
-                  </div>
-                  <div className="mockup-chart">
-                    {[38, 52, 44, 66, 58, 78, 70, 88, 64, 92, 74, 96].map((height, index) => (
-                      <span key={index} style={{ height: `${height}%` }} />
+                <div className="kpi">
+                  <span className="kpi-label">Cobrado hoy</span>
+                  <span className="kpi-value">C$ 24,000.00</span>
+                  <span className="kpi-meta">100% de la meta diaria</span>
+                </div>
+                <div className="kpi">
+                  <span className="kpi-label">En mora</span>
+                  <span className="kpi-value text-danger">C$ 10,653.03</span>
+                  <span className="kpi-meta">3 préstamos por atender</span>
+                </div>
+              </div>
+              <div className="table-wrap">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Cliente</th>
+                      <th>Vence</th>
+                      <th>Estado</th>
+                      <th className="text-right">Cuota</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[
+                      ['Ana María López', '18 nov 2026', 'Vencida', 'danger', 'C$ 6,583.34'],
+                      ['María José Ramírez', '10 dic 2026', 'Vencida', 'danger', 'C$ 3,441.00'],
+                      ['Carlos Alberto Méndez', '25 dic 2026', 'Próxima', 'warning', 'C$ 2,849.13'],
+                      ['Rosa Elena Martínez', '29 dic 2026', 'Parcial', 'accent', 'C$ 2,096.88'],
+                    ].map(([client, due, status, tone, amount]) => (
+                      <tr key={client}>
+                        <td className="cell-strong">{client}</td>
+                        <td>{due}</td>
+                        <td>
+                          <span className={`badge badge-${tone}`}>{status}</span>
+                        </td>
+                        <td className="numeric text-right">{amount}</td>
+                      </tr>
                     ))}
-                  </div>
-                  <div className="mockup-rows">
-                    <span />
-                    <span />
-                    <span />
-                    <span />
-                  </div>
-                </div>
+                  </tbody>
+                </table>
               </div>
             </div>
             <div className="hero-float">
@@ -215,7 +228,7 @@ export function LandingPage() {
                     <thead>
                       <tr>
                         <th>Cuota</th>
-                        <th>Monto</th>
+                        <th className="text-right">Monto</th>
                         <th>Vencimiento</th>
                         <th>Estado</th>
                       </tr>
@@ -229,7 +242,7 @@ export function LandingPage() {
                       ].map(([numero, monto, vence, venceCorto, estado], index) => (
                         <tr key={numero}>
                           <td className="cell-strong">{numero}</td>
-                          <td className="numeric">{monto}</td>
+                          <td className="numeric text-right">{monto}</td>
                           <td>
                             <span className="due-largo">{vence}</span>
                             <span className="due-corto">{venceCorto}</span>
@@ -333,7 +346,7 @@ export function LandingPage() {
                   <thead>
                     <tr>
                       <th>Componente</th>
-                      <th>Aplicado</th>
+                      <th className="text-right">Aplicado</th>
                       <th>Destino</th>
                     </tr>
                   </thead>
@@ -346,7 +359,7 @@ export function LandingPage() {
                     ].map(([componente, monto, destino]) => (
                       <tr key={componente}>
                         <td className="cell-strong">{componente}</td>
-                        <td className="numeric">{monto}</td>
+                        <td className="numeric text-right">{monto}</td>
                         <td className="text-accent">{destino}</td>
                       </tr>
                     ))}
@@ -416,8 +429,8 @@ export function LandingPage() {
                     <tr>
                       <th>#</th>
                       <th>Vence</th>
-                      <th>Interés</th>
-                      <th>Cuota</th>
+                      <th className="text-right">Interés</th>
+                      <th className="text-right">Cuota</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -430,8 +443,8 @@ export function LandingPage() {
                       <tr key={n}>
                         <td>{n}</td>
                         <td>{vence}</td>
-                        <td>{interes}</td>
-                        <td className="numeric">{cuota}</td>
+                        <td className="numeric text-right">{interes}</td>
+                        <td className="numeric text-right">{cuota}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -452,6 +465,112 @@ export function LandingPage() {
                 </div>
               </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="section landing-tables-section" id="tablas">
+        <div className="container">
+          <div className="section-title">
+            <span className="eyebrow">Control diario</span>
+            <h2>Tu cartera y tus pagos, en tablas que se entienden</h2>
+            <p>
+              Cada cuota, cada pago y cada ajuste queda ordenado por cliente, fecha y estado. Nada de filas sueltas ni
+              cálculos escondidos: el saldo y la distribución se ven de un vistazo.
+            </p>
+          </div>
+
+          <div className="landing-tables-grid">
+            <article className="card card-table landing-table-card landing-table-card--wide">
+              <div className="card-header">
+                <div>
+                  <div className="card-title">Cartera por cobrar</div>
+                  <div className="card-subtitle">Cuotas abiertas ordenadas por vencimiento</div>
+                </div>
+                <span className="badge badge-accent">5 préstamos activos</span>
+              </div>
+              <div className="table-wrap">
+                <table className="table landing-table">
+                  <thead>
+                    <tr>
+                      <th>Cliente</th>
+                      <th>Préstamo</th>
+                      <th>Vence</th>
+                      <th>Estado</th>
+                      <th className="text-right">Saldo</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[
+                      ['Ana María López', 'PRE-00001', '18 nov 2026', 'Vencida', 'danger', 'C$ 6,583.34'],
+                      ['Rosa Elena Martínez', 'PRE-00003', '29 nov 2026', 'Vencida', 'danger', 'C$ 4,667.44'],
+                      ['María José Ramírez', 'PRE-00008', '10 dic 2026', 'Vencida', 'danger', 'C$ 774.44'],
+                      ['Carlos Alberto Méndez', 'PRE-00002', '25 dic 2026', 'Próxima', 'warning', 'C$ 2,849.13'],
+                      ['José Luis Herrera', 'PRE-00007', '01 mar 2027', 'Pendiente', 'accent', 'C$ 11,000.00'],
+                    ].map(([client, loan, due, status, tone, balance]) => (
+                      <tr key={loan}>
+                        <td className="cell-strong">{client}</td>
+                        <td className="mono">{loan}</td>
+                        <td>{due}</td>
+                        <td>
+                          <span className={`badge badge-${tone}`}>{status}</span>
+                        </td>
+                        <td className="numeric text-right">{balance}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <td colSpan={4}>Total pendiente de cartera</td>
+                      <td className="numeric text-right">C$ 25,874.35</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </article>
+
+            <article className="card card-table landing-table-card">
+              <div className="card-header">
+                <div>
+                  <div className="card-title">Pago aplicado</div>
+                  <div className="card-subtitle">Recibo #PAG-00142 · C$ 6,000.00</div>
+                </div>
+                <span className="badge badge-success">Confirmado</span>
+              </div>
+              <div className="table-wrap">
+                <table className="table landing-table">
+                  <thead>
+                    <tr>
+                      <th>Componente</th>
+                      <th>Destino</th>
+                      <th className="text-right">Aplicado</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[
+                      ['Mora', 'danger', 'Cuota #01', 'C$ 120.00'],
+                      ['Interés', 'accent', 'Cuota #01', 'C$ 850.00'],
+                      ['Capital', 'success', 'Cuota #01', 'C$ 4,930.00'],
+                      ['Comisión', 'neutral', 'Cuota #01', 'C$ 100.00'],
+                    ].map(([component, tone, destination, amount]) => (
+                      <tr key={component}>
+                        <td>
+                          <span className={`badge badge-${tone}`}>{component}</span>
+                        </td>
+                        <td>{destination}</td>
+                        <td className="numeric text-right">{amount}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <td colSpan={2}>Total aplicado</td>
+                      <td className="numeric text-right">C$ 6,000.00</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </article>
           </div>
         </div>
       </section>

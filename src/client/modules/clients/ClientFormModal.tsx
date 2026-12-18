@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { Plus, StickyNote, Trash2, User, Users } from 'lucide-react';
 import { Modal } from '../../components/ui/Modal';
 import { Button } from '../../components/ui/Button';
 import { PhoneField } from '../../components/ui/PhoneField';
-import { Input, Textarea, Field, Checkbox } from '../../components/ui/Field';
+import { Field, FieldHint, Input, Select } from '../../components/ui/Field';
 import { api, errorMessage } from '../../lib/api';
 import { useToast } from '../../components/ui/Toasts';
+import { clientStatus } from '../../lib/status';
 import type { ClientSummary, ClientReference } from '@shared/types';
 
 interface ClientFormModalProps {
@@ -23,6 +24,7 @@ interface FormState {
   address: string;
   notes: string;
   references: ClientReference[];
+  status: 'active' | 'inactive' | 'blocked';
 }
 
 const emptyForm: FormState = {
@@ -33,7 +35,13 @@ const emptyForm: FormState = {
   address: '',
   notes: '',
   references: [],
+  status: 'active',
 };
+
+const STATUS_OPTIONS = (['active', 'inactive', 'blocked'] as const).map((value) => ({
+  value,
+  label: clientStatus[value].label,
+}));
 
 const CEDULA_NICA_REGEX = /^\d{3}-\d{6}-\d{4}[A-Z]$/;
 
@@ -76,6 +84,7 @@ export function ClientFormModal({ open, onClose, onSaved, client }: ClientFormMo
         address: client.address ?? '',
         notes: client.notes ?? '',
         references: client.references ?? [],
+        status: client.status,
       });
       setCedulaNica(isCedulaNica(client.identification ?? ''));
     } else {
@@ -135,6 +144,7 @@ export function ClientFormModal({ open, onClose, onSaved, client }: ClientFormMo
         email: form.email.trim() || null,
         address: form.address.trim() || null,
         notes: form.notes.trim() || null,
+        status: form.status,
         references: form.references.map((reference) => ({
           name: reference.name.trim(),
           phone: reference.phone?.trim() || undefined,
@@ -178,127 +188,165 @@ export function ClientFormModal({ open, onClose, onSaved, client }: ClientFormMo
         </>
       }
     >
-      <form className="stack" onSubmit={onSubmit} noValidate>
-        <div className="field-grid">
-          <Input
-            label="Nombre completo"
-            required
-            value={form.fullName}
-            error={errors.fullName}
-            onChange={(event) => setForm({ ...form, fullName: event.target.value })}
-            placeholder="María López"
-          />
-          <Field label="Identificación" hint="Cédula, RUC o pasaporte" error={errors.identification}>
-            {(id) => (
-              <div className="id-field">
-                <input
-                  id={id}
-                  className="input"
-                  value={form.identification}
-                  onChange={(event) =>
-                    setForm({
-                      ...form,
-                      identification: cedulaNica ? formatCedulaNica(event.target.value) : event.target.value,
-                    })
-                  }
-                  placeholder={cedulaNica ? '001-123456-0001A' : 'Cédula, RUC o pasaporte'}
-                  inputMode={cedulaNica ? 'numeric' : undefined}
-                  maxLength={cedulaNica ? 16 : undefined}
-                  aria-invalid={errors.identification ? 'true' : undefined}
-                  aria-describedby={errors.identification ? `${id}-error` : undefined}
-                />
-                <Checkbox
-                  label="Cédula nica"
-                  checked={cedulaNica}
-                  onChange={(event) => {
-                    const checked = event.target.checked;
-                    setCedulaNica(checked);
-                    if (checked) {
-                      setForm((current) => ({
-                        ...current,
-                        identification: formatCedulaNica(current.identification),
-                      }));
-                    }
-                  }}
-                />
-              </div>
-            )}
-          </Field>
-        </div>
-
-        <div className="field-grid">
-          <PhoneField
-            value={form.phone}
-            onChange={(phone) => setForm({ ...form, phone })}
-          />
-          <Input
-            label="Correo"
-            type="email"
-            value={form.email}
-            error={errors.email}
-            onChange={(event) => setForm({ ...form, email: event.target.value })}
-            placeholder="cliente@correo.com"
-          />
-        </div>
-
-        <Input
-          label="Dirección"
-          value={form.address}
-          onChange={(event) => setForm({ ...form, address: event.target.value })}
-          placeholder="Barrio, municipio, referencias"
-        />
-
-        <Field
-          label="Referencias personales"
-          hint="Personas que puedan dar referencia del cliente."
-          error={errors.references}
-        >
-          {() => (
-            <div className="stack" style={{ gap: '0.6rem' }}>
-              {form.references.map((reference, index) => (
-                <div key={index} className="field-grid-3" style={{ alignItems: 'end' }}>
-                  <Input
-                    label="Nombre"
-                    value={reference.name}
-                    onChange={(event) => updateReference(index, { name: event.target.value })}
-                  />
-                  <Input
-                    label="Teléfono"
-                    value={reference.phone ?? ''}
-                    onChange={(event) => updateReference(index, { phone: event.target.value })}
-                  />
-                  <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'end' }}>
-                    <Input
-                      label="Relación"
-                      value={reference.relationship ?? ''}
-                      onChange={(event) => updateReference(index, { relationship: event.target.value })}
-                      fieldClassName="grow"
+      <form className="stack client-form" onSubmit={onSubmit} noValidate>
+        <section className="client-detail-card">
+          <h3 className="client-detail-title">
+            <User size={14} /> Datos del usuario
+          </h3>
+          <div className="stack">
+            <div className="field-grid">
+              <Input
+                label="Nombre completo"
+                required
+                value={form.fullName}
+                error={errors.fullName}
+                onChange={(event) => setForm({ ...form, fullName: event.target.value })}
+                placeholder="María López"
+              />
+              <Field label="Identificación" hint="Cédula, RUC o pasaporte" error={errors.identification}>
+                {(id) => (
+                  <div className="id-field">
+                    <input
+                      id={id}
+                      className="input"
+                      value={form.identification}
+                      onChange={(event) =>
+                        setForm({
+                          ...form,
+                          identification: cedulaNica ? formatCedulaNica(event.target.value) : event.target.value,
+                        })
+                      }
+                      placeholder={cedulaNica ? '001-123456-0001A' : 'Cédula, RUC o pasaporte'}
+                      inputMode={cedulaNica ? 'numeric' : undefined}
+                      maxLength={cedulaNica ? 16 : undefined}
+                      aria-invalid={errors.identification ? 'true' : undefined}
+                      aria-describedby={errors.identification ? `${id}-error` : undefined}
                     />
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => removeReference(index)}
-                      aria-label="Quitar referencia"
-                      style={{ marginBottom: 2 }}
-                    >
-                      <Trash2 size={15} />
-                    </Button>
+                    <label className="check-pill">
+                      <input
+                        type="checkbox"
+                        className="visually-hidden"
+                        checked={cedulaNica}
+                        onChange={(event) => {
+                          const checked = event.target.checked;
+                          setCedulaNica(checked);
+                          if (checked) {
+                            setForm((current) => ({
+                              ...current,
+                              identification: formatCedulaNica(current.identification),
+                            }));
+                          }
+                        }}
+                      />
+                      <span>Cédula nica</span>
+                    </label>
                   </div>
-                </div>
-              ))}
-              <Button variant="ghost" size="sm" icon={<Plus size={14} />} onClick={addReference}>
-                Agregar referencia
-              </Button>
+                )}
+              </Field>
             </div>
-          )}
-        </Field>
 
-        <Textarea
-          label="Notas internas"
-          value={form.notes}
-          onChange={(event) => setForm({ ...form, notes: event.target.value })}
-          placeholder="Solo visible para tu equipo."
-        />
+            <div className="field-grid">
+              <PhoneField
+                value={form.phone}
+                onChange={(phone) => setForm({ ...form, phone })}
+              />
+              <Input
+                label="Correo"
+                type="email"
+                value={form.email}
+                error={errors.email}
+                onChange={(event) => setForm({ ...form, email: event.target.value })}
+                placeholder="cliente@correo.com"
+              />
+            </div>
+
+            <div className="field-grid">
+              <Input
+                label="Dirección"
+                value={form.address}
+                onChange={(event) => setForm({ ...form, address: event.target.value })}
+                placeholder="Barrio, municipio, referencias"
+              />
+              <Select
+                label="Estado"
+                value={form.status}
+                options={STATUS_OPTIONS}
+                hint="Bloqueado impide crear préstamos nuevos."
+                onChange={(event) =>
+                  setForm({ ...form, status: event.target.value as FormState['status'] })
+                }
+              />
+            </div>
+          </div>
+        </section>
+
+        <section className="client-detail-card">
+          <div className="client-detail-card-head">
+            <h3 className="client-detail-title">
+              <Users size={14} /> Referencias personales
+              <FieldHint
+                text="Personas que puedan dar referencia del cliente."
+                label="Referencias personales"
+              />
+            </h3>
+            <Button variant="ghost" size="sm" className="btn-badge" icon={<Plus size={14} />} onClick={addReference}>
+              Agregar referencia
+            </Button>
+          </div>
+          <Field error={errors.references}>
+            {() =>
+              form.references.length === 0 ? (
+                <p className="field-hint">Sin referencias registradas.</p>
+              ) : (
+                <div className="stack" style={{ gap: '0.6rem' }}>
+                  {form.references.map((reference, index) => (
+                    <div key={index} className="reference-row">
+                      <Input
+                        label="Nombre"
+                        value={reference.name}
+                        onChange={(event) => updateReference(index, { name: event.target.value })}
+                      />
+                      <Input
+                        label="Teléfono"
+                        value={reference.phone ?? ''}
+                        onChange={(event) => updateReference(index, { phone: event.target.value })}
+                      />
+                      <div className="reference-row-actions">
+                        <Input
+                          label="Relación"
+                          value={reference.relationship ?? ''}
+                          onChange={(event) => updateReference(index, { relationship: event.target.value })}
+                          fieldClassName="grow"
+                        />
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => removeReference(index)}
+                          aria-label="Quitar referencia"
+                        >
+                          <Trash2 size={15} />
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )
+            }
+          </Field>
+        </section>
+
+        <section className="client-detail-card">
+          <h3 className="client-detail-title">
+            <StickyNote size={14} /> Notas internas
+            <FieldHint text="Visible solo para tu equipo." label="Notas internas" />
+          </h3>
+          <Input
+            aria-label="Notas internas"
+            value={form.notes}
+            onChange={(event) => setForm({ ...form, notes: event.target.value })}
+            placeholder="Solo visible para tu equipo."
+          />
+        </section>
 
         <button type="submit" className="visually-hidden" tabIndex={-1} aria-hidden="true" />
       </form>

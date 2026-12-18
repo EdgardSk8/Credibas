@@ -58,6 +58,14 @@ export function addFrequency(dateOnly: string, frequency: string, customDays?: n
       return addDays(dateOnly, 14);
     case 'monthly':
       return addMonths(dateOnly, 1);
+    case 'bimonthly':
+      return addMonths(dateOnly, 2);
+    case 'quarterly':
+      return addMonths(dateOnly, 3);
+    case 'semiannual':
+      return addMonths(dateOnly, 6);
+    case 'yearly':
+      return addMonths(dateOnly, 12);
     case 'custom': {
       const days = Number(customDays);
       if (!Number.isInteger(days) || days <= 0) throw new Error('Los días personalizados deben ser un entero mayor a cero');
@@ -91,6 +99,14 @@ export function periodsPerYear(frequency: PaymentFrequency, customDays?: number 
       return 26;
     case 'monthly':
       return 12;
+    case 'bimonthly':
+      return 6;
+    case 'quarterly':
+      return 4;
+    case 'semiannual':
+      return 2;
+    case 'yearly':
+      return 1;
     case 'custom': {
       const days = Number(customDays);
       return Number.isInteger(days) && days > 0 ? 365 / days : 12;

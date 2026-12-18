@@ -195,7 +195,7 @@ export function AdminPaymentsPage() {
           ) : pending.length === 0 ? (
             <p className="field-hint">No hay pagos pendientes por verificar.</p>
           ) : (
-            <div className="table-wrap" style={{ border: 0 }}>
+            <div className="table-wrap table-wrap--plain">
               <table className="table">
                 <thead>
                   <tr>
@@ -255,7 +255,7 @@ export function AdminPaymentsPage() {
           {upcoming.length === 0 ? (
             <p className="field-hint">No hay cobros programados en este período.</p>
           ) : (
-            <div className="table-wrap" style={{ border: 0 }}>
+            <div className="table-wrap table-wrap--plain">
               <table className="table">
                 <thead>
                   <tr>
@@ -303,7 +303,7 @@ export function AdminPaymentsPage() {
           {attempts.length === 0 ? (
             <p className="field-hint">Todavía no hay intentos de cobro automático.</p>
           ) : (
-            <div className="table-wrap" style={{ border: 0 }}>
+            <div className="table-wrap table-wrap--plain">
               <table className="table">
                 <thead>
                   <tr>

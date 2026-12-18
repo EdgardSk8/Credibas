@@ -115,13 +115,21 @@ export async function closeRegister(
  */
 export async function arquearRegister(
   db: Db,
-  input: { orgId: string; registerId: string; userId: string; countedBalanceCents: number; notes: string | null },
+  input: {
+    orgId: string;
+    registerId: string;
+    userId: string;
+    expectedBalanceCents: number;
+    countedBalanceCents: number;
+    notes: string | null;
+  },
   now: number,
 ): Promise<{ expectedBalanceCents: number; differenceCents: number } | null> {
   const row = await db.first<{ expected_balance_cents: number; difference_cents: number }>(
     `UPDATE cash_registers
         SET counted_balance_cents = ?,
-            difference_cents = ? - COALESCE(expected_balance_cents, 0),
+            expected_balance_cents = ?,
+            difference_cents = ? - ?,
             arqued_by = ?,
             arqued_at = ?,
             notes = COALESCE(?, notes)
@@ -129,7 +137,9 @@ export async function arquearRegister(
       RETURNING expected_balance_cents, difference_cents`,
     [
       input.countedBalanceCents,
+      input.expectedBalanceCents,
       input.countedBalanceCents,
+      input.expectedBalanceCents,
       input.userId,
       now,
       input.notes,
@@ -143,6 +153,22 @@ export async function arquearRegister(
     expectedBalanceCents: Number(row.expected_balance_cents),
     differenceCents: Number(row.difference_cents),
   };
+}
+
+export async function revertArqueo(
+  db: Db,
+  input: { orgId: string; registerId: string },
+): Promise<boolean> {
+  const result = await db.run(
+    `UPDATE cash_registers
+        SET arqued_by = NULL,
+            arqued_at = NULL,
+            counted_balance_cents = NULL,
+            difference_cents = NULL
+      WHERE org_id = ? AND id = ? AND status = 'closed' AND arqued_at IS NOT NULL`,
+    [input.orgId, input.registerId],
+  );
+  return Number((result.meta as { changes?: number } | undefined)?.changes ?? 0) > 0;
 }
 
 export async function addMovement(

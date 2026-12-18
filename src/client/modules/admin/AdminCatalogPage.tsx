@@ -249,7 +249,7 @@ export function AdminCatalogPage() {
           </Button>
         </div>
 
-        <div className="table-wrap" style={{ border: 0 }}>
+        <div className="table-wrap table-wrap--plain">
           <table className="table">
             <thead>
               <tr>
@@ -316,7 +316,7 @@ export function AdminCatalogPage() {
           </Button>
         </div>
 
-        <div className="table-wrap" style={{ border: 0 }}>
+        <div className="table-wrap table-wrap--plain">
           <table className="table">
             <thead>
               <tr>

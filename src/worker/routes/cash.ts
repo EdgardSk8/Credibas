@@ -14,12 +14,14 @@ import {
   arquearRegister,
   addMovement,
   closeRegister,
+  computeRegisterBalance,
   getOpenRegister,
   getRegister,
   listActiveRegisters,
   listMovements,
   listRegisters,
   openRegister,
+  revertArqueo,
 } from '../repositories/cash';
 import { assertSubscriptionWritable } from '../services/limits';
 import { getSubscription } from '../repositories/subscriptions';
@@ -110,8 +112,11 @@ cashRoutes.post('/registers/:id/close', requirePermission(PERMISSIONS.cashWrite)
 
   const register = await getRegister(db, orgId, registerId);
   if (!register) throw AppError.notFound('Caja no encontrada');
-  // Cada quien cierra su propia caja; el arqueo/confirmación es aparte.
-  if (register.opened_by !== userId) throw AppError.notFound('Caja no encontrada');
+  // Cada cobrador cierra su propia caja; el propietario o un administrador
+  // pueden cerrar una caja abierta que el cobrador olvidó cerrar.
+  const roleKey = c.get('roleKey');
+  const canCloseOthers = roleKey === 'owner' || roleKey === 'admin';
+  if (register.opened_by !== userId && !canCloseOthers) throw AppError.notFound('Caja no encontrada');
   if (register.status === 'closed') throw AppError.conflict('Esta caja ya está cerrada');
 
   const result = await closeRegister(
@@ -134,7 +139,11 @@ cashRoutes.post('/registers/:id/close', requirePermission(PERMISSIONS.cashWrite)
       action: 'cash.register_closed',
       entityType: 'cash_register',
       entityId: registerId,
-      after: { expectedBalanceCents: result.expectedBalanceCents },
+      after: {
+        expectedBalanceCents: result.expectedBalanceCents,
+        openedByUserId: register.opened_by,
+        closedByUserId: userId,
+      },
     },
     Date.now(),
   );
@@ -159,12 +168,16 @@ cashRoutes.post('/registers/:id/arqueo', requirePermission(PERMISSIONS.cashClose
   }
   if (register.arqued_at !== null) throw AppError.conflict('Esta caja ya fue arqueada');
 
+  const expectedBalanceCents =
+    register.expected_balance_cents ?? (await computeRegisterBalance(db, orgId, registerId));
+
   const result = await arquearRegister(
     db,
     {
       orgId,
       registerId,
       userId,
+      expectedBalanceCents,
       countedBalanceCents: input.countedBalanceCents,
       notes: input.notes,
     },
@@ -191,6 +204,47 @@ cashRoutes.post('/registers/:id/arqueo', requirePermission(PERMISSIONS.cashClose
     expectedBalanceCents: result.expectedBalanceCents,
     differenceCents: result.differenceCents,
   });
+});
+
+cashRoutes.delete('/registers/:id/arqueo', requirePermission(PERMISSIONS.cashClose), async (c) => {
+  const db = dbFrom(c.env.DB);
+  const orgId = c.get('orgId') as string;
+  const registerId = c.req.param('id');
+
+  if (c.get('roleKey') === 'collector') {
+    throw AppError.forbidden('El arqueo de la caja lo confirma el propietario o un administrador.');
+  }
+
+  const register = await getRegister(db, orgId, registerId);
+  if (!register) throw AppError.notFound('Caja no encontrada');
+  if (register.status !== 'closed' || register.arqued_at === null) {
+    throw AppError.conflict('Esta caja no está arqueda');
+  }
+
+  const reverted = await revertArqueo(db, { orgId, registerId });
+  if (!reverted) throw AppError.conflict('Esta caja no está arqueda');
+
+  await writeAudit(
+    db,
+    {
+      orgId,
+      actorUserId: c.get('userId'),
+      action: 'cash.register_arqueo_reverted',
+      entityType: 'cash_register',
+      entityId: registerId,
+      before: {
+        countedBalanceCents: register.counted_balance_cents,
+        differenceCents: register.difference_cents,
+        arquedAt: register.arqued_at,
+      },
+      after: { arquedAt: null, countedBalanceCents: null },
+      ip: c.get('clientIp'),
+      userAgent: c.req.header('user-agent') ?? null,
+    },
+    Date.now(),
+  );
+
+  return c.json({ ok: true });
 });
 
 cashRoutes.get('/registers/:id/movements', requirePermission(PERMISSIONS.cashRead), async (c) => {

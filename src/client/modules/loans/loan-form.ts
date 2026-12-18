@@ -6,7 +6,16 @@ import type { Currency } from '@shared/finance/types';
 import { todayDateOnly } from '../../lib/format';
 
 export type LoanMethod = 'flat_interest' | 'fixed_installment' | 'declining_principal';
-export type LoanFrequency = 'daily' | 'weekly' | 'biweekly' | 'monthly' | 'custom';
+export type LoanFrequency =
+  | 'daily'
+  | 'weekly'
+  | 'biweekly'
+  | 'monthly'
+  | 'bimonthly'
+  | 'quarterly'
+  | 'semiannual'
+  | 'yearly'
+  | 'custom';
 
 export interface LoanFormValues {
   principal: string;
@@ -23,7 +32,12 @@ export interface LoanFormValues {
   notes: string;
 }
 
-export function defaultLoanForm(currency: Currency): LoanFormValues {
+export interface LoanDefaults {
+  lateFeeDailyBps?: number;
+  graceDays?: number;
+}
+
+export function defaultLoanForm(currency: Currency, defaults?: LoanDefaults): LoanFormValues {
   void currency;
   const today = todayDateOnly();
   return {
@@ -36,8 +50,8 @@ export function defaultLoanForm(currency: Currency): LoanFormValues {
     disbursementDate: today,
     firstDueDate: addMonths(today, 1),
     fee: '0',
-    lateFeeDailyBps: 50,
-    graceDays: 0,
+    lateFeeDailyBps: defaults?.lateFeeDailyBps ?? 50,
+    graceDays: defaults?.graceDays ?? 0,
     notes: '',
   };
 }

@@ -122,6 +122,7 @@ export interface ActivityRow {
   notes: string | null;
   promise_amount_cents: number | null;
   promise_date: string | null;
+  promise_status: 'pending' | 'kept' | 'broken' | null;
   created_by: string | null;
   created_at: number;
 }
@@ -145,8 +146,8 @@ export async function createActivity(
   const id = newId('act');
   await db.run(
     `INSERT INTO collection_activities (id, org_id, assignment_id, client_id, loan_id, type, outcome, notes,
-       promise_amount_cents, promise_date, created_by, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       promise_amount_cents, promise_date, promise_status, created_by, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       input.orgId,
@@ -158,6 +159,7 @@ export async function createActivity(
       input.notes,
       input.promiseAmountCents,
       input.promiseDate,
+      input.type === 'promise' ? 'pending' : null,
       input.userId,
       now,
     ],
@@ -183,7 +185,7 @@ export async function listActivities(
 
   return db.all<ActivityRow & { client_name: string; created_by_name: string | null }>(
     `SELECT a.id, a.org_id, a.assignment_id, a.client_id, a.loan_id, a.type, a.outcome, a.notes,
-            a.promise_amount_cents, a.promise_date, a.created_by, a.created_at,
+            a.promise_amount_cents, a.promise_date, a.promise_status, a.created_by, a.created_at,
             c.full_name AS client_name, u.full_name AS created_by_name
        FROM collection_activities a
        JOIN clients c ON c.id = a.client_id
@@ -237,14 +239,30 @@ export async function listPromises(db: Db, orgId: string, from: string, to: stri
     client_name: string;
     promise_amount_cents: number;
     promise_date: string;
+    promise_status: 'pending' | 'kept' | 'broken' | null;
     notes: string | null;
     created_at: number;
   }>(
-    `SELECT a.id, a.client_id, c.full_name AS client_name, a.promise_amount_cents, a.promise_date, a.notes, a.created_at
+    `SELECT a.id, a.client_id, c.full_name AS client_name, a.promise_amount_cents, a.promise_date,
+            a.promise_status, a.notes, a.created_at
        FROM collection_activities a
        JOIN clients c ON c.id = a.client_id
       WHERE a.org_id = ? AND a.type = 'promise' AND a.promise_date BETWEEN ? AND ?
       ORDER BY a.promise_date ASC`,
     [orgId, from, to],
   );
+}
+
+export async function updatePromiseStatus(
+  db: Db,
+  orgId: string,
+  activityId: string,
+  status: 'pending' | 'kept' | 'broken',
+): Promise<boolean> {
+  const result = await db.run(
+    `UPDATE collection_activities SET promise_status = ?
+      WHERE org_id = ? AND id = ? AND type = 'promise'`,
+    [status, orgId, activityId],
+  );
+  return Number(result.meta.changes ?? 0) > 0;
 }

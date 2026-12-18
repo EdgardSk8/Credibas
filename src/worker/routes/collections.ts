@@ -4,7 +4,12 @@ import { AppError } from '../lib/errors';
 import { parseBody } from '../middleware/core';
 import { requireAuth, requireModule, requireOrg, requirePermission } from '../middleware/guards';
 import { PERMISSIONS } from '../../shared/rbac';
-import { collectionActivitySchema, collectionAssignmentSchema, collectionAssignmentUpdateSchema } from '../../shared/validation';
+import {
+  collectionActivitySchema,
+  collectionAssignmentSchema,
+  collectionAssignmentUpdateSchema,
+  collectionPromiseStatusSchema,
+} from '../../shared/validation';
 import { addDays, todayInTimezone } from '../../shared/finance/dates';
 import {
   createActivity,
@@ -14,6 +19,7 @@ import {
   listAssignments,
   listPromises,
   updateAssignment,
+  updatePromiseStatus,
 } from '../repositories/collections';
 import { getClient } from '../repositories/clients';
 import { getLoan } from '../repositories/loans';
@@ -124,6 +130,7 @@ collectionRoutes.get('/activities', requirePermission(PERMISSIONS.collectionsRea
       notes: item.notes,
       promiseAmountCents: item.promise_amount_cents,
       promiseDate: item.promise_date,
+      promiseStatus: item.promise_status,
       createdAt: new Date(item.created_at).toISOString(),
       createdByName: item.created_by_name,
     })),
@@ -176,6 +183,38 @@ collectionRoutes.post('/activities', requirePermission(PERMISSIONS.collectionsWr
   return c.json({ ok: true, activityId }, 201);
 });
 
+collectionRoutes.patch('/activities/:id/promise', requirePermission(PERMISSIONS.collectionsWrite), async (c) => {
+  const db = dbFrom(c.env.DB);
+  const orgId = c.get('orgId') as string;
+  const input = await parseBody(c, collectionPromiseStatusSchema);
+  const activityId = c.req.param('id');
+
+  const activity = await db.first<{ id: string; type: string; promise_status: string | null }>(
+    `SELECT id, type, promise_status FROM collection_activities WHERE org_id = ? AND id = ?`,
+    [orgId, activityId],
+  );
+  if (!activity) throw AppError.notFound('Actividad no encontrada');
+  if (activity.type !== 'promise') throw AppError.badRequest('Solo las promesas de pago tienen estado');
+
+  await updatePromiseStatus(db, orgId, activityId, input.status);
+
+  await writeAudit(
+    db,
+    {
+      orgId,
+      actorUserId: c.get('userId'),
+      action: 'collection.promise_status_changed',
+      entityType: 'collection_activity',
+      entityId: activityId,
+      before: { promiseStatus: activity.promise_status },
+      after: { promiseStatus: input.status },
+    },
+    Date.now(),
+  );
+
+  return c.json({ ok: true, promiseStatus: input.status });
+});
+
 collectionRoutes.get('/agenda', requirePermission(PERMISSIONS.collectionsRead), async (c) => {
   const db = dbFrom(c.env.DB);
   const orgId = c.get('orgId') as string;
@@ -214,6 +253,7 @@ collectionRoutes.get('/promises', requirePermission(PERMISSIONS.collectionsRead)
       clientName: item.client_name,
       promiseAmountCents: item.promise_amount_cents,
       promiseDate: item.promise_date,
+      promiseStatus: item.promise_status,
       notes: item.notes,
       createdAt: new Date(item.created_at).toISOString(),
     })),

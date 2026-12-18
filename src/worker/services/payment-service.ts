@@ -203,6 +203,7 @@ export async function registerPayment(
       notes: input.notes,
       userId: context.userId,
       allocations,
+      guardOutstanding: input.mode === 'capital' ? 'principal' : 'total',
       idempotencyKey: input.idempotencyKey ?? null,
       cashMovement: cashRegister
         ? {

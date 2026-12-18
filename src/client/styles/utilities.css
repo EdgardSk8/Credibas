@@ -1,4 +1,12 @@
 /* Clases utilitarias de tamaño de letra: usan la escala de tokens.css. */
+.d-block {
+  display: block;
+}
+
+.text-right {
+  text-align: right;
+}
+
 .text-2xs {
   font-size: var(--text-2xs) !important;
 }

@@ -747,6 +747,17 @@ export function SettingsPage() {
                   value={businessForm.defaultGraceDays}
                   onChange={(event) => setBusinessForm({ ...businessForm, defaultGraceDays: Number(event.target.value) || 0 })}
                 />
+                <Input
+                  label="Recordatorios (días antes)"
+                  type="number"
+                  min={0}
+                  max={30}
+                  value={businessForm.reminderDaysBeforeDue}
+                  onChange={(event) =>
+                    setBusinessForm({ ...businessForm, reminderDaysBeforeDue: Number(event.target.value) || 0 })
+                  }
+                  hint="Avisa al equipo con estos días de anticipación al vencimiento (0 = el mismo día)."
+                />
                 <Select
                   label="Orden de aplicación de pagos"
                   value={businessForm.allocationOrder}

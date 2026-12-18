@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { LoanDetailContext, LoanDetailModal } from '../../modules/loans/LoanDetailModal';
+import { NewLoanModal, NewLoanModalContext } from '../../modules/loans/NewLoanModal';
 import { ClientDetailContext, ClientDetailModal } from '../../modules/clients/ClientDetailModal';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -165,10 +166,12 @@ export function AppLayout() {
           { to: '/app', label: 'Panel', icon: LayoutDashboard, permission: null, module: null, end: true },
           { to: '/app/clientes', label: 'Clientes', icon: Users, permission: PERMISSIONS.clientsRead, module: null },
           { to: '/app/prestamos', label: 'Préstamos', icon: Wallet, permission: PERMISSIONS.loansRead, module: null },
-          { to: '/app/cuotas', label: 'Cuotas', icon: CalendarClock, permission: PERMISSIONS.loansRead, module: null },
           { to: '/app/pagos', label: 'Pagos', icon: BadgeDollarSign, permission: PERMISSIONS.paymentsRead, module: null },
           { to: '/app/cobros', label: 'Cobros', icon: ListChecks, permission: PERMISSIONS.collectionsRead, module: 'collections' },
           { to: '/app/caja', label: 'Caja', icon: Landmark, permission: PERMISSIONS.cashRead, module: 'cash', end: true },
+          { to: '/app/simulador', label: 'Simulador', icon: Calculator, permission: PERMISSIONS.loansRead, module: null },
+          { to: '/app/reportes', label: 'Reportes', icon: BarChart3, permission: PERMISSIONS.reportsRead, module: 'reports' },
+          { to: '/app/cuotas', label: 'Cuotas', icon: CalendarClock, permission: PERMISSIONS.loansRead, module: null },
           {
             to: '/app/caja/historial',
             label: 'Historial de cajas',
@@ -176,8 +179,6 @@ export function AppLayout() {
             permission: PERMISSIONS.cashRead,
             module: 'cash',
           },
-          { to: '/app/reportes', label: 'Reportes', icon: BarChart3, permission: PERMISSIONS.reportsRead, module: 'reports' },
-          { to: '/app/simulador', label: 'Simulador', icon: Calculator, permission: PERMISSIONS.loansRead, module: null },
         ],
       },
       {
@@ -473,8 +474,8 @@ export function AppLayout() {
               {userMenuOpen && (
                 <div className="menu" style={{ width: 230 }}>
                   <div style={{ padding: '0.45rem 0.6rem', borderBottom: '1px solid var(--border)' }}>
-                    <strong className="text-xs" style={{ display: 'block' }}>{me?.user.fullName}</strong>
-                    <span className="text-2xs" style={{ color: 'var(--text-faint)' }}>{me?.user.email}</span>
+                    <strong className="text-xs d-block">{me?.user.fullName}</strong>
+                    <span className="text-2xs text-faint">{me?.user.email}</span>
                   </div>
                   <Link to="/app/configuracion" className="menu-item">
                     <Settings size={14} />
@@ -574,21 +575,26 @@ export function BrandOnly() {
   return <LogoMark size={22} />;
 }
 
-/** Ficha de cliente y detalle de préstamo: dos modales que se abren entre sí. */
+/** Ficha de cliente, detalle de préstamo y nuevo préstamo: modales que se abren entre sí. */
 function DetailModalsProvider({ children }: { children: ReactNode }) {
   const [loanId, setLoanId] = useState<string | null>(null);
   const [clientId, setClientId] = useState<string | null>(null);
+  const [newLoan, setNewLoan] = useState<{ clientId?: string } | null>(null);
 
   const loanValue = useMemo(() => ({ openLoanDetail: (id: string) => setLoanId(id) }), []);
   const clientValue = useMemo(() => ({ openClientDetail: (id: string) => setClientId(id) }), []);
+  const newLoanValue = useMemo(() => ({ openNewLoan: (clientId?: string) => setNewLoan({ clientId }) }), []);
 
   return (
-    <LoanDetailContext.Provider value={loanValue}>
-      <ClientDetailContext.Provider value={clientValue}>
-        {children}
-        <LoanDetailModal loanId={loanId} onClose={() => setLoanId(null)} />
-        <ClientDetailModal clientId={clientId} onClose={() => setClientId(null)} />
-      </ClientDetailContext.Provider>
-    </LoanDetailContext.Provider>
+    <NewLoanModalContext.Provider value={newLoanValue}>
+      <LoanDetailContext.Provider value={loanValue}>
+        <ClientDetailContext.Provider value={clientValue}>
+          {children}
+          <NewLoanModal open={Boolean(newLoan)} clientId={newLoan?.clientId} onClose={() => setNewLoan(null)} />
+          <LoanDetailModal loanId={loanId} onClose={() => setLoanId(null)} />
+          <ClientDetailModal clientId={clientId} onClose={() => setClientId(null)} />
+        </ClientDetailContext.Provider>
+      </LoanDetailContext.Provider>
+    </NewLoanModalContext.Provider>
   );
 }

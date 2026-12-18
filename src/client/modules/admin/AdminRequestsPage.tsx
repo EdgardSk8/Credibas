@@ -95,7 +95,7 @@ export function AdminRequestsPage() {
         {items.length === 0 ? (
           <p className="field-hint">No hay solicitudes pendientes.</p>
         ) : (
-          <div className="table-wrap" style={{ border: 0 }}>
+          <div className="table-wrap table-wrap--plain">
             <table className="table">
               <thead>
                 <tr>
@@ -115,7 +115,7 @@ export function AdminRequestsPage() {
                     <td>
                       {request.planName}
                       {((request.moduleKeys?.length ?? 0) > 0 || (request.addons?.length ?? 0) > 0) && (
-                        <span className="field-hint" style={{ display: 'block' }}>
+                        <span className="field-hint d-block">
                           Personalizado: {plural(request.moduleKeys?.length ?? 0, 'módulo')}
                           {(request.addons?.length ?? 0) > 0
                             ? ` · ${plural(
@@ -126,7 +126,7 @@ export function AdminRequestsPage() {
                         </span>
                       )}
                       {Object.keys(request.limits ?? {}).length > 0 && (
-                        <span className="field-hint" style={{ display: 'block' }}>
+                        <span className="field-hint d-block">
                           Límites:{' '}
                           {Object.entries(request.limits)
                             .map(([metric, value]) => `${formatNumber(value)} ${planMetricNoun(metric)}`)

@@ -285,7 +285,7 @@ export function LoanDetailModal({ loanId, onClose }: LoanDetailModalProps) {
                 description="Aún no se ha registrado ningún pago para este préstamo."
               />
             ) : (
-              <div className="table-wrap" style={{ border: 0 }}>
+              <div className="table-wrap table-wrap--plain">
                 <table className="table">
                   <thead>
                     <tr>
@@ -655,7 +655,7 @@ export function LoanDetailModal({ loanId, onClose }: LoanDetailModalProps) {
                 Abre el pago desde la lista de Pagos para ver la distribución completa por cuota.
               </p>
             ) : (
-              <div className="table-wrap" style={{ border: 0 }}>
+              <div className="table-wrap table-wrap--plain">
                 <table className="table">
                   <thead>
                     <tr>

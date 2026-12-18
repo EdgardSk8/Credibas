@@ -101,8 +101,9 @@ export async function getOrgUsage(db: Db, orgId: string): Promise<OrgUsage> {
       (SELECT COUNT(*) FROM organization_members m JOIN roles r ON r.id = m.role_id
         WHERE m.org_id = ? AND m.status = 'active' AND r.key = 'collector') AS collectors,
       (SELECT COALESCE(SUM(size_bytes), 0) FROM client_documents WHERE org_id = ?) +
-      COALESCE((SELECT logo_size_bytes FROM organizations WHERE id = ?), 0) AS storageBytes`,
-    [orgId, orgId, orgId, orgId, orgId, orgId],
+    COALESCE((SELECT SUM(reference_image_size_bytes) FROM payments WHERE org_id = ?), 0) +
+    COALESCE((SELECT logo_size_bytes FROM organizations WHERE id = ?), 0) AS storageBytes`,
+    [orgId, orgId, orgId, orgId, orgId, orgId, orgId],
   );
   return {
     members: Number(row?.members ?? 0),

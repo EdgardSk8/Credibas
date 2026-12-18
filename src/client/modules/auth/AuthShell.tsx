@@ -58,7 +58,7 @@ export function AuthShell({ title, subtitle, children, footer }: AuthShellProps)
           aria-hidden="true"
         />
 
-        <p className="text-xs" style={{ color: 'var(--text-faint)' }}>
+        <p className="text-xs text-faint">
           © {new Date().getFullYear()} Credibas · Gestión profesional de créditos
         </p>
       </aside>

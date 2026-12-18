@@ -17,7 +17,7 @@ export function FieldHint({ text, label, title }: { text: string; label?: string
       const rect = buttonRef.current?.getBoundingClientRect();
       if (!rect) return;
 
-      const width = Math.min(240, window.innerWidth - 24);
+      const width = Math.min(260, window.innerWidth - 24);
       const left = Math.min(
         Math.max(rect.left + rect.width / 2 - width / 2, 12),
         window.innerWidth - width - 12,

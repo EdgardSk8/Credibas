@@ -154,7 +154,7 @@ export function AdminPlansPage() {
               <div style={{ textAlign: 'right' }}>
                 <div className="numeric" style={{ fontWeight: 700 }}>
                   {money(plan.priceMonthlyCents, 'USD')}
-                  <span className="text-2xs" style={{ color: 'var(--text-faint)' }}> /mes</span>
+                  <span className="text-2xs text-faint"> /mes</span>
                 </div>
                 <span className="field-hint">{money(plan.priceYearlyCents, 'USD')} /año</span>
               </div>

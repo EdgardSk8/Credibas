@@ -65,7 +65,7 @@ La primera vez, aplica las migraciones a la base local:
 npm run db:migrate:local
 ```
 
-Abre `http://localhost:5173`. Con el `.dev.vars` de ejemplo (`EMAIL_PROVIDER=console`) el correo se imprime en la consola del servidor, incluido el código de verificación de 6 dígitos. Para enviar correos reales por Gmail configura `EMAIL_PROVIDER=relay` y las variables del [relay](docs/EMAIL-RELAY.md).
+Abre `http://localhost:5173`. Con el `.dev.vars` de ejemplo (`EMAIL_PROVIDER=console`) el correo se imprime en la consola del servidor, incluido el código de verificación de 6 dígitos. Para enviar correos reales por Gmail configura `EMAIL_PROVIDER=relay` y las variables del relay documentado en [docs/OPERACIONES-Y-DESPLIEGUE.md](docs/OPERACIONES-Y-DESPLIEGUE.md).
 
 ### Servidor en la red local (LAN)
 
@@ -89,15 +89,11 @@ En Windows, ejecuta `iniciar-servidor.bat` (doble clic). Levanta Vite en `0.0.0.
 
 ## Documentación
 
-- [Arquitectura](docs/ARCHITECTURE.md)
-- [Documentación en línea](docs/INLINE-DOCUMENTATION.md)
-- [Base de datos](docs/DATABASE.md)
-- [Cálculos financieros](docs/FINANCIAL-CALCULATIONS.md)
-- [Seguridad](docs/SECURITY.md)
-- [Relay de correo (Gmail)](docs/EMAIL-RELAY.md)
-- [Despliegue](docs/DEPLOYMENT.md)
-- [Variables de entorno](docs/ENVIRONMENT.md)
-- [Suscripciones y planes](docs/SUBSCRIPTIONS.md)
+- [Negocio y valoración](docs/NEGOCIO-Y-VALORACION.md)
+- [Auditoría y mejoras](docs/AUDITORIA-Y-MEJORAS.md)
+- [Arquitectura, datos y seguridad](docs/ARQUITECTURA-Y-DATOS.md)
+- [Producto, planes y diseño](docs/PRODUCTO-PLANES-Y-DISENO.md)
+- [Operaciones y despliegue](docs/OPERACIONES-Y-DESPLIEGUE.md)
 - [Cambios](docs/CHANGELOG.md)
 
 ## Decisiones
@@ -113,13 +109,13 @@ En Windows, ejecuta `iniciar-servidor.bat` (doble clic). Levanta Vite en `0.0.0.
 - Ninguna consulta de negocio puede ejecutarse sin `org_id` resuelto desde la sesión autenticada.
 - Los movimientos financieros no se eliminan: se revierten con motivo, responsable y auditoría.
 - Los límites de plan viven en la base de datos, no en el código.
-- Los comentarios en código siguen [docs/INLINE-DOCUMENTATION.md](docs/INLINE-DOCUMENTATION.md): explican intención, unidad y regla de negocio.
+- Los comentarios en código siguen [docs/ARQUITECTURA-Y-DATOS.md](docs/ARQUITECTURA-Y-DATOS.md): explican intención, unidad y regla de negocio.
 - Los cambios de interfaz reutilizan los contenedores y componentes globales (regla 0.2): `.card-table` para tarjetas con tabla y `FieldHint` para el botón informativo.
 - No se incluyen secretos en el repositorio ni datos ficticios en producción.
 
 ## Pendiente para producción
 
-Ver [DESPLIEGUE](docs/DEPLOYMENT.md) y [SUSCRIPCIONES](docs/SUBSCRIPTIONS.md) para el detalle. Resumen:
+Ver [Operaciones y despliegue](docs/OPERACIONES-Y-DESPLIEGUE.md) y [Producto, planes y diseño](docs/PRODUCTO-PLANES-Y-DISENO.md) para el detalle. Resumen:
 
 1. Verificar los recursos reales de Cloudflare y crear D1/R2/Queues **separados** para staging; no reutilizar producción.
 2. Configurar secretos (`TURNSTILE_SECRET`, relay/Resend, `BILLING_WEBHOOK_SECRET`) en cada entorno.

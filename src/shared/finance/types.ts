@@ -1,6 +1,15 @@
 export type Currency = 'NIO' | 'USD';
 
-export type PaymentFrequency = 'daily' | 'weekly' | 'biweekly' | 'monthly' | 'custom';
+export type PaymentFrequency =
+  | 'daily'
+  | 'weekly'
+  | 'biweekly'
+  | 'monthly'
+  | 'bimonthly'
+  | 'quarterly'
+  | 'semiannual'
+  | 'yearly'
+  | 'custom';
 
 export type AmortizationMethod = 'flat_interest' | 'fixed_installment' | 'declining_principal';
 

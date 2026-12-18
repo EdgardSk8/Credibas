@@ -101,7 +101,7 @@ export function OnboardingPage() {
           </div>
         </div>
 
-        <p className="text-xs" style={{ color: 'var(--text-faint)' }}>
+        <p className="text-xs text-faint">
           Podrás invitar a tu equipo después de crear el negocio.
         </p>
       </aside>

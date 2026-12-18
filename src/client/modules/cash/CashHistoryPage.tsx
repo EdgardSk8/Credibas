@@ -1,9 +1,7 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowDownLeft, Landmark } from 'lucide-react';
+import { ArrowDownLeft, Eye, Landmark, List } from 'lucide-react';
 import { Badge } from '../../components/ui/Badge';
-import { Button } from '../../components/ui/Button';
 import { ColumnSelector } from '../../components/ui/ColumnSelector';
 import { EmptyState, LoadingBlock } from '../../components/ui/EmptyState';
 import { Pagination } from '../../components/ui/Pagination';
@@ -14,6 +12,7 @@ import { api } from '../../lib/api';
 import { cashCategory, paymentMethod } from '../../lib/status';
 import { dateTime, money } from '../../lib/format';
 import type { CashMovementSummary, CashRegisterSummary } from '@shared/types';
+import { CashDetailModal } from './CashDetailModal';
 
 const HISTORY_COLUMNS = [
   { key: 'openedBy', label: 'Cobrador' },
@@ -62,6 +61,7 @@ export function CashHistoryPage() {
   } = useHiddenColumns(MOVEMENT_HIDDEN_COLUMNS_KEY, MOVEMENT_COLUMNS);
 
   const [selectedRegisterId, setSelectedRegisterId] = useState<string | null>(null);
+  const [detailRegisterId, setDetailRegisterId] = useState<string | null>(null);
 
   const historyQuery = useQuery({
     queryKey: ['cash-registers'],
@@ -85,15 +85,7 @@ export function CashHistoryPage() {
 
   return (
     <>
-      <div className="toolbar toolbar--records toolbar--cash">
-        <div className="toolbar-end">
-          <Link to="/app/caja" className="btn btn-secondary">
-            Ir a caja
-          </Link>
-        </div>
-      </div>
-
-      <div className="stack">
+      <div className="cash-history-grid">
         <section className="card card-table">
           <div className="card-header">
             <div>
@@ -131,7 +123,7 @@ export function CashHistoryPage() {
                       {showHistoryColumn('countedBalance') && <th>Contado</th>}
                       {showHistoryColumn('difference') && <th>Diferencia</th>}
                       {showHistoryColumn('status') && <th>Estado</th>}
-                      <th aria-label="Acción" />
+                      <th>Acciones</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -150,7 +142,14 @@ export function CashHistoryPage() {
                             <td className="numeric">{money(item.openingBalanceCents, currency)}</td>
                           )}
                           {showHistoryColumn('expectedBalance') && (
-                            <td className="numeric">
+                            <td
+                              className={`numeric${
+                                item.expectedBalanceCents !== null &&
+                                (item.differenceCents === null || item.differenceCents === 0)
+                                  ? ' text-success'
+                                  : ''
+                              }`}
+                            >
                               {item.expectedBalanceCents !== null ? money(item.expectedBalanceCents, currency) : '—'}
                             </td>
                           )}
@@ -162,7 +161,7 @@ export function CashHistoryPage() {
                           {showHistoryColumn('difference') && (
                             <td
                               className={`numeric${
-                                item.differenceCents !== null && item.differenceCents !== 0 ? ' text-danger' : ''
+                                item.differenceCents !== null && item.differenceCents < 0 ? ' text-danger' : ''
                               }`}
                             >
                               {item.differenceCents !== null ? money(item.differenceCents, currency) : '—'}
@@ -174,18 +173,27 @@ export function CashHistoryPage() {
                             </td>
                           )}
                           <td>
-                            {selectedRegister?.id === item.id ? (
-                              <Badge tone="accent">Viendo</Badge>
-                            ) : (
-                              <Button
-                                size="sm"
-                                variant="secondary"
+                            <div className="table-actions-row">
+                              <button
+                                type="button"
+                                className="icon-button"
+                                aria-label={`Ver detalle de la caja de ${item.openedByName}`}
+                                title="Ver detalle"
+                                onClick={() => setDetailRegisterId(item.id)}
+                              >
+                                <Eye size={15} />
+                              </button>
+                              <button
+                                type="button"
+                                className={`icon-button${selectedRegister?.id === item.id ? ' is-active' : ''}`}
                                 aria-label={`Ver movimientos de la caja de ${item.openedByName}`}
+                                aria-pressed={selectedRegister?.id === item.id}
+                                title="Ver movimientos"
                                 onClick={() => setSelectedRegisterId(item.id)}
                               >
-                                Movimientos
-                              </Button>
-                            )}
+                                <List size={15} />
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -309,6 +317,7 @@ export function CashHistoryPage() {
           </section>
         )}
       </div>
+      <CashDetailModal registerId={detailRegisterId} onClose={() => setDetailRegisterId(null)} />
     </>
   );
 }
