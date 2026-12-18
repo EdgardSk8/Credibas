@@ -11,15 +11,17 @@ import { usePagination } from '../../hooks/usePagination';
 import { useHiddenColumns } from '../../hooks/useHiddenColumns';
 import { useAuth } from '../../hooks/useAuth';
 import { api } from '../../lib/api';
-import { cashCategory } from '../../lib/status';
+import { cashCategory, paymentMethod } from '../../lib/status';
 import { dateTime, money } from '../../lib/format';
 import type { CashMovementSummary, CashRegisterSummary } from '@shared/types';
 
 const HISTORY_COLUMNS = [
   { key: 'openedBy', label: 'Cobrador' },
-  { key: 'openedAt', label: 'Fecha de apertura' },
-  { key: 'closedAt', label: 'Fecha de cierre' },
+  { key: 'openedAt', label: 'Apertura' },
+  { key: 'closedAt', label: 'Caja cerrada' },
   { key: 'closedBy', label: 'Cerró' },
+  { key: 'arquedAt', label: 'Arqueo' },
+  { key: 'arquedBy', label: 'Arqueó' },
   { key: 'openingBalance', label: 'Saldo de apertura' },
   { key: 'expectedBalance', label: 'Esperado' },
   { key: 'countedBalance', label: 'Contado' },
@@ -31,7 +33,11 @@ const MOVEMENT_COLUMNS = [
   { key: 'time', label: 'Hora' },
   { key: 'type', label: 'Tipo' },
   { key: 'category', label: 'Categoría' },
+  { key: 'client', label: 'Cliente' },
+  { key: 'loan', label: 'Préstamo' },
+  { key: 'method', label: 'Método' },
   { key: 'description', label: 'Descripción' },
+  { key: 'reference', label: 'Referencia' },
   { key: 'amount', label: 'Monto' },
   { key: 'createdBy', label: 'Registró' },
 ] as const;
@@ -116,8 +122,10 @@ export function CashHistoryPage() {
                     <tr>
                       {showHistoryColumn('openedBy') && <th>Cobrador</th>}
                       {showHistoryColumn('openedAt') && <th>Apertura</th>}
-                      {showHistoryColumn('closedAt') && <th>Cierre</th>}
+                      {showHistoryColumn('closedAt') && <th>Caja cerrada</th>}
                       {showHistoryColumn('closedBy') && <th>Cerró</th>}
+                      {showHistoryColumn('arquedAt') && <th>Arqueo</th>}
+                      {showHistoryColumn('arquedBy') && <th>Arqueó</th>}
                       {showHistoryColumn('openingBalance') && <th>Saldo inicial</th>}
                       {showHistoryColumn('expectedBalance') && <th>Esperado</th>}
                       {showHistoryColumn('countedBalance') && <th>Contado</th>}
@@ -127,57 +135,61 @@ export function CashHistoryPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {historyPage.pageItems.map((item) => (
-                      <tr key={item.id}>
-                        {showHistoryColumn('openedBy') && <td className="cell-strong">{item.openedByName}</td>}
-                        {showHistoryColumn('openedAt') && <td>{dateTime(item.openedAt)}</td>}
-                        {showHistoryColumn('closedAt') && <td>{item.closedAt ? dateTime(item.closedAt) : '—'}</td>}
-                        {showHistoryColumn('closedBy') && <td>{item.closedByName ?? '—'}</td>}
-                        {showHistoryColumn('openingBalance') && (
-                          <td className="numeric">{money(item.openingBalanceCents, currency)}</td>
-                        )}
-                        {showHistoryColumn('expectedBalance') && (
-                          <td className="numeric">
-                            {item.expectedBalanceCents !== null ? money(item.expectedBalanceCents, currency) : '—'}
-                          </td>
-                        )}
-                        {showHistoryColumn('countedBalance') && (
-                          <td className="numeric">
-                            {item.countedBalanceCents !== null ? money(item.countedBalanceCents, currency) : '—'}
-                          </td>
-                        )}
-                        {showHistoryColumn('difference') && (
-                          <td
-                            className={`numeric${
-                              item.differenceCents !== null && item.differenceCents !== 0 ? ' text-danger' : ''
-                            }`}
-                          >
-                            {item.differenceCents !== null ? money(item.differenceCents, currency) : '—'}
-                          </td>
-                        )}
-                        {showHistoryColumn('status') && (
-                          <td>
-                            <Badge tone={item.status === 'open' ? 'accent' : 'neutral'}>
-                              {item.status === 'open' ? 'Abierta' : 'Cerrada'}
-                            </Badge>
-                          </td>
-                        )}
-                        <td>
-                          {selectedRegister?.id === item.id ? (
-                            <Badge tone="accent">Viendo</Badge>
-                          ) : (
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              aria-label={`Ver movimientos de la caja de ${item.openedByName}`}
-                              onClick={() => setSelectedRegisterId(item.id)}
-                            >
-                              Movimientos
-                            </Button>
+                    {historyPage.pageItems.map((item) => {
+                      const statusLabel = item.status === 'open' ? 'Abierta' : item.arquedAt ? 'Arqueada' : 'Cerrada';
+                      const statusTone = item.status === 'open' ? 'accent' : item.arquedAt ? 'success' : 'warning';
+                      return (
+                        <tr key={item.id}>
+                          {showHistoryColumn('openedBy') && <td className="cell-strong">{item.openedByName}</td>}
+                          {showHistoryColumn('openedAt') && <td>{dateTime(item.openedAt)}</td>}
+                          {showHistoryColumn('closedAt') && <td>{item.closedAt ? dateTime(item.closedAt) : '—'}</td>}
+                          {showHistoryColumn('closedBy') && <td>{item.closedByName ?? '—'}</td>}
+                          {showHistoryColumn('arquedAt') && <td>{item.arquedAt ? dateTime(item.arquedAt) : '—'}</td>}
+                          {showHistoryColumn('arquedBy') && <td>{item.arquedByName ?? '—'}</td>}
+                          {showHistoryColumn('openingBalance') && (
+                            <td className="numeric">{money(item.openingBalanceCents, currency)}</td>
                           )}
-                        </td>
-                      </tr>
-                    ))}
+                          {showHistoryColumn('expectedBalance') && (
+                            <td className="numeric">
+                              {item.expectedBalanceCents !== null ? money(item.expectedBalanceCents, currency) : '—'}
+                            </td>
+                          )}
+                          {showHistoryColumn('countedBalance') && (
+                            <td className="numeric">
+                              {item.countedBalanceCents !== null ? money(item.countedBalanceCents, currency) : '—'}
+                            </td>
+                          )}
+                          {showHistoryColumn('difference') && (
+                            <td
+                              className={`numeric${
+                                item.differenceCents !== null && item.differenceCents !== 0 ? ' text-danger' : ''
+                              }`}
+                            >
+                              {item.differenceCents !== null ? money(item.differenceCents, currency) : '—'}
+                            </td>
+                          )}
+                          {showHistoryColumn('status') && (
+                            <td>
+                              <Badge tone={statusTone}>{statusLabel}</Badge>
+                            </td>
+                          )}
+                          <td>
+                            {selectedRegister?.id === item.id ? (
+                              <Badge tone="accent">Viendo</Badge>
+                            ) : (
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                aria-label={`Ver movimientos de la caja de ${item.openedByName}`}
+                                onClick={() => setSelectedRegisterId(item.id)}
+                              >
+                                Movimientos
+                              </Button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
                 <Pagination
@@ -228,7 +240,11 @@ export function CashHistoryPage() {
                         {showMovementColumn('time') && <th>Hora</th>}
                         {showMovementColumn('type') && <th>Tipo</th>}
                         {showMovementColumn('category') && <th>Categoría</th>}
+                        {showMovementColumn('client') && <th>Cliente</th>}
+                        {showMovementColumn('loan') && <th>Préstamo</th>}
+                        {showMovementColumn('method') && <th>Método</th>}
                         {showMovementColumn('description') && <th>Descripción</th>}
+                        {showMovementColumn('reference') && <th>Referencia</th>}
                         {showMovementColumn('amount') && <th>Monto</th>}
                         {showMovementColumn('createdBy') && <th>Registró</th>}
                       </tr>
@@ -247,8 +263,20 @@ export function CashHistoryPage() {
                           {showMovementColumn('category') && (
                             <td>{cashCategory[movement.category] ?? movement.category}</td>
                           )}
+                          {showMovementColumn('client') && <td className="cell-strong">{movement.clientName ?? '—'}</td>}
+                          {showMovementColumn('loan') && <td>{movement.loanCode ?? '—'}</td>}
+                          {showMovementColumn('method') && (
+                            <td>
+                              {movement.paymentMethod
+                                ? paymentMethod[movement.paymentMethod] ?? movement.paymentMethod
+                                : '—'}
+                            </td>
+                          )}
                           {showMovementColumn('description') && (
                             <td className="text-xs">{movement.description ?? '—'}</td>
+                          )}
+                          {showMovementColumn('reference') && (
+                            <td className="text-xs">{movement.paymentReference ?? '—'}</td>
                           )}
                           {showMovementColumn('amount') && (
                             <td

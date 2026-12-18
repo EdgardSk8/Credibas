@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { History, Landmark, Lock, Plus } from 'lucide-react';
+import { CheckCircle2, History, Landmark, Lock, Plus } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
-import { Input, Select, Textarea } from '../../components/ui/Field';
+import { FieldHint, Input, Select, Textarea } from '../../components/ui/Field';
 import { Badge } from '../../components/ui/Badge';
 import { EmptyState, LoadingBlock } from '../../components/ui/EmptyState';
 import { Modal } from '../../components/ui/Modal';
@@ -15,38 +15,46 @@ import { PERMISSIONS } from '@shared/rbac';
 import type { CashRegisterSummary } from '@shared/types';
 
 export function CashPage() {
-  const { activeMembership, hasPermission } = useAuth();
+  const { me, activeMembership, hasPermission } = useAuth();
   const currency = activeMembership?.currency ?? 'NIO';
   const queryClient = useQueryClient();
   const toast = useToast();
 
   const [openModal, setOpenModal] = useState(false);
   const [closeModal, setCloseModal] = useState(false);
+  const [arqueoModal, setArqueoModal] = useState(false);
   const [movementModal, setMovementModal] = useState(false);
   const [selectedRegisterId, setSelectedRegisterId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const [openingForm, setOpeningForm] = useState({ openingBalance: '0.00', notes: '' });
-  const [closingForm, setClosingForm] = useState({ countedBalance: '', notes: '' });
+  const [closingForm, setClosingForm] = useState({ notes: '' });
+  const [arqueoForm, setArqueoForm] = useState({ countedBalance: '', notes: '' });
   const [movementForm, setMovementForm] = useState({ direction: 'in', category: 'otro', amount: '', description: '' });
 
   const currentQuery = useQuery({
     queryKey: ['cash-current'],
     queryFn: () =>
-      api.get<{ register: CashRegisterSummary | null; openRegisters: CashRegisterSummary[] }>(
+      api.get<{ register: CashRegisterSummary | null; activeRegisters: CashRegisterSummary[] }>(
         '/api/cash/registers/current',
       ),
   });
 
   const ownRegister = currentQuery.data?.register ?? null;
-  const openRegisters = currentQuery.data?.openRegisters ?? [];
+  const activeRegisters = currentQuery.data?.activeRegisters ?? [];
   const isCollector = activeMembership?.role === 'collector';
   const register =
-    openRegisters.find((item) => item.id === selectedRegisterId) ?? ownRegister ?? openRegisters[0] ?? null;
-  const canOperateSelected = Boolean(register) && (!isCollector || register?.id === ownRegister?.id);
+    activeRegisters.find((item) => item.id === selectedRegisterId) ?? ownRegister ?? activeRegisters[0] ?? null;
+  const isOwnRegister = Boolean(register && me?.user.id === register.openedById);
+  const isClosedPending = Boolean(register && register.status === 'closed' && !register.arquedAt);
+  const canMove = Boolean(register && register.status === 'open' && isOwnRegister && hasPermission(PERMISSIONS.cashWrite));
+  const canClose = Boolean(register && register.status === 'open' && isOwnRegister && hasPermission(PERMISSIONS.cashWrite));
+  const canArq = isClosedPending && hasPermission(PERMISSIONS.cashClose) && !isCollector;
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['cash-current'] });
+    void queryClient.invalidateQueries({ queryKey: ['cash-registers'] });
+    void queryClient.invalidateQueries({ queryKey: ['cash-movements'] });
   };
 
   const openRegister = async () => {
@@ -69,23 +77,43 @@ export function CashPage() {
 
   const closeRegister = async () => {
     if (!register) return;
-    const counted = Math.round(Number.parseFloat(closingForm.countedBalance.replace(',', '.')) * 100);
+    setSaving(true);
+    try {
+      await api.post(`/api/cash/registers/${register.id}/close`, {
+        notes: closingForm.notes.trim() || null,
+      });
+      toast.success('Caja cerrada. Queda pendiente de arqueo del propietario.');
+      setCloseModal(false);
+      setClosingForm({ notes: '' });
+      setSelectedRegisterId(register.id);
+      refresh();
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const arquearRegister = async () => {
+    if (!register) return;
+    const counted = Math.round(Number.parseFloat(arqueoForm.countedBalance.replace(',', '.')) * 100);
     if (!Number.isFinite(counted) || counted < 0) {
       toast.error('Ingresa el efectivo contado.');
       return;
     }
     setSaving(true);
     try {
-      const response = await api.post<{ differenceCents: number }>(`/api/cash/registers/${register.id}/close`, {
+      const response = await api.post<{ differenceCents: number }>(`/api/cash/registers/${register.id}/arqueo`, {
         countedBalanceCents: counted,
-        notes: closingForm.notes.trim() || null,
+        notes: arqueoForm.notes.trim() || null,
       });
       toast.success(
         response.differenceCents === 0
-          ? 'Caja cerrada sin diferencias.'
-          : `Caja cerrada con diferencia de ${money(response.differenceCents, currency)}.`,
+          ? 'Caja arqueada sin diferencias.'
+          : `Caja arqueada con diferencia de ${money(response.differenceCents, currency)}.`,
       );
-      setCloseModal(false);
+      setArqueoModal(false);
+      setArqueoForm({ countedBalance: '', notes: '' });
       setSelectedRegisterId(null);
       refresh();
     } catch (error) {
@@ -125,47 +153,59 @@ export function CashPage() {
 
   return (
     <>
-      <div className="toolbar toolbar--records toolbar--cash">
-        <div className="toolbar-end">
-          <Link to="/app/caja/historial" className="btn btn-secondary">
-            <History size={16} />
-            <span>Historial</span>
-          </Link>
-          {!ownRegister && hasPermission(PERMISSIONS.cashWrite) && (
-            <Button variant="primary" icon={<Landmark size={16} />} onClick={() => setOpenModal(true)}>
-              Abrir caja
-            </Button>
-          )}
-          {register && canOperateSelected && hasPermission(PERMISSIONS.cashWrite) && (
-            <Button variant="primary" icon={<Plus size={16} />} onClick={() => setMovementModal(true)}>
-              Movimiento manual
-            </Button>
-          )}
-          {register && canOperateSelected && hasPermission(PERMISSIONS.cashClose) && (
-            <Button variant="secondary" icon={<Lock size={16} />} onClick={() => setCloseModal(true)}>
-              Cerrar caja
-            </Button>
-          )}
-        </div>
-      </div>
-
       <div className="stack">
-        {!isCollector && openRegisters.length > 0 && (
-          <section className="card card-table">
-            <div className="card-header">
-              <div>
-                <div className="card-title">Cajas abiertas</div>
-                <div className="card-subtitle">
-                  Una caja por cobrador. Selecciona una para arquearla y confirmar su cierre.
-                </div>
+        <section className="card card-table">
+          <div className="card-header">
+            <div>
+              <div className="card-title">
+                Cajas abiertas
+                <FieldHint
+                  label="Cajas abiertas"
+                  text="Una caja por cobrador. El cobrador la cierra y el propietario la arquea para confirmar el cierre."
+                />
               </div>
             </div>
-            <div className="table-wrap">
+            <div className="card-header-actions">
+              <Link to="/app/caja/historial" className="btn btn-secondary btn-sm">
+                <History size={15} />
+                <span>Historial</span>
+              </Link>
+              {!ownRegister && hasPermission(PERMISSIONS.cashWrite) && (
+                <Button size="sm" variant="primary" icon={<Landmark size={15} />} onClick={() => setOpenModal(true)}>
+                  Abrir caja
+                </Button>
+              )}
+              {canMove && (
+                <Button size="sm" variant="primary" icon={<Plus size={15} />} onClick={() => setMovementModal(true)}>
+                  Movimiento manual
+                </Button>
+              )}
+              {canClose && (
+                <Button size="sm" variant="secondary" icon={<Lock size={15} />} onClick={() => setCloseModal(true)}>
+                  Cerrar caja
+                </Button>
+              )}
+              {canArq && (
+                <Button size="sm" variant="primary" icon={<CheckCircle2 size={15} />} onClick={() => setArqueoModal(true)}>
+                  Arquear caja
+                </Button>
+              )}
+            </div>
+          </div>
+          <div className="table-wrap">
+            {activeRegisters.length === 0 ? (
+              <EmptyState
+                icon={<Landmark size={20} />}
+                title="No hay caja abierta"
+                description="Abre tu caja al iniciar el día para registrar cobros en efectivo y egresos."
+              />
+            ) : (
               <table className="table">
                 <thead>
                   <tr>
                     <th>Cobrador</th>
                     <th>Abierta</th>
+                    <th>Caja cerrada</th>
                     <th>Saldo</th>
                     <th>Ingresos</th>
                     <th>Egresos</th>
@@ -173,77 +213,74 @@ export function CashPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {openRegisters.map((item) => (
-                    <tr key={item.id}>
-                      <td className="cell-strong">{item.openedByName}</td>
-                      <td>{dateTime(item.openedAt)}</td>
-                      <td className="numeric cell-strong">{money(item.balanceCents, currency)}</td>
-                      <td className="numeric text-accent">{money(item.incomeCents, currency)}</td>
-                      <td className="numeric text-danger">{money(item.expenseCents, currency)}</td>
-                      <td>
-                        {register?.id === item.id ? (
-                          <Badge tone="accent">Seleccionada</Badge>
-                        ) : (
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            aria-label={`Ver caja de ${item.openedByName}`}
-                            onClick={() => setSelectedRegisterId(item.id)}
-                          >
-                            Ver
-                          </Button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
+                  {activeRegisters.map((item) => {
+                    const pendingArqueo = item.status === 'closed' && !item.arquedAt;
+                    return (
+                      <tr key={item.id}>
+                        <td className="cell-strong">{item.openedByName}</td>
+                        <td>{dateTime(item.openedAt)}</td>
+                        <td>{item.closedAt ? dateTime(item.closedAt) : 'No'}</td>
+                        <td className="numeric cell-strong">{money(item.balanceCents, currency)}</td>
+                        <td className="numeric text-accent">{money(item.incomeCents, currency)}</td>
+                        <td className="numeric text-danger">{money(item.expenseCents, currency)}</td>
+                        <td>
+                          {register?.id === item.id ? (
+                            <Badge tone={pendingArqueo ? 'warning' : 'accent'}>
+                              {pendingArqueo ? 'Por arquear' : 'Abierta'}
+                            </Badge>
+                          ) : (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              aria-label={`Ver caja de ${item.openedByName}`}
+                              onClick={() => setSelectedRegisterId(item.id)}
+                            >
+                              Ver
+                            </Button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
+            )}
+          </div>
+        </section>
+
+        {register && (
+          <section className="card">
+            <div className="summary-strip summary-strip--plain summary-strip--compact">
+              <div className="stat stat-accent">
+                <span className="stat-label">{register.status === 'open' ? 'Saldo en caja' : 'Saldo esperado'}</span>
+                <strong className="stat-value">{money(register.balanceCents, currency)}</strong>
+                <span className="stat-meta">Apertura: {money(register.openingBalanceCents, currency)}</span>
+              </div>
+              <div className="stat">
+                <span className="stat-label">Ingresos</span>
+                <strong className="stat-value text-accent">{money(register.incomeCents, currency)}</strong>
+                <span className="stat-meta">Cobros y abonos</span>
+              </div>
+              <div className="stat">
+                <span className="stat-label">Egresos</span>
+                <strong className="stat-value text-danger">{money(register.expenseCents, currency)}</strong>
+                <span className="stat-meta">Desembolsos y gastos</span>
+              </div>
+              <div className="stat">
+                <span className="stat-label">{register.status === 'open' ? 'Abierta desde' : 'Caja cerrada'}</span>
+                <strong className="stat-value">
+                  {register.status === 'open'
+                    ? dateShort(register.openedAt)
+                    : register.closedAt
+                      ? dateShort(register.closedAt)
+                      : '—'}
+                </strong>
+                <span className="stat-meta">
+                  {register.status === 'open' ? register.openedByName : register.closedByName ?? register.openedByName}
+                </span>
+              </div>
             </div>
           </section>
-        )}
-
-        {!register ? (
-          <div className="table-wrap">
-            <EmptyState
-              icon={<Landmark size={20} />}
-              title="No hay caja abierta"
-              description="Abre la caja al iniciar el día para registrar cobros en efectivo y egresos."
-              action={
-                hasPermission(PERMISSIONS.cashWrite) ? (
-                  <Button variant="primary" icon={<Landmark size={16} />} onClick={() => setOpenModal(true)}>
-                    Abrir caja
-                  </Button>
-                ) : undefined
-              }
-            />
-          </div>
-        ) : (
-          <>
-            <section className="card">
-              <div className="summary-strip summary-strip--plain summary-strip--compact">
-                <div className="stat stat-accent">
-                  <span className="stat-label">Saldo en caja</span>
-                  <strong className="stat-value">{money(register.balanceCents, currency)}</strong>
-                  <span className="stat-meta">Apertura: {money(register.openingBalanceCents, currency)}</span>
-                </div>
-                <div className="stat">
-                  <span className="stat-label">Ingresos</span>
-                  <strong className="stat-value text-accent">{money(register.incomeCents, currency)}</strong>
-                  <span className="stat-meta">Cobros y abonos</span>
-                </div>
-                <div className="stat">
-                  <span className="stat-label">Egresos</span>
-                  <strong className="stat-value text-danger">{money(register.expenseCents, currency)}</strong>
-                  <span className="stat-meta">Desembolsos y gastos</span>
-                </div>
-                <div className="stat">
-                  <span className="stat-label">Abierta desde</span>
-                  <strong className="stat-value">{dateShort(register.openedAt)}</strong>
-                  <span className="stat-meta">{register.openedByName}</span>
-                </div>
-              </div>
-            </section>
-          </>
         )}
       </div>
       <Modal
@@ -281,15 +318,49 @@ export function CashPage() {
       <Modal
         open={closeModal}
         onClose={() => setCloseModal(false)}
-        title="Cerrar caja y arquear"
-        subtitle={register ? `Saldo esperado: ${money(register.balanceCents, currency)}` : undefined}
+        title="Cerrar caja"
+        subtitle={register ? `${register.openedByName} · Saldo esperado: ${money(register.balanceCents, currency)}` : undefined}
         footer={
           <>
             <Button variant="ghost" onClick={() => setCloseModal(false)}>
               Cancelar
             </Button>
-            <Button variant="primary" onClick={closeRegister} loading={saving}>
+            <Button variant="secondary" onClick={closeRegister} loading={saving}>
               Cerrar caja
+            </Button>
+          </>
+        }
+      >
+        <div className="stack">
+          <p className="field-hint">
+            Al cerrar, la caja queda pendiente de arqueo. El propietario o un administrador confirmará el efectivo
+            contado.
+          </p>
+          <Textarea
+            label="Notas del cierre"
+            value={closingForm.notes}
+            onChange={(event) => setClosingForm({ notes: event.target.value })}
+            placeholder="Novedades del turno, comprobantes entregados…"
+          />
+        </div>
+      </Modal>
+
+      <Modal
+        open={arqueoModal}
+        onClose={() => setArqueoModal(false)}
+        title="Arquear caja"
+        subtitle={
+          register
+            ? `${register.openedByName} · Esperado: ${money(register.expectedBalanceCents ?? register.balanceCents, currency)}`
+            : undefined
+        }
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setArqueoModal(false)}>
+              Cancelar
+            </Button>
+            <Button variant="primary" onClick={arquearRegister} loading={saving}>
+              Confirmar arqueo
             </Button>
           </>
         }
@@ -298,15 +369,15 @@ export function CashPage() {
           <Input
             label="Efectivo contado"
             inputMode="decimal"
-            value={closingForm.countedBalance}
-            onChange={(event) => setClosingForm({ ...closingForm, countedBalance: event.target.value })}
+            value={arqueoForm.countedBalance}
+            onChange={(event) => setArqueoForm({ ...arqueoForm, countedBalance: event.target.value })}
             suffix={currencyLabel(currency)}
-            hint="Cuenta el efectivo físico antes de cerrar."
+            hint="Cuenta el efectivo físico recibido antes de confirmar."
           />
           <Textarea
             label="Notas del arqueo"
-            value={closingForm.notes}
-            onChange={(event) => setClosingForm({ ...closingForm, notes: event.target.value })}
+            value={arqueoForm.notes}
+            onChange={(event) => setArqueoForm({ ...arqueoForm, notes: event.target.value })}
             placeholder="Diferencias, faltantes o sobrantes…"
           />
         </div>

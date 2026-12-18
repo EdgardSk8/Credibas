@@ -12,7 +12,7 @@ import type {
 import type { ClientRow } from '../repositories/clients';
 import type { InstallmentRow, LoanListRow } from '../repositories/loans';
 import type { PaymentListRow, PaymentAllocationRow } from '../repositories/payments';
-import type { RegisterSummaryRow, CashMovementRow } from '../repositories/cash';
+import type { RegisterSummaryRow, CashMovementDetailRow } from '../repositories/cash';
 import type { PlanRow, SubscriptionWithPlan } from '../repositories/subscriptions';
 import { LIMIT_LABELS } from '../services/limits';
 
@@ -137,9 +137,13 @@ export function mapRegister(row: RegisterSummaryRow): CashRegisterSummary {
     id: row.id,
     status: row.status,
     openedAt: new Date(row.opened_at).toISOString(),
+    openedById: row.opened_by,
     openedByName: row.opened_by_name,
     closedAt: toIso(row.closed_at),
+    closedById: row.closed_by,
     closedByName: row.closed_by_name,
+    arquedAt: toIso(row.arqued_at),
+    arquedByName: row.arqued_by_name,
     openingBalanceCents: row.opening_balance_cents,
     expectedBalanceCents: row.expected_balance_cents,
     countedBalanceCents: row.counted_balance_cents,
@@ -151,7 +155,7 @@ export function mapRegister(row: RegisterSummaryRow): CashRegisterSummary {
   };
 }
 
-export function mapMovement(row: CashMovementRow & { created_by_name: string | null }): CashMovementSummary {
+export function mapMovement(row: CashMovementDetailRow): CashMovementSummary {
   return {
     id: row.id,
     direction: row.direction,
@@ -163,6 +167,10 @@ export function mapMovement(row: CashMovementRow & { created_by_name: string | n
     description: row.description,
     createdAt: new Date(row.created_at).toISOString(),
     createdByName: row.created_by_name,
+    clientName: row.client_name,
+    loanCode: row.loan_code,
+    paymentMethod: row.payment_method,
+    paymentReference: row.payment_reference,
   };
 }
 

@@ -590,6 +590,20 @@
   min-width: 0;
 }
 
+/* Acciones dentro de la cabecera de una tarjeta (p. ej. Caja). */
+.card-header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.card-header-actions .btn {
+  height: 30px;
+  font-size: var(--text-xs);
+}
+
 .card-title {
   display: flex;
   align-items: center;

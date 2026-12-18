@@ -243,6 +243,10 @@ export const openCashRegisterSchema = z.object({
 });
 
 export const closeCashRegisterSchema = z.object({
+  notes: optionalText(500),
+});
+
+export const arqueoCashRegisterSchema = z.object({
   countedBalanceCents: z.number().int().min(0),
   notes: optionalText(500),
 });

@@ -123,17 +123,9 @@ describe('caja independiente por cobrador', () => {
     const foreignClose = await call('POST', `/api/cash/registers/${ownerRegisterId}/close`, {
       cookie: collector,
       ip: '10.4.0.11',
-      body: { countedBalanceCents: 0, notes: null },
+      body: { notes: null },
     });
-    expect(foreignClose.status).toBe(403);
-
-    // Tampoco puede arquear su propia caja: eso lo confirma el propietario o un mando.
-    const ownClose = await call('POST', `/api/cash/registers/${collectorRegisterId}/close`, {
-      cookie: collector,
-      ip: '10.4.0.11',
-      body: { countedBalanceCents: 0, notes: null },
-    });
-    expect(ownClose.status).toBe(403);
+    expect(foreignClose.status).toBe(404);
 
     const foreignMovement = await call('POST', `/api/cash/registers/${ownerRegisterId}/movements`, {
       cookie: collector,
@@ -142,32 +134,66 @@ describe('caja independiente por cobrador', () => {
     });
     expect(foreignMovement.status).toBe(404);
 
-    // La caja del cobrador aparece entre las abiertas para el propietario.
+    // No se puede arquear una caja que sigue abierta.
+    const earlyArqueo = await call('POST', `/api/cash/registers/${collectorRegisterId}/arqueo`, {
+      cookie: owner,
+      ip: '10.4.0.10',
+      body: { countedBalanceCents: 0, notes: null },
+    });
+    expect(earlyArqueo.status).toBe(409);
+
+    // El cobrador cierra su propia caja; el arqueo/confirmación es otro paso.
+    const ownClose = await call('POST', `/api/cash/registers/${collectorRegisterId}/close`, {
+      cookie: collector,
+      ip: '10.4.0.11',
+      body: { notes: 'Cierre del turno' },
+    });
+    expect(ownClose.status).toBe(200);
+
+    // El cobrador no puede arquear ni confirmar su propia caja.
+    const ownArqueo = await call('POST', `/api/cash/registers/${collectorRegisterId}/arqueo`, {
+      cookie: collector,
+      ip: '10.4.0.11',
+      body: { countedBalanceCents: 0, notes: null },
+    });
+    expect(ownArqueo.status).toBe(403);
+
+    // La caja del cobrador aparece entre las activas para el propietario (ya cerrada).
     const current = await call('GET', '/api/cash/registers/current', { cookie: owner, ip: '10.4.0.10' });
     expect(current.status).toBe(200);
     const currentPayload = (await current.json()) as {
       register: { id: string } | null;
-      openRegisters: Array<{ id: string; openedByName: string }>;
+      activeRegisters: Array<{
+        id: string;
+        openedByName: string;
+        status: string;
+        closedAt: string | null;
+        arquedAt: string | null;
+      }>;
     };
     expect(currentPayload.register?.id).toBe(ownerRegisterId);
-    expect(currentPayload.openRegisters.map((item) => item.id).sort()).toEqual(
+    expect(currentPayload.activeRegisters.map((item) => item.id).sort()).toEqual(
       [ownerRegisterId, collectorRegisterId].sort(),
     );
-    expect(currentPayload.openRegisters.some((item) => item.openedByName === 'Cobrador Uno')).toBe(true);
+    expect(currentPayload.activeRegisters.some((item) => item.openedByName === 'Cobrador Uno')).toBe(true);
+    const collectorRow = currentPayload.activeRegisters.find((item) => item.id === collectorRegisterId);
+    expect(collectorRow?.status).toBe('closed');
+    expect(collectorRow?.closedAt).toBeTruthy();
+    expect(collectorRow?.arquedAt).toBeNull();
 
     // El cobrador solo ve su propia caja.
     const collectorCurrent = await call('GET', '/api/cash/registers/current', { cookie: collector, ip: '10.4.0.11' });
-    const collectorPayload = (await collectorCurrent.json()) as { openRegisters: Array<{ id: string }> };
-    expect(collectorPayload.openRegisters.map((item) => item.id)).toEqual([collectorRegisterId]);
+    const collectorPayload = (await collectorCurrent.json()) as { activeRegisters: Array<{ id: string }> };
+    expect(collectorPayload.activeRegisters.map((item) => item.id)).toEqual([collectorRegisterId]);
 
-    // El supervisor puede cerrar y arquear la caja del cobrador.
+    // El supervisor puede arquear la caja ya cerrada del cobrador.
     const supervisor = await createMemberLogin(owner, 'Supervisora Cajas', 'supervisor', '10.4.0.12');
-    const supervisorClose = await call('POST', `/api/cash/registers/${collectorRegisterId}/close`, {
+    const supervisorArqueo = await call('POST', `/api/cash/registers/${collectorRegisterId}/arqueo`, {
       cookie: supervisor,
       ip: '10.4.0.12',
       body: { countedBalanceCents: 0, notes: 'Arqueo del cobrador' },
     });
-    expect(supervisorClose.status).toBe(200);
+    expect(supervisorArqueo.status).toBe(200);
 
     // El cobrador no ve el historial de cajas del propietario.
     const collectorHistory = await call('GET', '/api/cash/registers', { cookie: collector, ip: '10.4.0.11' });

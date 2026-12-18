@@ -204,17 +204,30 @@ describe('integridad financiera', () => {
 
     const closed = await call('POST', `/api/cash/registers/${registerId}/close`, {
       cookie,
-      body: { countedBalanceCents: 0, notes: null },
+      body: { notes: null },
     });
     expect(closed.status).toBe(200);
-    const closedPayload = (await closed.json()) as { expectedBalanceCents: number; differenceCents: number };
+    const closedPayload = (await closed.json()) as { expectedBalanceCents: number };
     expect(closedPayload.expectedBalanceCents).toBe(0);
-    expect(closedPayload.differenceCents).toBe(0);
 
-    const duplicatedClose = await call('POST', `/api/cash/registers/${registerId}/close`, {
+    const arqueo = await call('POST', `/api/cash/registers/${registerId}/arqueo`, {
       cookie,
       body: { countedBalanceCents: 0, notes: null },
     });
+    expect(arqueo.status).toBe(200);
+    const arqueoPayload = (await arqueo.json()) as { expectedBalanceCents: number; differenceCents: number };
+    expect(arqueoPayload.differenceCents).toBe(0);
+
+    const duplicatedClose = await call('POST', `/api/cash/registers/${registerId}/close`, {
+      cookie,
+      body: { notes: null },
+    });
     expect(duplicatedClose.status).toBe(409);
+
+    const duplicatedArqueo = await call('POST', `/api/cash/registers/${registerId}/arqueo`, {
+      cookie,
+      body: { countedBalanceCents: 0, notes: null },
+    });
+    expect(duplicatedArqueo.status).toBe(409);
   });
 });

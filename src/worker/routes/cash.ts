@@ -4,14 +4,20 @@ import { AppError } from '../lib/errors';
 import { parseBody } from '../middleware/core';
 import { requireAuth, requireModule, requireOrg, requirePermission } from '../middleware/guards';
 import { PERMISSIONS } from '../../shared/rbac';
-import { cashMovementSchema, closeCashRegisterSchema, openCashRegisterSchema } from '../../shared/validation';
 import {
+  arqueoCashRegisterSchema,
+  cashMovementSchema,
+  closeCashRegisterSchema,
+  openCashRegisterSchema,
+} from '../../shared/validation';
+import {
+  arquearRegister,
   addMovement,
   closeRegister,
   getOpenRegister,
   getRegister,
+  listActiveRegisters,
   listMovements,
-  listOpenRegisters,
   listRegisters,
   openRegister,
 } from '../repositories/cash';
@@ -46,12 +52,12 @@ cashRoutes.get('/registers/current', requirePermission(PERMISSIONS.cashRead), as
   const isCollector = c.get('roleKey') === 'collector';
 
   const own = await getOpenRegister(db, orgId, userId);
-  const openRegisters = await listOpenRegisters(db, orgId, isCollector ? userId : undefined);
-  const ownSummary = own ? openRegisters.find((item) => item.id === own.id) ?? null : null;
+  const activeRegisters = await listActiveRegisters(db, orgId, isCollector ? userId : undefined);
+  const ownSummary = own ? activeRegisters.find((item) => item.id === own.id) ?? null : null;
 
   return c.json({
     register: ownSummary ? mapRegister(ownSummary) : null,
-    openRegisters: openRegisters.map(mapRegister),
+    activeRegisters: activeRegisters.map(mapRegister),
   });
 });
 
@@ -95,7 +101,7 @@ cashRoutes.post('/registers/open', requirePermission(PERMISSIONS.cashWrite), asy
   return c.json({ ok: true, registerId }, 201);
 });
 
-cashRoutes.post('/registers/:id/close', requirePermission(PERMISSIONS.cashClose), async (c) => {
+cashRoutes.post('/registers/:id/close', requirePermission(PERMISSIONS.cashWrite), async (c) => {
   const db = dbFrom(c.env.DB);
   const orgId = c.get('orgId') as string;
   const userId = c.get('userId') as string;
@@ -104,9 +110,8 @@ cashRoutes.post('/registers/:id/close', requirePermission(PERMISSIONS.cashClose)
 
   const register = await getRegister(db, orgId, registerId);
   if (!register) throw AppError.notFound('Caja no encontrada');
-  if (c.get('roleKey') === 'collector') {
-    throw AppError.forbidden('El arqueo de la caja lo confirma el propietario o un administrador.');
-  }
+  // Cada quien cierra su propia caja; el arqueo/confirmación es aparte.
+  if (register.opened_by !== userId) throw AppError.notFound('Caja no encontrada');
   if (register.status === 'closed') throw AppError.conflict('Esta caja ya está cerrada');
 
   const result = await closeRegister(
@@ -115,7 +120,6 @@ cashRoutes.post('/registers/:id/close', requirePermission(PERMISSIONS.cashClose)
       orgId,
       registerId,
       userId,
-      countedBalanceCents: input.countedBalanceCents,
       notes: input.notes,
     },
     Date.now(),
@@ -130,13 +134,63 @@ cashRoutes.post('/registers/:id/close', requirePermission(PERMISSIONS.cashClose)
       action: 'cash.register_closed',
       entityType: 'cash_register',
       entityId: registerId,
+      after: { expectedBalanceCents: result.expectedBalanceCents },
+    },
+    Date.now(),
+  );
+
+  return c.json({ ok: true, expectedBalanceCents: result.expectedBalanceCents });
+});
+
+cashRoutes.post('/registers/:id/arqueo', requirePermission(PERMISSIONS.cashClose), async (c) => {
+  const db = dbFrom(c.env.DB);
+  const orgId = c.get('orgId') as string;
+  const userId = c.get('userId') as string;
+  const input = await parseBody(c, arqueoCashRegisterSchema);
+  const registerId = c.req.param('id');
+
+  const register = await getRegister(db, orgId, registerId);
+  if (!register) throw AppError.notFound('Caja no encontrada');
+  if (c.get('roleKey') === 'collector') {
+    throw AppError.forbidden('El arqueo de la caja lo confirma el propietario o un administrador.');
+  }
+  if (register.status !== 'closed') {
+    throw AppError.conflict('Primero el cobrador debe cerrar la caja para poder arquearla.');
+  }
+  if (register.arqued_at !== null) throw AppError.conflict('Esta caja ya fue arqueada');
+
+  const result = await arquearRegister(
+    db,
+    {
+      orgId,
+      registerId,
+      userId,
+      countedBalanceCents: input.countedBalanceCents,
+      notes: input.notes,
+    },
+    Date.now(),
+  );
+  if (!result) throw AppError.conflict('Esta caja ya fue arqueada');
+
+  await writeAudit(
+    db,
+    {
+      orgId,
+      actorUserId: c.get('userId'),
+      action: 'cash.register_arqued',
+      entityType: 'cash_register',
+      entityId: registerId,
       before: { expectedBalanceCents: result.expectedBalanceCents },
       after: { countedBalanceCents: input.countedBalanceCents, differenceCents: result.differenceCents },
     },
     Date.now(),
   );
 
-  return c.json({ ok: true, expectedBalanceCents: result.expectedBalanceCents, differenceCents: result.differenceCents });
+  return c.json({
+    ok: true,
+    expectedBalanceCents: result.expectedBalanceCents,
+    differenceCents: result.differenceCents,
+  });
 });
 
 cashRoutes.get('/registers/:id/movements', requirePermission(PERMISSIONS.cashRead), async (c) => {

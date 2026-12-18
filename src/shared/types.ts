@@ -303,9 +303,13 @@ export interface CashRegisterSummary {
   id: string;
   status: 'open' | 'closed';
   openedAt: string;
+  openedById: string;
   openedByName: string;
   closedAt: string | null;
+  closedById: string | null;
   closedByName: string | null;
+  arquedAt: string | null;
+  arquedByName: string | null;
   openingBalanceCents: number;
   expectedBalanceCents: number | null;
   countedBalanceCents: number | null;
@@ -327,6 +331,10 @@ export interface CashMovementSummary {
   description: string | null;
   createdAt: string;
   createdByName: string | null;
+  clientName: string | null;
+  loanCode: string | null;
+  paymentMethod: string | null;
+  paymentReference: string | null;
 }
 
 export interface CollectionAssignmentSummary {
