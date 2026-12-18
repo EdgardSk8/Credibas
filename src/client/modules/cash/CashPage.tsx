@@ -28,8 +28,10 @@ const MOVEMENT_COLUMNS = [
 ] as const;
 
 const HISTORY_COLUMNS = [
+  { key: 'openedBy', label: 'Cobrador' },
   { key: 'openedAt', label: 'Fecha de apertura' },
   { key: 'closedAt', label: 'Fecha de cierre' },
+  { key: 'closedBy', label: 'Cerró' },
   { key: 'openingBalance', label: 'Saldo de apertura' },
   { key: 'expectedBalance', label: 'Esperado' },
   { key: 'countedBalance', label: 'Contado' },
@@ -57,6 +59,7 @@ export function CashPage() {
   const [openModal, setOpenModal] = useState(false);
   const [closeModal, setCloseModal] = useState(false);
   const [movementModal, setMovementModal] = useState(false);
+  const [selectedRegisterId, setSelectedRegisterId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const [openingForm, setOpeningForm] = useState({ openingBalance: '0.00', notes: '' });
@@ -65,7 +68,10 @@ export function CashPage() {
 
   const currentQuery = useQuery({
     queryKey: ['cash-current'],
-    queryFn: () => api.get<{ register: CashRegisterSummary | null }>('/api/cash/registers/current'),
+    queryFn: () =>
+      api.get<{ register: CashRegisterSummary | null; openRegisters: CashRegisterSummary[] }>(
+        '/api/cash/registers/current',
+      ),
   });
 
   const historyQuery = useQuery({
@@ -73,7 +79,12 @@ export function CashPage() {
     queryFn: () => api.get<{ items: CashRegisterSummary[] }>('/api/cash/registers'),
   });
 
-  const register = currentQuery.data?.register ?? null;
+  const ownRegister = currentQuery.data?.register ?? null;
+  const openRegisters = currentQuery.data?.openRegisters ?? [];
+  const isCollector = activeMembership?.role === 'collector';
+  const register =
+    openRegisters.find((item) => item.id === selectedRegisterId) ?? ownRegister ?? openRegisters[0] ?? null;
+  const canOperateSelected = Boolean(register) && (!isCollector || register?.id === ownRegister?.id);
 
   const movementsQuery = useQuery({
     queryKey: ['cash-movements', register?.id],
@@ -99,6 +110,7 @@ export function CashPage() {
       });
       toast.success('Caja abierta.');
       setOpenModal(false);
+      setSelectedRegisterId(null);
       refresh();
     } catch (error) {
       toast.error(errorMessage(error));
@@ -126,6 +138,7 @@ export function CashPage() {
           : `Caja cerrada con diferencia de ${money(response.differenceCents, currency)}.`,
       );
       setCloseModal(false);
+      setSelectedRegisterId(null);
       refresh();
     } catch (error) {
       toast.error(errorMessage(error));
@@ -166,30 +179,77 @@ export function CashPage() {
     <>
       <div className="toolbar toolbar--records toolbar--cash">
         <div className="toolbar-end">
-          {!register
-            ? hasPermission(PERMISSIONS.cashClose) && (
-                <Button variant="primary" icon={<Landmark size={16} />} onClick={() => setOpenModal(true)}>
-                  Abrir caja
-                </Button>
-              )
-            : (
-                <>
-                  {hasPermission(PERMISSIONS.cashWrite) && (
-                    <Button variant="primary" icon={<Plus size={16} />} onClick={() => setMovementModal(true)}>
-                      Movimiento manual
-                    </Button>
-                  )}
-                  {hasPermission(PERMISSIONS.cashClose) && (
-                    <Button variant="secondary" icon={<Lock size={16} />} onClick={() => setCloseModal(true)}>
-                      Cerrar caja
-                    </Button>
-                  )}
-                </>
-              )}
+          {!ownRegister && hasPermission(PERMISSIONS.cashClose) && (
+            <Button variant="primary" icon={<Landmark size={16} />} onClick={() => setOpenModal(true)}>
+              Abrir caja
+            </Button>
+          )}
+          {register && canOperateSelected && hasPermission(PERMISSIONS.cashWrite) && (
+            <Button variant="primary" icon={<Plus size={16} />} onClick={() => setMovementModal(true)}>
+              Movimiento manual
+            </Button>
+          )}
+          {register && canOperateSelected && hasPermission(PERMISSIONS.cashClose) && (
+            <Button variant="secondary" icon={<Lock size={16} />} onClick={() => setCloseModal(true)}>
+              Cerrar caja
+            </Button>
+          )}
         </div>
       </div>
 
       <div className="stack">
+        {!isCollector && openRegisters.length > 0 && (
+          <section className="card card-table">
+            <div className="card-header">
+              <div>
+                <div className="card-title">Cajas abiertas</div>
+                <div className="card-subtitle">
+                  Una caja por cobrador. Selecciona una para ver sus movimientos y arquearla.
+                </div>
+              </div>
+            </div>
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Cobrador</th>
+                    <th>Abierta</th>
+                    <th>Saldo</th>
+                    <th>Ingresos</th>
+                    <th>Egresos</th>
+                    <th aria-label="Acción" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {openRegisters.map((item) => (
+                    <tr key={item.id}>
+                      <td className="cell-strong">{item.openedByName}</td>
+                      <td>{dateTime(item.openedAt)}</td>
+                      <td className="numeric cell-strong">{money(item.balanceCents, currency)}</td>
+                      <td className="numeric text-accent">{money(item.incomeCents, currency)}</td>
+                      <td className="numeric text-danger">{money(item.expenseCents, currency)}</td>
+                      <td>
+                        {register?.id === item.id ? (
+                          <Badge tone="accent">Viendo</Badge>
+                        ) : (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            aria-label={`Ver caja de ${item.openedByName}`}
+                            onClick={() => setSelectedRegisterId(item.id)}
+                          >
+                            Ver
+                          </Button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
+
         {!register ? (
           <div className="table-wrap">
             <EmptyState
@@ -347,8 +407,10 @@ export function CashPage() {
                 <table className="table">
                   <thead>
                     <tr>
+                      {showHistoryColumn('openedBy') && <th>Cobrador</th>}
                       {showHistoryColumn('openedAt') && <th>Apertura</th>}
                       {showHistoryColumn('closedAt') && <th>Cierre</th>}
+                      {showHistoryColumn('closedBy') && <th>Cerró</th>}
                       {showHistoryColumn('openingBalance') && <th>Saldo inicial</th>}
                       {showHistoryColumn('expectedBalance') && <th>Esperado</th>}
                       {showHistoryColumn('countedBalance') && <th>Contado</th>}
@@ -359,8 +421,10 @@ export function CashPage() {
                   <tbody>
                     {historyPage.pageItems.map((item) => (
                       <tr key={item.id}>
+                        {showHistoryColumn('openedBy') && <td className="cell-strong">{item.openedByName}</td>}
                         {showHistoryColumn('openedAt') && <td>{dateTime(item.openedAt)}</td>}
                         {showHistoryColumn('closedAt') && <td>{item.closedAt ? dateTime(item.closedAt) : '—'}</td>}
+                        {showHistoryColumn('closedBy') && <td>{item.closedByName ?? '—'}</td>}
                         {showHistoryColumn('openingBalance') && (
                           <td className="numeric">{money(item.openingBalanceCents, currency)}</td>
                         )}

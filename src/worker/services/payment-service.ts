@@ -20,7 +20,7 @@ import {
   type AllocationWrite,
 } from '../repositories/payments';
 import { getOrgSetting } from '../repositories/organizations';
-import { getOpenRegister } from '../repositories/cash';
+import { findRegisterIdBySource, getOpenRegister, getRegister } from '../repositories/cash';
 import { writeAudit } from '../repositories/audit';
 import { getClient } from '../repositories/clients';
 import { assertSubscriptionWritable } from './limits';
@@ -186,7 +186,7 @@ export async function registerPayment(
 
   const cashRegister =
     input.method === 'cash' && loan.currency === context.orgCurrency
-      ? await getOpenRegister(db, context.orgId)
+      ? await getOpenRegister(db, context.orgId, context.userId)
       : null;
 
   const paymentId = await createPaymentWithAllocations(
@@ -331,10 +331,17 @@ export async function reversePaymentService(
   if (payment.status === 'reversed') throw AppError.conflict('Este pago ya fue revertido');
 
   const allocations = await listPaymentAllocations(db, context.orgId, paymentId);
-  const cashRegister =
-    payment.method === 'cash' && payment.currency === context.orgCurrency
-      ? await getOpenRegister(db, context.orgId)
-      : null;
+  let cashRegister: { id: string } | null = null;
+  if (payment.method === 'cash' && payment.currency === context.orgCurrency) {
+    // La reversión sale de la caja que recibió el pago si sigue abierta; si ya
+    // se cerró, se registra en la caja abierta de quien revierte.
+    const sourceRegisterId = await findRegisterIdBySource(db, context.orgId, 'payment', paymentId);
+    const sourceRegister = sourceRegisterId ? await getRegister(db, context.orgId, sourceRegisterId) : null;
+    cashRegister =
+      sourceRegister?.status === 'open'
+        ? sourceRegister
+        : await getOpenRegister(db, context.orgId, context.userId);
+  }
 
   await reversePaymentRecord(
     db,

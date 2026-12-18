@@ -31,12 +31,18 @@ export interface CashMovementRow {
   created_at: number;
 }
 
-export async function getOpenRegister(db: Db, orgId: string): Promise<CashRegisterRow | null> {
+export async function getOpenRegister(db: Db, orgId: string, userId?: string): Promise<CashRegisterRow | null> {
+  const params: (string | number | null)[] = [orgId];
+  let userFilter = '';
+  if (userId) {
+    userFilter = ' AND opened_by = ?';
+    params.push(userId);
+  }
   return db.first<CashRegisterRow>(
     `SELECT id, org_id, opened_by, opened_at, closed_by, closed_at, opening_balance_cents, expected_balance_cents,
             counted_balance_cents, difference_cents, status, notes
-       FROM cash_registers WHERE org_id = ? AND status = 'open' ORDER BY opened_at DESC LIMIT 1`,
-    [orgId],
+       FROM cash_registers WHERE org_id = ? AND status = 'open'${userFilter} ORDER BY opened_at DESC LIMIT 1`,
+    params,
   );
 }
 
@@ -161,7 +167,14 @@ export interface RegisterSummaryRow extends CashRegisterRow {
   balance_cents: number;
 }
 
-export async function listRegisters(db: Db, orgId: string, limit = 20): Promise<RegisterSummaryRow[]> {
+export async function listRegisters(db: Db, orgId: string, limit = 20, userId?: string): Promise<RegisterSummaryRow[]> {
+  const params: (string | number | null)[] = [orgId];
+  let userFilter = '';
+  if (userId) {
+    userFilter = ' AND r.opened_by = ?';
+    params.push(userId);
+  }
+  params.push(limit);
   return db.all<RegisterSummaryRow>(
     `SELECT r.id, r.org_id, r.opened_by, r.opened_at, r.closed_by, r.closed_at, r.opening_balance_cents,
             r.expected_balance_cents, r.counted_balance_cents, r.difference_cents, r.status, r.notes,
@@ -174,12 +187,55 @@ export async function listRegisters(db: Db, orgId: string, limit = 20): Promise<
        JOIN users uo ON uo.id = r.opened_by
        LEFT JOIN users uc ON uc.id = r.closed_by
        LEFT JOIN cash_movements m ON m.register_id = r.id
-      WHERE r.org_id = ?
+      WHERE r.org_id = ?${userFilter}
       GROUP BY r.id
       ORDER BY r.opened_at DESC
       LIMIT ?`,
-    [orgId, limit],
+    params,
   );
+}
+
+/** Cajas abiertas (una por cobrador) visibles para el usuario. */
+export async function listOpenRegisters(db: Db, orgId: string, userId?: string): Promise<RegisterSummaryRow[]> {
+  const params: (string | number | null)[] = [orgId];
+  let userFilter = '';
+  if (userId) {
+    userFilter = ' AND r.opened_by = ?';
+    params.push(userId);
+  }
+  return db.all<RegisterSummaryRow>(
+    `SELECT r.id, r.org_id, r.opened_by, r.opened_at, r.closed_by, r.closed_at, r.opening_balance_cents,
+            r.expected_balance_cents, r.counted_balance_cents, r.difference_cents, r.status, r.notes,
+            uo.full_name AS opened_by_name, uc.full_name AS closed_by_name,
+            COALESCE(SUM(CASE WHEN m.direction = 'in' THEN m.amount_cents ELSE 0 END), 0) AS income_cents,
+            COALESCE(SUM(CASE WHEN m.direction = 'out' THEN m.amount_cents ELSE 0 END), 0) AS expense_cents,
+            r.opening_balance_cents
+              + COALESCE(SUM(CASE WHEN m.direction = 'in' THEN m.amount_cents ELSE -m.amount_cents END), 0) AS balance_cents
+       FROM cash_registers r
+       JOIN users uo ON uo.id = r.opened_by
+       LEFT JOIN users uc ON uc.id = r.closed_by
+       LEFT JOIN cash_movements m ON m.register_id = r.id
+      WHERE r.org_id = ? AND r.status = 'open'${userFilter}
+      GROUP BY r.id
+      ORDER BY r.opened_at ASC`,
+    params,
+  );
+}
+
+/** Caja que recibió un movimiento originado por una operación (p. ej. un pago). */
+export async function findRegisterIdBySource(
+  db: Db,
+  orgId: string,
+  sourceType: string,
+  sourceId: string,
+): Promise<string | null> {
+  const row = await db.first<{ register_id: string }>(
+    `SELECT register_id FROM cash_movements
+      WHERE org_id = ? AND source_type = ? AND source_id = ?
+      ORDER BY created_at DESC LIMIT 1`,
+    [orgId, sourceType, sourceId],
+  );
+  return row?.register_id ?? null;
 }
 
 export async function listMovements(db: Db, orgId: string, registerId: string, limit = 200): Promise<Array<CashMovementRow & { created_by_name: string | null }>> {

@@ -59,6 +59,7 @@ const SUPERVISOR_PERMISSIONS: Permission[] = [
   PERMISSIONS.collectionsWrite,
   PERMISSIONS.cashRead,
   PERMISSIONS.cashWrite,
+  PERMISSIONS.cashClose,
   PERMISSIONS.reportsRead,
   PERMISSIONS.reportsExport,
   PERMISSIONS.billingRead,
@@ -73,6 +74,8 @@ const COLLECTOR_PERMISSIONS: Permission[] = [
   PERMISSIONS.collectionsRead,
   PERMISSIONS.collectionsWrite,
   PERMISSIONS.cashRead,
+  PERMISSIONS.cashWrite,
+  PERMISSIONS.cashClose,
 ];
 
 const VIEWER_PERMISSIONS: Permission[] = [

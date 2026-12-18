@@ -129,7 +129,7 @@ export async function createLoanForOrganization(
 
   // Desembolso en efectivo: sale de la caja abierta si la moneda coincide.
   if (input.currency === context.orgCurrency) {
-    const register = await getOpenRegister(db, context.orgId);
+    const register = await getOpenRegister(db, context.orgId, context.userId);
     if (register) {
       await addMovement(
         db,

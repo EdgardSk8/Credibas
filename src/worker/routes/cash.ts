@@ -11,6 +11,7 @@ import {
   getOpenRegister,
   getRegister,
   listMovements,
+  listOpenRegisters,
   listRegisters,
   openRegister,
 } from '../repositories/cash';
@@ -26,31 +27,43 @@ cashRoutes.use('*', requireAuth, requireOrg, requireModule('cash'));
 
 cashRoutes.get('/registers', requirePermission(PERMISSIONS.cashRead), async (c) => {
   const db = dbFrom(c.env.DB);
-  const registers = await listRegisters(db, c.get('orgId') as string);
+  const orgId = c.get('orgId') as string;
+  const userId = c.get('userId') as string;
+  // El cobrador solo ve su propio historial de cajas; los mandos ven todas.
+  const registers =
+    c.get('roleKey') === 'collector'
+      ? await listRegisters(db, orgId, 20, userId)
+      : await listRegisters(db, orgId);
   return c.json({ items: registers.map(mapRegister) });
 });
 
 cashRoutes.get('/registers/current', requirePermission(PERMISSIONS.cashRead), async (c) => {
   const db = dbFrom(c.env.DB);
   const orgId = c.get('orgId') as string;
-  const register = await getOpenRegister(db, orgId);
-  if (!register) return c.json({ register: null });
+  const userId = c.get('userId') as string;
+  const isCollector = c.get('roleKey') === 'collector';
 
-  const registers = await listRegisters(db, orgId, 50);
-  const summary = registers.find((item) => item.id === register.id);
-  return c.json({ register: summary ? mapRegister(summary) : null });
+  const own = await getOpenRegister(db, orgId, userId);
+  const openRegisters = await listOpenRegisters(db, orgId, isCollector ? userId : undefined);
+  const ownSummary = own ? openRegisters.find((item) => item.id === own.id) ?? null : null;
+
+  return c.json({
+    register: ownSummary ? mapRegister(ownSummary) : null,
+    openRegisters: openRegisters.map(mapRegister),
+  });
 });
 
 cashRoutes.post('/registers/open', requirePermission(PERMISSIONS.cashClose), async (c) => {
   const db = dbFrom(c.env.DB);
   const orgId = c.get('orgId') as string;
+  const userId = c.get('userId') as string;
   const input = await parseBody(c, openCashRegisterSchema);
 
   const subscription = await getSubscription(db, orgId);
   assertSubscriptionWritable(subscription?.status ?? 'expired');
 
-  const existing = await getOpenRegister(db, orgId);
-  if (existing) throw AppError.conflict('Ya existe una caja abierta. Ciérrala antes de abrir otra.');
+  const existing = await getOpenRegister(db, orgId, userId);
+  if (existing) throw AppError.conflict('Ya tienes una caja abierta. Ciérrala antes de abrir otra.');
 
   let registerId: string;
   try {
@@ -58,7 +71,7 @@ cashRoutes.post('/registers/open', requirePermission(PERMISSIONS.cashClose), asy
       db,
       {
         orgId,
-        userId: c.get('userId') as string,
+        userId,
         openingBalanceCents: input.openingBalanceCents,
         notes: input.notes,
       },
@@ -66,7 +79,7 @@ cashRoutes.post('/registers/open', requirePermission(PERMISSIONS.cashClose), asy
     );
   } catch (error) {
     if (String(error).includes('UNIQUE constraint failed')) {
-      throw AppError.conflict('Ya existe una caja abierta. Ciérrala antes de abrir otra.');
+      throw AppError.conflict('Ya tienes una caja abierta. Ciérrala antes de abrir otra.');
     }
     throw error;
   }
@@ -83,11 +96,16 @@ cashRoutes.post('/registers/open', requirePermission(PERMISSIONS.cashClose), asy
 cashRoutes.post('/registers/:id/close', requirePermission(PERMISSIONS.cashClose), async (c) => {
   const db = dbFrom(c.env.DB);
   const orgId = c.get('orgId') as string;
+  const userId = c.get('userId') as string;
   const input = await parseBody(c, closeCashRegisterSchema);
   const registerId = c.req.param('id');
 
   const register = await getRegister(db, orgId, registerId);
   if (!register) throw AppError.notFound('Caja no encontrada');
+  // El cobrador solo puede cerrar su propia caja; admin/supervisor pueden cerrar cualquiera.
+  if (c.get('roleKey') === 'collector' && register.opened_by !== userId) {
+    throw AppError.notFound('Caja no encontrada');
+  }
   if (register.status === 'closed') throw AppError.conflict('Esta caja ya está cerrada');
 
   const result = await closeRegister(
@@ -95,7 +113,7 @@ cashRoutes.post('/registers/:id/close', requirePermission(PERMISSIONS.cashClose)
     {
       orgId,
       registerId,
-      userId: c.get('userId') as string,
+      userId,
       countedBalanceCents: input.countedBalanceCents,
       notes: input.notes,
     },
@@ -122,7 +140,14 @@ cashRoutes.post('/registers/:id/close', requirePermission(PERMISSIONS.cashClose)
 
 cashRoutes.get('/registers/:id/movements', requirePermission(PERMISSIONS.cashRead), async (c) => {
   const db = dbFrom(c.env.DB);
-  const movements = await listMovements(db, c.get('orgId') as string, c.req.param('id'));
+  const orgId = c.get('orgId') as string;
+  const registerId = c.req.param('id');
+  const register = await getRegister(db, orgId, registerId);
+  if (!register) throw AppError.notFound('Caja no encontrada');
+  if (c.get('roleKey') === 'collector' && register.opened_by !== (c.get('userId') as string)) {
+    throw AppError.notFound('Caja no encontrada');
+  }
+  const movements = await listMovements(db, orgId, registerId);
   return c.json({ items: movements.map(mapMovement) });
 });
 
@@ -134,6 +159,9 @@ cashRoutes.post('/registers/:id/movements', requirePermission(PERMISSIONS.cashWr
 
   const register = await getRegister(db, orgId, registerId);
   if (!register) throw AppError.notFound('Caja no encontrada');
+  if (c.get('roleKey') === 'collector' && register.opened_by !== (c.get('userId') as string)) {
+    throw AppError.notFound('Caja no encontrada');
+  }
   if (register.status !== 'open') throw AppError.conflict('La caja está cerrada');
 
   const movementId = await addMovement(

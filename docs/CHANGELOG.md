@@ -4,6 +4,10 @@ Todas las fechas en formato ISO (YYYY-MM-DD).
 
 ## [Sin publicar] — 2026-12-17
 
+### Agregado
+
+- **Caja y arqueo por cobrador**: cada usuario puede tener su propia caja abierta (`cash_registers` ahora es única por organización y usuario, migración `0016_collector_cash_registers.sql`). Los cobros en efectivo y desembolsos de cada usuario se registran en su caja; el cobrador abre, mueve y cierra la suya (nuevos permisos `cash.write` y `cash.close` en el rol Cobrador), mientras Propietario, Administrador y Supervisor ven todas las cajas abiertas y pueden cerrar y arquear cualquiera. En Caja se añade la tarjeta «Cajas abiertas» con una fila por cobrador y el historial incluye columnas «Cobrador» y «Cerró».
+
 ### Cambiado
 
 - **Caja y Reportes con el diseño general (como Clientes)**:
