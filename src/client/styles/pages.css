@@ -1076,6 +1076,27 @@
   flex-direction: column;
 }
 
+/* La tarjeta del gráfico se estira a la altura de la fila del panel: el estado
+   vacío ocupa todo el alto disponible y centra su contenido en vertical. */
+.card-chart {
+  display: flex;
+  flex-direction: column;
+}
+
+.chart-empty,
+.card-chart > .chart-with-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.chart-empty {
+  display: flex;
+}
+
+.chart-empty > .chart-main {
+  flex: 1;
+}
+
 .card-portfolio .pie-chart {
   flex: 1;
 }

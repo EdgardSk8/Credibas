@@ -185,8 +185,8 @@ export function DashboardPage() {
 
       <div className="dashboard-grid">
         <div className="dashboard-stack">
-          <section className="card">
-            <div className={monthly.length > 0 ? 'chart-with-panel' : undefined}>
+          <section className="card card-chart">
+            <div className={monthly.length > 0 ? 'chart-with-panel' : 'chart-empty'}>
               <div className="chart-main">
                 <div className="card-header">
                   <div className="card-title">Colocación vs cobranza</div>

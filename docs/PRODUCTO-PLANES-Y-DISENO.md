@@ -1278,9 +1278,9 @@ Valores computados verificado en navegador (ventana de escritorio, datos demo):
 
 ## Progreso CrediBas — resumen compacto entre sesiones
 
-**Actualizado:** 2026-12-18 (post-auditoría / iteración de configuración).
-**Cuentas de prueba locales:** el repo usa Vitest + D1 en memoria; no hay datos productivos tocados.
-**Comandos de verificación:** `npm run typecheck` · `npm run lint` · `npm test` (Vitest) · dirigidos con `npx vitest run tests/<archivo>.test.ts`.
+**Actualizado:** 2026-12-18 (reconciliación del esquema D1 de producción).
+**Datos:** las pruebas locales usan Vitest + D1 en memoria. Con autorización, producción recibió únicamente las migraciones 0019–0024; 0024 marca la cuenta invitada de demo. No se modificaron transacciones ni datos de cartera.
+**Comandos de verificación:** `npm run typecheck` · `npm run lint` · `npm test` (Vitest) · `wrangler d1 migrations list credibas-db --remote` · prueba de demo y carga de módulos en producción y local.
 
 ---
 
@@ -1297,8 +1297,10 @@ Valores computados verificado en navegador (ventana de escritorio, datos demo):
 | 7 | **Estado de promesas de cobranza**: migración `0021` (`promise_status`: `pending`/`kept`/`broken`), endpoint `PATCH /api/collections/activities/:id/promise` con auditoría, estado expuesto en `/activities` y `/promises`, control mínimo en la tabla de gestiones (badge + selector) | `migrations/0021_promise_status.sql`, `src/shared/validation.ts`, `src/shared/types.ts`, `src/worker/repositories/collections.ts`, `src/worker/routes/collections.ts`, `src/client/modules/collections/CollectionsPage.tsx`, `tests/worker/collection-promises.test.ts` |
 | 8 | **Frecuencias ampliadas**: `bimonthly`, `quarterly`, `semiannual`, `yearly` (motor de fechas, anualización, validación, vista previa, formulario y migración `0023` que reconstruye `loans` para ampliar el CHECK) | `src/shared/finance/types.ts`, `src/shared/finance/dates.ts`, `src/shared/validation.ts`, `src/worker/routes/loans.ts`, `src/client/modules/loans/*`, `migrations/0023_loan_frequencies.sql` |
 | 9 | **Condonación de mora e interés**: migración `0022` (`loan_waivers`), `POST/GET /api/loans/:id/waivers` con permiso `loans.adjust`, guardia atómica contra exceso/saldo obsoleto, ajuste de saldos y totales, auditoría `loan.waiver_created` | `migrations/0022_loan_waivers.sql`, `src/shared/validation.ts`, `src/worker/repositories/loans.ts`, `src/worker/routes/loans.ts`, `tests/worker/loan-waivers-frequencies.test.ts` |
+| 10 | **Esquema de producción sincronizado**: se aplicaron las seis migraciones pendientes `0019`–`0024` en `credibas-db`; demo pública y datos de módulos vuelven a responder | `migrations/0019_retire_unimplemented_modules.sql`–`migrations/0024_demo_guest.sql` |
 
 **Verificación de la iteración:** `npm run typecheck` ✅ 0 · `npm run lint` ✅ 0 · `npm test` ✅ **22 archivos / 93 pruebas**.
+**Verificación de producción (2026-12-18):** `wrangler d1 migrations list credibas-db --remote` ✅ sin migraciones pendientes; `POST /api/public/demo` y `GET /api/auth/me` ✅ 200; panel, clientes, préstamos, pagos, cobros, caja y cuotas cargan datos. Reportes aparece bloqueado en la cuenta demo por el plan, como está previsto. El formulario de login se comprobó visualmente; no se envió un inicio de sesión con credenciales reales.
 **Pendiente de diseño (fase posterior):** control de condonaciones en detalle del préstamo y ajuste visual del selector de estado de promesa.
 
 **Observación de auditoría corregida:** los hallazgos sobre preferencias de mora/gracia/métodos/recordatorios que "se guardaban pero no se aplicaban" (identificados en la charla posterior a la auditoría) quedan resueltos para mora/gracia/métodos/recordatorios.
