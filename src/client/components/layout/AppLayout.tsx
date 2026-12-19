@@ -201,7 +201,6 @@ export function AppLayout() {
   const handleSwitchOrg = async (orgId: string) => {
     await switchOrganization(orgId);
     setOrgMenuOpen(false);
-    queryClient.clear();
   };
 
   const openPassword = () => {

@@ -94,9 +94,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     await api.post('/api/auth/logout');
     notifyAuthChange();
-    // Se descarta toda consulta cacheada: al volver a entrar (o a la demo) no
-    // debe quedar información de la cuenta anterior.
-    queryClient.clear();
+    // Se descartan los datos de la cuenta anterior, pero la consulta `me`
+    // debe seguir viva para que `invalidateQueries` la vuelva a pedir y la
+    // interfaz salga del usuario anterior sin recargar la página.
+    queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'me' });
     await queryClient.invalidateQueries({ queryKey: ['me'] });
   }, [queryClient]);
 
@@ -104,8 +105,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (orgId: string) => {
       await api.post('/api/auth/switch-org', { orgId });
       notifyAuthChange();
-      queryClient.clear();
-      await queryClient.invalidateQueries();
+      queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'me' });
+      await queryClient.invalidateQueries({ queryKey: ['me'] });
     },
     [queryClient],
   );
