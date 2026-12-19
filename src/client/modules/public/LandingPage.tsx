@@ -22,6 +22,7 @@ import { PlanCard } from '../../components/marketing/PlanCard';
 import { usePublicPlans } from '../../hooks/usePlans';
 import { useToast } from '../../components/ui/Toasts';
 import { api, errorMessage } from '../../lib/api';
+import { notifyAuthChange } from '../../lib/auth-sync';
 import { money } from '../../lib/format';
 
 const collectionSeries = [
@@ -82,6 +83,7 @@ export function LandingPage() {
     setDemoLoading(true);
     try {
       await api.post('/api/public/demo');
+      notifyAuthChange();
       // La cookie cambia: se relee la sesión antes de entrar al panel y se
       // descarta cualquier dato en caché de la cuenta anterior.
       await queryClient.invalidateQueries({ queryKey: ['me'] });

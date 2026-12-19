@@ -6,6 +6,7 @@ import { Input, PasswordInput, Checkbox } from '../../components/ui/Field';
 import { TurnstileWidget } from '../../components/ui/Turnstile';
 import { Button } from '../../components/ui/Button';
 import { api, errorMessage } from '../../lib/api';
+import { notifyAuthChange } from '../../lib/auth-sync';
 import { useToast } from '../../components/ui/Toasts';
 import { usePublicConfig } from '../../hooks/usePublicConfig';
 
@@ -49,6 +50,9 @@ export function LoginPage() {
     setLoading(true);
     try {
       await api.post('/api/auth/login', { email, password, turnstileToken: turnstileToken ?? undefined });
+      notifyAuthChange();
+      // Sesión nueva: no se conserva ningún dato de la cuenta anterior.
+      queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'me' });
       await queryClient.invalidateQueries({ queryKey: ['me'] });
       toast.success('Bienvenido de nuevo.');
       navigate(from && from.startsWith('/app') ? from : '/app', { replace: true });

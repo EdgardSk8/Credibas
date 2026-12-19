@@ -1,6 +1,7 @@
-import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
+import { AUTH_SYNC_KEY, notifyAuthChange } from '../lib/auth-sync';
 import { setDateFormatPreference } from '../lib/format';
 import type { MeResponse, MembershipSummary } from '@shared/types';
 
@@ -28,7 +29,8 @@ async function fetchMe(): Promise<MeResponse | null> {
  * Sesión única de la aplicación: la cookie HttpOnly es la fuente de verdad y
  * `/api/auth/me` devuelve el usuario, sus organizaciones y los módulos activos.
  * `logout` y `switchOrganization` limpian la caché para no mezclar datos entre
- * cuentas u organizaciones.
+ * cuentas u organizaciones. Un cambio de sesión en otra pestaña (login, demo,
+ * logout u organización) avisa por `storage` y se relee al recuperar foco.
  */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
@@ -41,6 +43,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   });
 
   const me = data ?? null;
+
+  const identityKey = me
+    ? `${me.user.id}:${me.activeOrgId ?? ''}:${me.isDemo ? '1' : '0'}`
+    : 'anonymous';
+  const previousIdentity = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (previousIdentity.current !== null && previousIdentity.current !== identityKey) {
+      // Cambió la cuenta, la organización o el modo demo: los datos de negocio
+      // en caché pertenecen a la sesión anterior y no deben mostrarse.
+      queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'me' });
+    }
+    previousIdentity.current = identityKey;
+  }, [identityKey, queryClient]);
+
+  useEffect(() => {
+    const refetchSession = () => {
+      void queryClient.invalidateQueries({ queryKey: ['me'] });
+    };
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === AUTH_SYNC_KEY) refetchSession();
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') refetchSession();
+    };
+
+    window.addEventListener('storage', handleStorage);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [queryClient]);
 
   const activeMembership = useMemo(() => {
     if (!me?.activeOrgId) return null;
@@ -58,6 +93,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     await api.post('/api/auth/logout');
+    notifyAuthChange();
     // Se descarta toda consulta cacheada: al volver a entrar (o a la demo) no
     // debe quedar información de la cuenta anterior.
     queryClient.clear();
@@ -67,6 +103,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const switchOrganization = useCallback(
     async (orgId: string) => {
       await api.post('/api/auth/switch-org', { orgId });
+      notifyAuthChange();
       queryClient.clear();
       await queryClient.invalidateQueries();
     },
